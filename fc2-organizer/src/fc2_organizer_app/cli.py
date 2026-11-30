@@ -265,6 +265,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     home = Path(args.home) if args.home else app_home()
+    from fc2_organizer_app.runtime_check import runtime_problems
+    problems = runtime_problems()
+    if problems:
+        for problem in problems:
+            print(f"错误：{problem}", file=sys.stderr)
+        return 3
     try:
         if args.command == "config":
             return cmd_config(args, home)
