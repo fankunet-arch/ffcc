@@ -310,16 +310,36 @@ def event_loop_policy(tree, module: str) -> list[str]:
                 and ast.unparse(node.value.func) == "asyncio.get_running_loop":
             loop_names.update(t.id for t in node.targets if isinstance(t, ast.Name))
     call_at = 0
+    # G1D2-01：与接收者无关——不再只追踪 ``x = asyncio.get_running_loop()`` 的局部变量写法
+    loop_sources = ("get_event_loop", "get_loop", "_get_running_loop", "new_event_loop", "set_event_loop")
+    allowed_uses = set()    # 允许的 loop 名字出现位置：``loop.time`` / ``loop.call_at`` 的接收者、赋值目标
     for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in loop_names \
+                and node.attr in ("time", "call_at"):
+            allowed_uses.add(id(node.value))
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                and ast.unparse(node.value.func) == "asyncio.get_running_loop":
+            allowed_uses.update(id(t) for t in node.targets)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in loop_sources:
+            out.append(f"{module}:{node.lineno}: event loop accessor not allowed: {node.attr}")
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Call) \
+                and ast.unparse(node.value.func) == "asyncio.get_running_loop" and node.attr != "time":
+            # 只读时钟 ``asyncio.get_running_loop().time()`` 不向事件循环交出任何东西，允许；其它链式用法一律禁止
+            out.append(f"{module}:{node.lineno}: chained use of asyncio.get_running_loop() not allowed: {node.attr}")
+        if isinstance(node, ast.Name) and node.id in loop_names and id(node) not in allowed_uses:
+            out.append(f"{module}:{node.lineno}: the event loop object may only be used as loop.time() / loop.call_at() "
+                       f"(no aliasing, passing or storing)")
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in loop_names:
             if node.attr not in ("time", "call_at"):
                 out.append(f"{module}:{node.lineno}: event loop API not allowed: {node.attr}")
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "call_at" \
-                and isinstance(node.func.value, ast.Name) and node.func.value.id in loop_names:
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "call_at":
+            receiver_ok = isinstance(node.func.value, ast.Name) and node.func.value.id in loop_names
             call_at += 1
-            if len(node.args) != 2 or node.keywords or not (isinstance(node.args[1], ast.Name)
-                                                            and node.args[1].id == "_expire"):
-                out.append(f"{module}:{node.lineno}: call_at must be call_at(<deadline>, _expire) with no extra arguments")
+            if not receiver_ok or len(node.args) != 2 or node.keywords \
+                    or not (isinstance(node.args[1], ast.Name) and node.args[1].id == "_expire"):
+                out.append(f"{module}:{node.lineno}: call_at must be loop.call_at(<deadline>, _expire) on the "
+                           f"get_running_loop() object, with no extra arguments")
         if isinstance(node, ast.Attribute) and node.attr in ("call_soon", "call_later", "call_soon_threadsafe",
                                                              "run_in_executor", "create_task", "add_reader",
                                                              "add_writer", "set_exception_handler"):

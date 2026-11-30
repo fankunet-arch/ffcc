@@ -35,6 +35,10 @@ MUTANTS = {
     "facade-exit-no-close": lambda text: text.replace(
         "    async def _aexit(self, exc_type, exc, tb):\n        await self._aclose()",
         "    async def _aexit(self, exc_type, exc, tb):\n        pass"),
+    # G1D2-02 的红孪生：门面置 _closed 但不关闭它拥有的 client
+    "facade-aclose-keeps-client": lambda text: text.replace(
+        "        self._closed = True\n        await self._client.aclose()\n",
+        "        self._closed = True\n"),
 }
 if "--mutant" in sys.argv:
     import importlib.abc
@@ -378,6 +382,9 @@ async def one_run(name, injector, target, exception):
                 result["close_path_fatal"] = True
             elif not owner._closed:
                 problems.append("facade async-with fatal exit did not close the facade")
+            elif not (owner._client._closed and owner._client._http.is_closed):
+                # G1D2-02：门面标志之外，再确认它拥有的 client 与底层 httpx.AsyncClient 确实已关闭
+                problems.append("facade async-with fatal exit did not close the owned client / transport")
         result["problems"] = problems
     for closable in (client, owner):
         if closable is not None:

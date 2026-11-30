@@ -114,6 +114,15 @@ RED_TWINS = {
                                           "    loop.call_at(1.0, _expire, task)\n"),
     "_expire strong task reference": ("host_client", "def _outer(task):\n    def _expire():\n        task.cancel()\n"
                                                      "    return _expire\n"),
+    # G1D2-01：审核者实测的 5 种绕过写法
+    "chained get_running_loop().call_at": ("host_client", "def _leak(request):\n"
+                                                          "    asyncio.get_running_loop().call_at(1.0, _expire, request)\n"),
+    "aliased loop": ("host_client", "def _leak(request):\n    loop = asyncio.get_running_loop()\n    other = loop\n"
+                                    "    other.call_at(1.0, _expire)\n"),
+    "task.get_loop()": ("host_client", "def _leak(request):\n    asyncio.current_task().get_loop().time()\n"),
+    "get_event_loop()": ("host_client", "def _leak(request):\n    asyncio.get_event_loop().time()\n"),
+    "loop stored in a container": ("host_client", "def _leak(request):\n    loop = asyncio.get_running_loop()\n"
+                                                  "    holder = [loop]\n    return holder\n"),
     # N / NX / NY：动态入口与命名空间
     "module __getattr__": ("engine", "def __getattr__(name):\n    return len\n"),
     "nested class": ("engine", "class Outer:\n    class Inner:\n        def go(self):\n            return 1\n"),
@@ -156,7 +165,8 @@ def test_g1d_01_the_real_client_schedules_exactly_one_deadline_callback():
     tree = ast.parse((PACKAGE / "host_client.py").read_text(encoding="utf-8"))
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "call_at"]
-    assert len(calls) == 1 and ast.unparse(calls[0].args[1]) == "_expire"
+    assert len(calls) == 1 and len(calls[0].args) == 2 and not calls[0].keywords
+    assert ast.unparse(calls[0].args[1]) == "_expire"
 
 
 @pytest.mark.parametrize("name", sorted(RED_TWINS))
