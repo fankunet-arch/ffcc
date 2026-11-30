@@ -1,0 +1,483 @@
+{
+ "kind": "P6-C1 V-HOST real host gate",
+ "python": "3.14.10",
+ "hosts": [
+  "v0.15.0",
+  "v0.18.0"
+ ],
+ "checks": [
+  {
+   "scenario": "artifacts",
+   "check": "E6-23: sidecar wheel sha256 equals the P5 release ledger pin",
+   "status": "PASS",
+   "observed": "0b3db80c9ab9160d9c925b0066ae9b3af72bf22cb4bf2e5278c43c9f47f4b42d"
+  },
+  {
+   "scenario": "upstream",
+   "check": "derived ALL_OK pages pass the real Core parsers",
+   "status": "PASS",
+   "observed": {
+    "8000001": [
+     "success",
+     true
+    ],
+    "8000002": [
+     "success",
+     true
+    ],
+    "8000003": [
+     "success",
+     true
+    ],
+    "8000004": [
+     "success",
+     true
+    ],
+    "8000005": [
+     "success",
+     true
+    ],
+    "8000006": [
+     "success",
+     true
+    ],
+    "8000007": [
+     "success",
+     true
+    ],
+    "8000008": [
+     "success",
+     true
+    ],
+    "8000009": [
+     "success",
+     true
+    ],
+    "8000010": [
+     "success",
+     true
+    ],
+    "8000011": [
+     "success",
+     true
+    ],
+    "8000012": [
+     "success",
+     true
+    ],
+    "8100001": [
+     "success",
+     true
+    ],
+    "8100002": [
+     "success",
+     true
+    ],
+    "8200001": [
+     "failed",
+     false
+    ],
+    "8200002": [
+     "failed",
+     false
+    ]
+   }
+  },
+  {
+   "scenario": "upstream",
+   "check": "TOTAL_FAILURE pages produce no metadata",
+   "status": "PASS",
+   "observed": {
+    "8000001": [
+     "success",
+     true
+    ],
+    "8000002": [
+     "success",
+     true
+    ],
+    "8000003": [
+     "success",
+     true
+    ],
+    "8000004": [
+     "success",
+     true
+    ],
+    "8000005": [
+     "success",
+     true
+    ],
+    "8000006": [
+     "success",
+     true
+    ],
+    "8000007": [
+     "success",
+     true
+    ],
+    "8000008": [
+     "success",
+     true
+    ],
+    "8000009": [
+     "success",
+     true
+    ],
+    "8000010": [
+     "success",
+     true
+    ],
+    "8000011": [
+     "success",
+     true
+    ],
+    "8000012": [
+     "success",
+     true
+    ],
+    "8100001": [
+     "success",
+     true
+    ],
+    "8100002": [
+     "success",
+     true
+    ],
+    "8200001": [
+     "failed",
+     false
+    ],
+    "8200002": [
+     "failed",
+     false
+    ]
+   }
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "plugin installed (201)",
+   "status": "PASS",
+   "observed": 201
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "plugin sources point at the P6 upstream fixture",
+   "status": "PASS",
+   "observed": 200
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "config read-back: exclusive FC2 route, no resource download, no actor auto-scrape",
+   "status": "PASS",
+   "observed": {
+    "route": [
+     "ffcc.fc2-metadata"
+    ],
+    "resources": [],
+    "auto_scrape": false
+   }
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "preflight with a wrong token is AUTH_REJECTED",
+   "status": "PASS",
+   "observed": "HostPreflightReason.AUTH_REJECTED"
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "vertical preview: 14 items READY through the real host",
+   "status": "PASS",
+   "observed": {
+    "ready": 14,
+    "elapsed_s": 8.8
+   }
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "total upstream failure is an isolated METADATA failure",
+   "status": "PASS",
+   "observed": [
+    "ItemIssue(stage=<OrchestrationStage.METADATA: 'metadata'>, reason=<IssueReason.METADATA_UNAVAILABLE: 'metadata_unavailable'>, error_type=None, detail=None)",
+    "ItemIssue(stage=<OrchestrationStage.METADATA: 'metadata'>, reason=<IssueReason.METADATA_UNAVAILABLE: 'metadata_unavailable'>, error_type=None, detail=None)"
+   ]
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "concurrency: peak in-flight aggregates <= M (4)",
+   "status": "PASS",
+   "observed": 4
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "every aggregate completed with a legal record; nothing in flight",
+   "status": "PASS",
+   "observed": [
+    16,
+    0
+   ]
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "independent oracle: every output title equals raw[plugin].title read back from the host",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "no display-title divergence on a clean host",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "determinism: reversed input order gives the same semantic projection",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "retry_failed re-runs exactly the failed subset",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "retried items are READY after the upstream recovers",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "multi-round summary never claims cross-round verification",
+   "status": "PASS",
+   "observed": [
+    2,
+    false
+   ]
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "host task ledger equals calls(N): retry adds a task only for failed numbers, never for successes",
+   "status": "PASS",
+   "observed": {
+    "FC2-8000001": 2,
+    "FC2-8000002": 2,
+    "FC2-8000003": 2,
+    "FC2-8000004": 2,
+    "FC2-8000005": 2,
+    "FC2-8000006": 2,
+    "FC2-8000007": 2,
+    "FC2-8000008": 2,
+    "FC2-8000009": 2,
+    "FC2-8000010": 2,
+    "FC2-8000011": 2,
+    "FC2-8000012": 2,
+    "FC2-8100001": 2,
+    "FC2-8100002": 2,
+    "FC2-8200001": 3,
+    "FC2-8200002": 3
+   }
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "caller cancellation propagates as CancelledError after bounded cleanup",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "exact-id cancel was sent and its outcome is recorded (no 'stopped' claim)",
+   "status": "PASS",
+   "observed": {
+    "cancel": "terminal_failed_observed",
+    "confirmed": true
+   }
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "bystander task was not cancelled",
+   "status": "PASS",
+   "observed": "queued"
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "counterfactual: without the plugin route the item fails closed (never a foreign success)",
+   "status": "PASS",
+   "observed": "amane host: task_failed"
+  },
+  {
+   "scenario": "v0.15.0",
+   "check": "value provenance: a manual display edit never becomes the output title",
+   "status": "PASS",
+   "observed": {
+    "display_diverged": false
+   }
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "plugin installed (201)",
+   "status": "PASS",
+   "observed": 201
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "plugin sources point at the P6 upstream fixture",
+   "status": "PASS",
+   "observed": 200
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "config read-back: exclusive FC2 route, no resource download, no actor auto-scrape",
+   "status": "PASS",
+   "observed": {
+    "route": [
+     "ffcc.fc2-metadata"
+    ],
+    "resources": [],
+    "auto_scrape": false
+   }
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "preflight with a wrong token is AUTH_REJECTED",
+   "status": "PASS",
+   "observed": "HostPreflightReason.AUTH_REJECTED"
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "vertical preview: 14 items READY through the real host",
+   "status": "PASS",
+   "observed": {
+    "ready": 14,
+    "elapsed_s": 8.7
+   }
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "total upstream failure is an isolated METADATA failure",
+   "status": "PASS",
+   "observed": [
+    "ItemIssue(stage=<OrchestrationStage.METADATA: 'metadata'>, reason=<IssueReason.METADATA_UNAVAILABLE: 'metadata_unavailable'>, error_type=None, detail=None)",
+    "ItemIssue(stage=<OrchestrationStage.METADATA: 'metadata'>, reason=<IssueReason.METADATA_UNAVAILABLE: 'metadata_unavailable'>, error_type=None, detail=None)"
+   ]
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "concurrency: peak in-flight aggregates <= M (4)",
+   "status": "PASS",
+   "observed": 4
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "every aggregate completed with a legal record; nothing in flight",
+   "status": "PASS",
+   "observed": [
+    16,
+    0
+   ]
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "independent oracle: every output title equals raw[plugin].title read back from the host",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "no display-title divergence on a clean host",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "determinism: reversed input order gives the same semantic projection",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "retry_failed re-runs exactly the failed subset",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "retried items are READY after the upstream recovers",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "multi-round summary never claims cross-round verification",
+   "status": "PASS",
+   "observed": [
+    2,
+    false
+   ]
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "host task ledger equals calls(N): retry adds a task only for failed numbers, never for successes",
+   "status": "PASS",
+   "observed": {
+    "FC2-8000001": 2,
+    "FC2-8000002": 2,
+    "FC2-8000003": 2,
+    "FC2-8000004": 2,
+    "FC2-8000005": 2,
+    "FC2-8000006": 2,
+    "FC2-8000007": 2,
+    "FC2-8000008": 2,
+    "FC2-8000009": 2,
+    "FC2-8000010": 2,
+    "FC2-8000011": 2,
+    "FC2-8000012": 2,
+    "FC2-8100001": 2,
+    "FC2-8100002": 2,
+    "FC2-8200001": 3,
+    "FC2-8200002": 3
+   }
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "caller cancellation propagates as CancelledError after bounded cleanup",
+   "status": "PASS",
+   "observed": null
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "exact-id cancel was sent and its outcome is recorded (no 'stopped' claim)",
+   "status": "PASS",
+   "observed": {
+    "cancel": "terminal_failed_observed",
+    "confirmed": true
+   }
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "bystander task was not cancelled",
+   "status": "PASS",
+   "observed": "queued"
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "counterfactual: without the plugin route the item fails closed (never a foreign success)",
+   "status": "PASS",
+   "observed": "amane host: task_failed"
+  },
+  {
+   "scenario": "v0.18.0",
+   "check": "value provenance: a manual display edit never becomes the output title",
+   "status": "PASS",
+   "observed": {
+    "display_diverged": true
+   }
+  }
+ ],
+ "summary": {
+  "total": 43,
+  "pass": 43,
+  "fail": 0
+ }
+}
