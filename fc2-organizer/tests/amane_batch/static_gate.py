@@ -295,7 +295,48 @@ def check_source(text: str, module: str) -> list[str]:
             if any(name in caught for name in ("KeyboardInterrupt", "SystemExit", "GeneratorExit", "BaseException")):
                 if ast.dump(node) != CANONICAL_HANDLER and not _is_owner_handler(node):
                     violations.append(f"{module}:{node.lineno}: non-canonical fatal handler")
+    violations.extend(event_loop_policy(tree, module))
     return violations
+
+
+def event_loop_policy(tree, module: str) -> list[str]:
+    """G1D-01 / G1D-05：事件循环 API 的封闭策略。审计器把事件循环对象视为调用方所有，因此本包放进事件循环的任何东西
+    都在动态审计之外——静态上只允许：``asyncio.get_running_loop()`` 得到的循环对象上的 ``time()``，以及恰好一次
+    ``call_at(<时刻>, _expire)``（无额外参数）；``_expire`` 的自由变量只能是 ``active`` / ``fired`` / ``task_ref``。"""
+    out = []
+    loop_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                and ast.unparse(node.value.func) == "asyncio.get_running_loop":
+            loop_names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    call_at = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in loop_names:
+            if node.attr not in ("time", "call_at"):
+                out.append(f"{module}:{node.lineno}: event loop API not allowed: {node.attr}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "call_at" \
+                and isinstance(node.func.value, ast.Name) and node.func.value.id in loop_names:
+            call_at += 1
+            if len(node.args) != 2 or node.keywords or not (isinstance(node.args[1], ast.Name)
+                                                            and node.args[1].id == "_expire"):
+                out.append(f"{module}:{node.lineno}: call_at must be call_at(<deadline>, _expire) with no extra arguments")
+        if isinstance(node, ast.Attribute) and node.attr in ("call_soon", "call_later", "call_soon_threadsafe",
+                                                             "run_in_executor", "create_task", "add_reader",
+                                                             "add_writer", "set_exception_handler"):
+            out.append(f"{module}:{node.lineno}: event loop scheduling API not allowed: {node.attr}")
+    if module == "host_client" and call_at > 1:
+        out.append(f"{module}: at most one call_at allowed, found {call_at}")
+    if module != "host_client" and call_at:
+        out.append(f"{module}: call_at only allowed in host_client")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "_expire":
+            assigned = {t.id for n in ast.walk(node) if isinstance(n, ast.Assign) for t in n.targets
+                        if isinstance(t, ast.Name)}
+            used = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)} - assigned
+            if used - {"active", "fired", "task_ref"} or assigned:
+                out.append(f"{module}:{node.lineno}: _expire may only read active / fired / task_ref and bind no locals "
+                           f"(found reads {sorted(used)}, binds {sorted(assigned)})")
+    return out
 
 
 def _is_owner_handler(node) -> bool:

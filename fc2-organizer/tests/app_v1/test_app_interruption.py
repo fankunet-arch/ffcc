@@ -349,3 +349,31 @@ def test_g2_02_interrupt_reaching_the_event_loop_stops_the_worker_thread_after_t
     assert all(t <= interrupted["at"] for t in moved)  # 调用方拿到中断之后，没有任何文件再被移动
     remaining = [f for f in lab.tree(lab.src) if f.endswith(".mp4")]
     assert len(remaining) == 5 - len(moved)
+
+
+# ---------------------------------------------------------------- G2 第二轮 delta
+
+def test_g2d2_01_pid_reused_by_another_process_does_not_hide_the_crash(tmp_path):
+    # 记录的 PID 仍存活（这里用本测试进程模拟一个“无关的复用进程”），但创建时间不同 = 原进程已不在
+    path, entry = _journal(tmp_path, media=False, temp=True, running=True)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["owner_created"] = 1                      # 与当前进程的真实创建时间不同
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert pending_runs(tmp_path / "home") == [path]
+    assert "已删除本软件" in clean_incomplete(path)[0][1]
+
+
+def test_g2d2_03_stop_requested_before_execute_starts_is_honoured(tmp_path):
+    films = [success_film(f"s{i}", f"FC2-PPV-{1300000 + i}.mp4", f"FC2-{1300000 + i}") for i in range(4)]
+    lab = Lab(tmp_path, films)
+
+    async def scenario():
+        async with lab.session() as session:
+            discovery = session.scan(str(lab.src))
+            round_ = await session.preview(discovery.items)
+            session.request_cancel()                       # 例如：刚点了“确认整理”就关窗
+            return await session.execute(round_)
+
+    run = lab.run(scenario())
+    assert all(item.disposition is ExecutionDisposition.CANCELLED for item in run.result.items)
+    assert len([f for f in lab.tree(lab.src) if f.endswith(".mp4")]) == 4

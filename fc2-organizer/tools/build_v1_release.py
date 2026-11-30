@@ -116,7 +116,8 @@ def third_party_notices(versions: dict[str, str]) -> str:
     rows = [
         ("CPython", sys.version.split()[0], "PSF License Version 2", "runtime/LICENSE.txt；licenses/CPython-3.14-license.rst"),
         ("OpenSSL", ssl.OPENSSL_VERSION, "Apache License 2.0", "licenses/OpenSSL-Apache-2.0.txt"),
-        ("SQLite", sqlite3.sqlite_version, "Public Domain", "licenses/CPython-3.14-license.rst（无需许可证文本）"),
+        ("SQLite", sqlite3.sqlite_version, "Public Domain", "（公共领域，无许可证文本要求；https://www.sqlite.org/copyright.html）"),
+        ("libtommath", "(随 Tcl)", "Public Domain / Unlicense", "（公共领域，无许可证文本要求）"),
         ("zlib(-ng)", zlib.ZLIB_RUNTIME_VERSION, "zlib License", "licenses/zlib-ng-LICENSE.md"),
         ("Expat", pyexpat.EXPAT_VERSION, "MIT License", "licenses/expat-COPYING.txt"),
         ("mpdecimal", decimal.__libmpdec_version__, "BSD 2-Clause", "licenses/CPython-3.14-license.rst（libmpdec 一节）"),

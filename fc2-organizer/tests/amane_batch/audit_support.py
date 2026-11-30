@@ -31,8 +31,25 @@ def owners():
             host_client._BearerAuth, asyncio.AbstractEventLoop)
 
 
-_LOOP_SCHEDULER_FRAMES = {"BaseEventLoop.run_until_complete", "BaseEventLoop.run_forever", "BaseEventLoop._run_once",
-                          "Runner.run", "run", "ProactorEventLoop.run_forever"}
+#: G1D-01：精确到标准库 asyncio 的文件与限定名（不再用裸名 ``run`` 加路径子串）
+_LOOP_SCHEDULER_FRAMES = {("base_events.py", "BaseEventLoop.run_until_complete"),
+                          ("base_events.py", "BaseEventLoop.run_forever"),
+                          ("base_events.py", "BaseEventLoop._run_once"),
+                          ("windows_events.py", "ProactorEventLoop.run_forever"),
+                          ("runners.py", "Runner.run"),
+                          ("runners.py", "run")}
+
+
+def _is_scheduler_frame(frame) -> bool:
+    import sys
+    from pathlib import Path
+    path = Path(frame.f_code.co_filename)
+    stdlib_asyncio = Path(sys.base_prefix) / "Lib" / "asyncio"
+    try:
+        inside = path.resolve().parent == stdlib_asyncio.resolve()
+    except OSError:
+        return False
+    return inside and (path.name, frame.f_code.co_qualname) in _LOOP_SCHEDULER_FRAMES
 
 
 def _in_protected_surface(frame) -> bool:
@@ -41,7 +58,7 @@ def _in_protected_surface(frame) -> bool:
     from pathlib import Path
 
     filename = frame.f_code.co_filename
-    if frame.f_code.co_qualname in _LOOP_SCHEDULER_FRAMES and "asyncio" in filename:
+    if _is_scheduler_frame(frame):
         return False   # 调用方启动的事件循环调度器帧：局部 = 全程序的任务队列（调用方所有；G1-04 / EL-022）
     package = str(Path(__file__).resolve().parents[2] / "src" / "fc2_amane_batch")
     return (filename.startswith(package) or "site-packages" in filename

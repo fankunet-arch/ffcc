@@ -68,35 +68,61 @@ def _write_atomic(path: Path, data: dict) -> None:
     os.replace(temporary, path)
 
 
-def _process_alive(pid) -> bool:
-    """只读查询进程是否仍在运行（Windows：OpenProcess + GetExitCodeProcess；绝不发送信号）。
-    PID 被复用时可能误判为“仍在运行”——这是安全方向（只会拒绝恢复动作，不会对正在运行的整理执行它们）。"""
+def _process_identity(pid):
+    """只读查询进程：返回 ``("gone", None)`` / ``("alive", 创建时间)`` / ``("unknown", None)``。绝不发送信号。
+    Windows：OpenProcess(QUERY_LIMITED_INFORMATION) + GetExitCodeProcess + GetProcessTimes（创建时间，100ns 单位）。"""
     if type(pid) is not int or pid <= 0:
-        return False
-    if pid == os.getpid():
-        return True
+        return "gone", None
     if os.name != "nt":
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
-            return False
+            return "gone", None
         except PermissionError:
-            return True
-        return True
+            return "unknown", None
+        return "alive", None
     import ctypes
     from ctypes import wintypes
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.OpenProcess.restype = wintypes.HANDLE
     handle = kernel32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
     if not handle:
-        return ctypes.get_last_error() == 5             # 拒绝访问 = 进程存在
+        error = ctypes.get_last_error()
+        return ("unknown", None) if error == 5 else ("gone", None)   # 5 = 拒绝访问：存在但无法核对身份
     try:
         code = wintypes.DWORD()
         if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-            return True
-        return code.value == 259                        # STILL_ACTIVE
+            return "unknown", None
+        if code.value != 259:                           # STILL_ACTIVE
+            return "gone", None
+        created, exited, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if not kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited), ctypes.byref(kernel),
+                                        ctypes.byref(user)):
+            return "unknown", None
+        return "alive", (created.dwHighDateTime << 32) | created.dwLowDateTime
     finally:
         kernel32.CloseHandle(handle)
+
+
+def _owner_state(data: dict) -> str:
+    """日志所属整理的状态：``running`` / ``gone`` / ``unknown``。
+    G2D2-01：PID 可能在崩溃（例如断电重启）后被无关进程复用，因此同时比对进程创建时间；无法确认时为 ``unknown``——
+    记录仍会列出（不隐藏崩溃），但恢复动作被拒绝（不对可能仍在运行的整理执行它们）。"""
+    state, created = _process_identity(data.get("owner_pid"))
+    if state != "alive":
+        return state
+    recorded = data.get("owner_created")
+    if recorded is None or created is None:
+        return "unknown"
+    return "running" if recorded == created else "gone"
+
+
+def _own_identity():
+    return {"owner_pid": os.getpid(), "owner_created": _process_identity(os.getpid())[1]}
+
+
+def _process_alive(pid) -> bool:   # 兼容旧调用：只用于“本进程”判断
+    return _process_identity(pid)[0] == "alive"
 
 
 class RunJournal:
@@ -106,8 +132,8 @@ class RunJournal:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         self.path = directory / f"run-{stamp}-{secrets.token_hex(4)}.json"
         # G2D-06：记录所属进程，区分“正在运行”与“已崩溃”
-        self.data = {"schema_version": 3, "state": "started", "label": label, "library_root": library_root,
-                     "owner_pid": os.getpid(), "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "entries": entries}
+        self.data = {"schema_version": 4, "state": "started", "label": label, "library_root": library_root,
+                     **_own_identity(), "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "entries": entries}
         _write_atomic(self.path, self.data)
 
     def finish(self, summary: dict, *, incomplete: bool = False) -> None:
@@ -122,13 +148,19 @@ def load_run(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _in_this_session(data: dict) -> bool:
+    return data.get("owner_pid") == os.getpid() and data.get("owner_created") == _process_identity(os.getpid())[1]
+
+
 def run_is_active(path: Path) -> bool:
-    """该日志所属的整理是否仍在某个运行中的进程里进行（包括本进程）。"""
+    """该日志的整理是否可能仍在进行（或仍属于本次会话，可在会话内续传）——此时拒绝恢复动作。"""
     try:
         data = load_run(path)
     except (OSError, ValueError):
         return False
-    return data.get("state") == "started" and _process_alive(data.get("owner_pid"))
+    if _in_this_session(data):
+        return True    # G2D2-02：本会话的记录交给会话内的重试 / 续传处理，恢复动作不得干扰（例如移入字幕阻断续传）
+    return data.get("state") == "started" and _owner_state(data) != "gone"
 
 
 def pending_runs(home: Path, *, include_active: bool = False) -> list[Path]:
@@ -147,11 +179,14 @@ def pending_runs(home: Path, *, include_active: bool = False) -> list[Path]:
             pending.append(path)
             continue
         state = data.get("state")
-        if state == "finished_incomplete":
-            pending.append(path)
-        elif state == "started":
-            if include_active or not _process_alive(data.get("owner_pid")):
-                pending.append(path)
+        if state not in ("started", "finished_incomplete"):
+            continue
+        if _in_this_session(data):
+            if include_active:
+                pending.append(path)   # 本会话的记录在会话内处理（G2D2-02 / G2D-06）
+            continue
+        if state == "finished_incomplete" or include_active or _owner_state(data) != "running":
+            pending.append(path)       # 所属进程已不在或无法确认（PID 复用）都列出，不隐藏崩溃（G2D2-01）
     return pending
 
 
@@ -162,8 +197,8 @@ def mark_reviewed(path: Path) -> None:
     except (OSError, ValueError):
         os.replace(path, path.with_name(path.name + ".unreadable"))
         return
-    if data.get("state") == "started" and _process_alive(data.get("owner_pid")):
-        return   # 仍在运行的整理不能被标记（G2D-06）
+    if _in_this_session(data) or (data.get("state") == "started" and _owner_state(data) == "running"):
+        return   # 仍在运行 / 本会话的整理不能被标记（G2D-06）
     data["state"] = "reviewed"
     data["reviewed_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     _write_atomic(Path(path), data)

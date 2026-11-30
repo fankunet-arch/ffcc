@@ -110,6 +110,11 @@ class OrganizerSession:
             round_ = await session.preview(discovery.items, discovery=discovery)
             run = await session.execute(round_)          # 只执行 READY 条目（P4 规则）
             retry_round = await session.preview_retry(run)
+
+    中断语义（G2D-04）：``execute`` 在工作线程中移动文件。调用方被中断时它会请求停止并等待线程在当前条目完成后结束——
+    这要求事件循环仍在运行，因此**必须用** ``asyncio.run`` / ``asyncio.Runner`` 驱动本类（CLI 与 GUI 都如此）。
+    直接用 ``loop.run_until_complete`` 驱动、并在 KeyboardInterrupt 后关闭事件循环的库调用方，必须先调用
+    ``request_cancel()`` 并在关闭事件循环前让 ``execute`` 结束，否则工作线程可能在调用方收到中断后继续移动当前批次的文件。
     """
 
     def __init__(self, settings: AppSettings, library_root: str, *, home: Path | None = None,
@@ -166,12 +171,14 @@ class OrganizerSession:
         return discover_media(source_dir, policy)
 
     async def preview(self, items, *, discovery: DiscoveryResult | None = None) -> PreviewRound:
+        self._stop_requested = False      # 新的一轮预览：之前未被消费的停止请求不再有效
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
         preview = await self._orchestrator.preview(tuple(items))
         return self._attach_companions(preview, discovery)
 
     async def preview_retry(self, run: RunResult, scope=None) -> PreviewRound:
+        self._stop_requested = False
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
         preview = await self._orchestrator.preview_retry(run.result, scope=scope)
@@ -233,24 +240,29 @@ class OrganizerSession:
         # G2-02：总是带取消令牌；界面 / 命令行通过 request_cancel() 让执行器在当前条目完成后停止
         token = cancel if cancel is not None else CancellationToken()
         self._cancel = token
+        if self._stop_requested:     # G2D2-03：在令牌建立之前收到的停止请求不丢失
+            token.cancel()
         try:
             result = await _shielded(token, self._orchestrator.execute, preview, selection=selection, cancel=token)
             # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
             outcomes = await _shielded(token, self._move_companions, result, round_)
         finally:
             self._cancel = None
+            self._stop_requested = False
         run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long))
         journal.finish(_summary_dict(run), incomplete=_has_residue(run))
         return run
 
     _cancel: CancellationToken | None = None
+    _stop_requested = False
 
     def request_cancel(self) -> bool:
-        """请求停止正在进行的整理（线程安全）。执行器在当前条目完成后停止；已开始的条目不会被打断成半成品。"""
+        """请求停止正在进行（或即将开始）的整理（线程安全）。执行器在当前条目完成后停止；已开始的条目不会被打断成
+        半成品。在令牌建立之前调用也有效（G2D2-03）：下一次 execute 一开始即停止。"""
+        self._stop_requested = True
         token = self._cancel
-        if token is None:
-            return False
-        token.cancel()
+        if token is not None:
+            token.cancel()
         return True
 
     @property

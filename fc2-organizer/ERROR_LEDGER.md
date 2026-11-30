@@ -305,3 +305,11 @@
 * **G3-09（P2）** 许可证全文 → 从各项目官方来源取得并随包提供（`packaging/licenses/`，内容已人工核对；mpdecimal 采用 CPython 3.14 `Doc/license.rst` 中的 libmpdec 条款）；Tcl / Tk 的 license.terms 构建时从随附运行时的库 zip 中取出。
 * **G3-10（P2）** rc2 安装循环证据在最终构建上重跑并以新文件名提交（rc1 的 16 步证据保留为历史）。
 * **教训**：修复“删除 / 移动文件”的代码时，必须先列出“哪些文件可能不是本软件的”，并为每一类写反例测试；修复也需要独立复核——本轮 1 个 P1 与 1 个 P2 是我方修复引入的。
+
+## EL-026 第二轮 delta（G1 delta PASS WITH CONDITIONS；G2 delta2 PASS WITH CONDITIONS；G3 delta2 PASS）
+
+* **G1D-01（P2）** 审计器把事件循环视为调用方所有后，静态门对事件循环 API 没有约束，放进事件循环的东西动态审计看不到。**修复**：静态门 `event_loop_policy`——只允许 `loop.time()` 与恰好一次 `loop.call_at(<deadline>, _expire)`，禁止其它调度 API；`_expire` 只能读 `active` / `fired` / `task_ref`；4 个新红孪生。调度器帧排除收紧为标准库 asyncio 的确切文件 + 限定名。真实残留登记为 **L6-40**（Owner 知情项 OD-10）。
+* **G1-05（门面 `async with` 致命退出）** 新增 V-FATAL 场景 S12：进入 `async with` 之后的任何致命异常都必须经 `__aexit__` 关闭门面、原实例传到外层；红孪生 `facade-exit-no-close` 200 次检出。**我方第一次实现的误判**：首跑 5 个“违例”全部是致命异常落在关闭路径本身（`__aexit__` / `_aexit` / `_aclose`），按原合同 RC-R55-04 第 3 条末句属于“关闭本身遇到新 Fatal → 按 F3 传播”，不要求已关闭；这些运行仍检查同一实例 / 不可达 / 无后续 I/O，单独计数 `close_path_fatal_runs`（不是从违例中删除，而是按合同条款分类，并在证据中写明条款）。
+* **G1D-02 / 03 / 04 / 05（P3）** 交付说明更正（原 476 点解释错误）；正向对照改为“分母中存在的模式必须触发”；OD-9 措辞更正；`expire_probe` 增加 PY_START 注入 RESUME。
+* **G2D2-01（P2）** 只用 PID 判断“仍在运行”，PID 复用会隐藏崩溃。**修复**：同时记录并比对进程创建时间（GetProcessTimes）；无法确认时仍列出记录、但拒绝恢复动作。**G2D2-02（P3）** 会话内的 finished_incomplete 记录可被“补完字幕”误处理而阻断续传 → 本会话的记录只交给会话内重试 / 续传。**G2D2-03（P3）** 令牌建立前的停止请求丢失 → `request_cancel` 先记录请求，`execute` 建立令牌时立即应用。**G2D-04** 的使用约束写入 `OrganizerSession` 文档。CHANGELOG 第 9 行更正。
+* **G3D2-01..03（P3）** 最终报告更正；SQLite / libtommath 声明；卸载逐一列出保留的目录。FC2 Organizer 自身的许可证 / 版权声明 → Owner 事项 OD-11。

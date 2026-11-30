@@ -31,6 +31,10 @@ sys.path[:0] = [str(REPO / "src"), str(REPO / "tests")]
 # 红孪生：在导入被测包之前安装一个只改写 fc2_amane_batch 源码的加载器（证明 V-FATAL 能够变红）
 MUTANTS = {
     "no-scrub": lambda text: text.replace("_fe.__traceback__ = None", "pass"),
+    # S12 的红孪生：Facade 的 __aexit__ 不履行关闭责任（RC-R55-04 第 3 条）
+    "facade-exit-no-close": lambda text: text.replace(
+        "    async def _aexit(self, exc_type, exc, tb):\n        await self._aclose()",
+        "    async def _aexit(self, exc_type, exc, tb):\n        pass"),
 }
 if "--mutant" in sys.argv:
     import importlib.abc
@@ -250,7 +254,13 @@ DELEGATED = {"AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/e
 #: 单独计数与报告，不计为通过。
 KNOWN_LIMITATIONS = {("AmaneHostCredential.__init__", 0): "L6-31 / GOV-R5R3-CRED (OD-1 pending)"}
 CANCEL_MODE = {"S6-caller-cancel"}
-FACADE_MODE = {"S11-facade-preview"}
+FACADE_MODE = {"S11-facade-preview", "S12-facade-async-with"}
+#: 原合同 RC-R55-04 第 3 条：Facade ``async with`` 的致命退出必须经 __aexit__ / aclose 关闭，且原异常实例传到外层
+FACADE_CM = {"S12-facade-async-with"}
+#: 关闭路径本身：致命异常落在这里时，关闭被该致命异常打断——合同同一条的末句：“关闭本身遇到新的 Fatal 时，遵守既有 F3 的
+#: 新 Fatal 传播规则”。这些注入仍然检查同一实例 / 不可达 / 无后续 I/O，只是不要求“已关闭”；单独计数（close_path_fatal）。
+CLOSE_PATH = {"AmaneBatchIntegration.__aexit__", "AmaneBatchIntegration._aexit", "AmaneBatchIntegration._aclose",
+              "AmaneBatchIntegration.aclose", "AmaneHostClient.aclose", "AmaneHostClient._aclose"}
 
 
 def scenario_setup(name):
@@ -273,7 +283,7 @@ def scenario_setup(name):
         host.behaviours[NUMBER] = Behaviour(polls=2)
         overrides["request_timeout_seconds"] = 0.4
         host.faults.append(Fault("GET", r"/api/tasks/\d+", "dribble", arg=0.05))
-    elif name == "S11-facade-preview":
+    elif name in ("S11-facade-preview", "S12-facade-async-with"):
         host.behaviours[NUMBER] = Behaviour(polls=1)
     elif name == "S1-success":
         host.behaviours[NUMBER] = Behaviour(polls=2)
@@ -300,6 +310,7 @@ async def one_run(name, injector, target, exception):
     caught = None
     cancel_handle = None
     workdir = None
+    entered_cm = False
     # G1-03：计数与注入从构造之前开始（凭据 / 配置 / client / engine / 门面的构造都在注入窗口内）
     injector.reset(target, exception)
     try:
@@ -314,7 +325,12 @@ async def one_run(name, injector, target, exception):
             owner = fc2_amane_batch.AmaneBatchIntegration(
                 AmaneHostConfig(host.base_url, AmaneHostCredential(TOKEN), acknowledge_host_metadata_writes=True,
                                 **overrides), images, str(workdir / "lib"))
-            await owner.preview_root(str(workdir / "src"))
+            if name in FACADE_CM:
+                async with owner as entered:
+                    entered_cm = True
+                    await entered.preview_root(str(workdir / "src"))
+            else:
+                await owner.preview_root(str(workdir / "src"))
         else:
             client = AmaneHostClient(AmaneHostConfig(host.base_url, AmaneHostCredential(TOKEN),
                                                      acknowledge_host_metadata_writes=True, **overrides))
@@ -357,6 +373,11 @@ async def one_run(name, injector, target, exception):
                  if getattr(getattr(t.get_coro(), "cr_code", None), "co_filename", "").startswith(package)]
         if extra:
             problems.append(f"{len(extra)} extra P6 task(s)")
+        if name in FACADE_CM and entered_cm and owner is not None:
+            if fired[0] in CLOSE_PATH:
+                result["close_path_fatal"] = True
+            elif not owner._closed:
+                problems.append("facade async-with fatal exit did not close the facade")
         result["problems"] = problems
     for closable in (client, owner):
         if closable is not None:
@@ -383,7 +404,7 @@ def main() -> int:
     parser.add_argument("--scenarios", default="S1-success,S2-observation-failure-cleanup,S3-submit-failure,"
                                                "S4-deadline-cleanup,S5-done-precheck-failure,S6-caller-cancel,"
                                                "S7-metadata-failure,S8-cancel-post-failure,S9-task-vanished,"
-                                               "S10-request-deadline,S11-facade-preview")
+                                               "S10-request-deadline,S11-facade-preview,S12-facade-async-with")
     parser.add_argument("--mutant", choices=sorted(MUTANTS), help="红孪生：被测源码在导入时被改写（期望 violations > 0）")
     options = parser.parse_args()
     codes = p6_code_objects()
@@ -438,7 +459,8 @@ def main() -> int:
     fired_by_mode = {m: sum(1 for r in fired if r["mode"] == m) for m in all_modes}
     denominator_by_mode = {m: sum(1 for p in denominator if p[3] == m) for m in all_modes}
     reached_by_mode = {m: sum(1 for q, o, _k, md in denominator if md == m and (q, o) in reached) for m in all_modes}
-    positive_control_failures = [m for m in all_modes if reached_by_mode[m] and not fired_by_mode[m]]
+    # G1D-03：分母中存在的模式必须至少真实触发一次（整类未到达也算失败，不能空过）
+    positive_control_failures = [m for m in all_modes if denominator_by_mode[m] and not fired_by_mode[m]]
     import subprocess
     head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", "src/fc2_amane_batch"],
@@ -451,7 +473,10 @@ def main() -> int:
         "denominator_points": len(denominator), "reached_points": len(reached), "unreached_points": len(unreached),
         "delegated_points": len(delegated), "delegated_to": DELEGATED,
         "injection_runs": len(runs), "fired": len(fired), "unfired": len(unfired), "violations": len(violations),
-        "known_limitation_hits": len(known), "known_limitations": {f"{q}@{o}": why for (q, o), why in KNOWN_LIMITATIONS.items()},
+        "known_limitation_hits": len(known),
+        "close_path_fatal_runs": sum(1 for r in fired if r.get("close_path_fatal")),
+        "close_path_rule": "RC-R55-04 item 3: a fatal raised by the close itself propagates under F3; "
+                           "such runs are still checked for identity / reachability / later I/O", "known_limitations": {f"{q}@{o}": why for (q, o), why in KNOWN_LIMITATIONS.items()},
         "known_limitation_details": known,
         "denominator_by_mode": denominator_by_mode, "reached_by_mode": reached_by_mode, "fired_by_mode": fired_by_mode,
         "positive_control_failures": positive_control_failures,

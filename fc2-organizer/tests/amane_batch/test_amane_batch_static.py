@@ -106,6 +106,14 @@ def test_owner_fatal_handlers_have_zero_checkpoints(function):
 # ---------------------------------------------------------------- red twins（同一检查器必须判红且不崩溃）
 
 RED_TWINS = {
+    # G1D-01 / G1D-05：事件循环 API 封闭策略
+    "loop.call_soon with a request": ("host_client", "def _leak(request):\n    loop = asyncio.get_running_loop()\n"
+                                                     "    loop.call_soon(print, request)\n"),
+    "second call_at": ("host_client", "def _leak():\n    loop = asyncio.get_running_loop()\n    loop.call_at(1.0, _expire)\n"),
+    "call_at with extra args": ("engine", "def _leak(task):\n    loop = asyncio.get_running_loop()\n"
+                                          "    loop.call_at(1.0, _expire, task)\n"),
+    "_expire strong task reference": ("host_client", "def _outer(task):\n    def _expire():\n        task.cancel()\n"
+                                                     "    return _expire\n"),
     # N / NX / NY：动态入口与命名空间
     "module __getattr__": ("engine", "def __getattr__(name):\n    return len\n"),
     "nested class": ("engine", "class Outer:\n    class Inner:\n        def go(self):\n            return 1\n"),
@@ -141,6 +149,14 @@ RED_TWINS = {
     "handler calls a scrub helper": ("engine", "def f():\n    try:\n        pass\n    except (KeyboardInterrupt, SystemExit, GeneratorExit) as _fe:\n        _scrub(_fe)\n        raise\n"),
     "logging": ("engine", "import logging\n"),
 }
+
+
+def test_g1d_01_the_real_client_schedules_exactly_one_deadline_callback():
+    import ast
+    tree = ast.parse((PACKAGE / "host_client.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+             and n.func.attr == "call_at"]
+    assert len(calls) == 1 and ast.unparse(calls[0].args[1]) == "_expire"
 
 
 @pytest.mark.parametrize("name", sorted(RED_TWINS))

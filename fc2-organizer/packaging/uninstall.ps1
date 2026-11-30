@@ -61,6 +61,7 @@ Remove-Item -LiteralPath $record -Force
 if (-not (Get-ChildItem -LiteralPath $InstallRoot -Force)) { Remove-Item -LiteralPath $InstallRoot -Force }
 elseif ($kept.Count -gt 0 -or (Get-ChildItem -LiteralPath $InstallRoot -Force)) {
     Write-Host "安装目录中还有不属于本软件程序文件的内容，已原样保留：$InstallRoot"
+    foreach ($item in $kept) { Write-Host "  保留：$item" }   # G3D2-03：逐一列出被保留的目录
 }
 $configHome = if ($env:FFCC_HOME) { $env:FFCC_HOME } else { Join-Path $env:APPDATA 'FFCC' }
 Write-Host '卸载完成。本软件的程序文件已删除。'

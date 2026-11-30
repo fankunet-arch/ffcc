@@ -210,7 +210,7 @@ def _expire_probe(mutation):
 
 def test_g1_04_fatal_in_the_deadline_timer_callback_exposes_no_credential():
     out = _expire_probe("none")
-    assert out["fired"] >= 20 and out["violations"] == 0, out
+    assert out["fired"] >= 20 and out["violations"] == 0 and out["resume_fired"], out
 
 
 def test_g1_04_red_twin_strong_task_reference_is_detected():

@@ -62,9 +62,21 @@ def on_instruction(code, offset):
     return None
 
 
+RESUME_OFFSET = next(i.offset for i in dis.get_instructions(EXPIRE) if i.opname == "RESUME")
+
+
+def on_start(code, _offset):
+    # G1D-05：INSTRUCTION 事件不报告 RESUME；函数入口的 RESUME 用 PY_START 注入（与 V-FATAL 工具同一方法）
+    if code is EXPIRE and state["target"] == RESUME_OFFSET and not state["fired"]:
+        state["fired"] = True
+        raise KeyboardInterrupt("expire-probe")
+    return None
+
+
 sys.monitoring.use_tool_id(5, "expire-probe")
 sys.monitoring.register_callback(5, sys.monitoring.events.INSTRUCTION, on_instruction)
-sys.monitoring.set_local_events(5, EXPIRE, sys.monitoring.events.INSTRUCTION)
+sys.monitoring.register_callback(5, sys.monitoring.events.PY_START, on_start)
+sys.monitoring.set_local_events(5, EXPIRE, sys.monitoring.events.INSTRUCTION | sys.monitoring.events.PY_START)
 
 
 async def scenario():
@@ -79,7 +91,8 @@ async def scenario():
         pass
 
 
-result = {"mutation": MUTATION, "offsets": len(OFFSETS), "fired": 0, "violations": 0, "findings": []}
+result = {"mutation": MUTATION, "offsets": len(OFFSETS), "fired": 0, "violations": 0, "findings": [],
+          "resume_fired": False}
 for offset in OFFSETS:
     state.update(target=offset, fired=False)
     loop = asyncio.new_event_loop()
@@ -90,8 +103,10 @@ for offset in OFFSETS:
         caught = exc
     if state["fired"]:
         result["fired"] += 1
+        if offset == RESUME_OFFSET:
+            result["resume_fired"] = True
     if caught is not None:
-        found = sensitive_paths(caught, token=TOKEN, skip_frames=(on_instruction.__code__,))
+        found = sensitive_paths(caught, token=TOKEN, skip_frames=(on_instruction.__code__, on_start.__code__))
         if found:
             result["violations"] += 1
             result["findings"].append([offset, sorted(set(found))])
