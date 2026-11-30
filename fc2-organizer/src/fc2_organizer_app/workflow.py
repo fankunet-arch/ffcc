@@ -14,6 +14,7 @@ from pathlib import Path
 from fc2_organizer.discovery import DiscoveryPolicy, DiscoveryResult, discover_media
 from fc2_organizer.images.transport import HttpxImageClient  # 文档化的生产入口（images/__init__.py 第 21 行）
 from fc2_organizer.orchestration import (
+    OrchestrationResourceLimitError,
     BatchExecutionResult,
     BatchOrchestrator,
     BatchPreview,
@@ -40,7 +41,8 @@ from fc2_organizer_app.locks import BusyError, directory_lock
 from fc2_organizer_app.settings import AppSettings, app_home
 
 __all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
-           "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview"]
+           "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview",
+           "next_window"]
 
 
 class WorkflowError(RuntimeError):
@@ -65,6 +67,16 @@ def check_paths(source: str, library: str) -> tuple[str, str]:
     if src.startswith(lib.rstrip(os.sep) + os.sep):
         raise WorkflowError("待整理目录不能位于目标媒体库之内")
     return os.path.abspath(source), os.path.abspath(library)
+
+
+RESOURCE_LIMIT_TEXT = ("本轮条目过多或图片数据超过内存上限（P4 单批最多 2000 条、图片暂存最多 2 GiB），预览未完成、"
+                       "没有改动任何文件。请在“设置”中把“每轮预览条目数”调小后重试")
+
+
+def next_window(items, previewed: set[str], size: int):
+    """rc3 G02：大目录分轮处理。返回 (本轮条目, 本轮之后仍未预览的条目数)。已在本任务中预览过的源文件不再进入后续轮次。"""
+    fresh = [item for item in items if os.path.normcase(item.source_path) not in previewed]
+    return tuple(fresh[:size]), max(0, len(fresh) - size)
 
 
 def same_path(a: str | None, b: str | None) -> bool:
@@ -208,7 +220,10 @@ class OrganizerSession:
         self._stop_requested = False      # 新的一轮预览：之前未被消费的停止请求不再有效
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
-        preview = await self._orchestrator.preview(tuple(items))
+        try:
+            preview = await self._orchestrator.preview(tuple(items))
+        except OrchestrationResourceLimitError:
+            raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
         round_ = self._attach_companions(preview, discovery)
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
@@ -218,7 +233,10 @@ class OrganizerSession:
         self._stop_requested = False
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
-        preview = await self._orchestrator.preview_retry(run.result, scope=scope)
+        try:
+            preview = await self._orchestrator.preview_retry(run.result, scope=scope)
+        except OrchestrationResourceLimitError:
+            raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
         round_ = self._attach_companions(preview, None)
         round_.source_dir = run.source_dir
         return round_

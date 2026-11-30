@@ -64,6 +64,7 @@ from fc2_organizer_app.workflow import (
     WorkflowError,
     check_paths,
     executable_count,
+    next_window,
     retryable_companions,
     retryable_in_preview,
     same_path,
@@ -134,6 +135,7 @@ class OrganizerApp:
         self.rows = []
         self.sampler: _RemovalSampler | None = None
         self.started_at = 0.0
+        self.job = None               # rc3 G02：大目录分轮处理的任务状态（源 / 媒体库 / 已预览的源文件 / 剩余数）
         self._build()
         self.root.after(100, self._drain)
         self.root.after(400, self._check_pending)
@@ -205,7 +207,7 @@ class OrganizerApp:
         table_frame.pack(fill="both", expand=True, pady=10)
         columns = ("index", "status", "number", "source", "target", "reason", "gaps", "subs")
         headings = ("#", "状态", "番号", "源文件", "目标", "原因", "资料缺口", "字幕")
-        widths = (44, 80, 110, 230, 260, 210, 170, 150)
+        widths = (44, 96, 118, 220, 250, 210, 170, 150)
         self.table = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
         for column, heading, width in zip(columns, headings, widths):
             self.table.heading(column, text=heading)
@@ -226,7 +228,8 @@ class OrganizerApp:
         self.progress = ttk.Progressbar(bottom, mode="determinate", length=320)
         self.progress.pack(side="left")
         self.status_var = tk.StringVar(value="就绪。先选择源目录与目标媒体库，然后点击“扫描”或“获取元数据并预览”。")
-        ttk.Label(bottom, textvariable=self.status_var).pack(side="left", padx=12)
+        ttk.Label(bottom, textvariable=self.status_var, wraplength=880, justify="left").pack(
+            side="left", padx=12, fill="x", expand=True)
         self._update_buttons()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
@@ -451,8 +454,16 @@ class OrganizerApp:
             return
         if not self._discard_ok():
             return
-        self._discard()
         settings = self.settings
+        size = settings.preview_batch_size
+        job = self.job if (self.job is not None and same_path(self.job["source"], source)
+                           and same_path(self.job["library"], library)) else None
+        previewed: set[str] = set()
+        if job is not None and job["remaining"] > 0:
+            if messagebox.askyesno("FC2 Organizer", f"本任务还有 {job['remaining']} 个媒体文件尚未预览（每轮最多 {size} 个）。\n\n"
+                                                    "“是” = 预览下一批；“否” = 从头重新预览全部。"):
+                previewed = set(job["previewed"])
+        self._discard()
 
         async def work():
             if self.session is not None:
@@ -462,11 +473,23 @@ class OrganizerApp:
             await session.open()
             self.session = session
             discovery = await asyncio.to_thread(session.scan, source)
-            self.pending_total = len(discovery.items)
+            window, remaining = next_window(discovery.items, previewed, size)
+            self.pending_total = len(window)
             self.progress_base = session.engine_progress
-            return await session.preview(discovery.items, discovery=discovery, source_dir=source)
+            round_ = await session.preview(window, discovery=discovery, source_dir=source)
+            return round_, window, remaining, len(discovery.items)
 
-        self._start("正在扫描并获取元数据（可点“停止”，不会改动文件）：", work(), self._show_preview)
+        def done(payload):
+            round_, window, remaining, total = payload
+            self.job = {"source": source, "library": library, "remaining": remaining, "total": total,
+                        "previewed": previewed | {os.path.normcase(item.source_path) for item in window}}
+            self._show_preview(round_)
+            if remaining or previewed:
+                self.status_var.set(self.status_var.get() + f"。【分批】源目录共 {total} 个媒体文件，本轮 {len(window)} 个，"
+                                    f"之后还有 {remaining} 个" + ("：整理完成后再次点击“获取元数据并预览”继续下一批"
+                                                            if remaining else "（这是最后一批）"))
+
+        self._start("正在扫描并获取元数据（可点“停止”，不会改动文件）：", work(), done)
 
     def _show_preview(self, round_) -> None:
         self.round = round_
@@ -675,6 +698,7 @@ class OrganizerApp:
     # ------------------------------------------------------------------ helpers
     def _fill(self, rows) -> None:
         self.table.delete(*self.table.get_children())
+        self.detail.delete("1.0", "end")      # 不让上一张表（例如预览）的选中详情留在结果表下面
         for row in rows:
             self.table.insert("", "end", iid=str(row.index), tags=(_status_tag(row.status),),
                               values=(row.index, row.status, row.number, Path(row.source_path).name,
@@ -1007,8 +1031,12 @@ class SettingsDialog:
         ttk.Spinbox(frame, from_=1, to=16, textvariable=self.concurrency, width=6).grid(row=6, column=1, sticky="w", pady=(10, 0))
         ttk.Label(frame, text="单来源超时（秒）").grid(row=7, column=0, sticky="w")
         ttk.Spinbox(frame, from_=5, to=120, increment=5, textvariable=self.deadline, width=6).grid(row=7, column=1, sticky="w")
+        self.batch = tk.IntVar(value=s.preview_batch_size)
+        ttk.Label(frame, text="每轮预览条目数").grid(row=8, column=0, sticky="w")
+        ttk.Spinbox(frame, from_=50, to=2000, increment=50, textvariable=self.batch, width=6).grid(row=8, column=1, sticky="w")
+        ttk.Label(frame, text="（大目录分批处理；单批最多 2000）", style="Muted.TLabel").grid(row=8, column=2, sticky="w")
         buttons = ttk.Frame(frame)
-        buttons.grid(row=8, column=0, columnspan=3, sticky="e", pady=(16, 0))
+        buttons.grid(row=9, column=0, columnspan=3, sticky="e", pady=(16, 0))
         ttk.Button(buttons, text="取消", command=top.destroy).pack(side="right", padx=6)
         ttk.Button(buttons, text="保存", style="Accent.TButton", command=self.save).pack(side="right")
 
@@ -1025,7 +1053,8 @@ class SettingsDialog:
         return replace(self.app.settings, metadata_mode=self.mode.get(), amane_base_url=self.url.get().strip(),
                        amane_acknowledge_metadata_writes=self.ack.get(), sources=sources,
                        max_in_flight_items=int(self.concurrency.get()),
-                       source_deadline_seconds=float(self.deadline.get())).validated()
+                       source_deadline_seconds=float(self.deadline.get()),
+                       preview_batch_size=int(self.batch.get())).validated()
 
     def test_enabled(self) -> None:
         self.test([sid for sid, (enabled, _u, _r) in self.source_rows.items() if enabled.get()])

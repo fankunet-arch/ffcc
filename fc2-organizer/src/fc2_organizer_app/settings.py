@@ -44,6 +44,8 @@ TOKEN_FILE = "amane_token"
 SCHEMA_VERSION = 1
 METADATA_MODES = ("builtin", "amane")
 MAX_IN_FLIGHT_ITEMS = 64
+MAX_PREVIEW_BATCH = 2000          # = P4 MAX_BATCH_ITEMS（单批上限，超过则 P4 拒绝整批）
+DEFAULT_PREVIEW_BATCH = 1000
 MAX_TOKEN_LENGTH = 512
 
 
@@ -74,6 +76,7 @@ class AppSettings:
     max_in_flight_items: int = 4
     library_root: str = ""
     last_source_dir: str = ""
+    preview_batch_size: int = DEFAULT_PREVIEW_BATCH   # rc3 G02：每轮预览 / 整理的最多条目数（大目录分轮处理）
 
     def validated(self) -> "AppSettings":
         if self.metadata_mode not in METADATA_MODES:
@@ -115,6 +118,8 @@ class AppSettings:
             raise SettingsError("source_deadline_seconds 必须是大于 0 且不超过 Core 上限的有限数")
         if type(self.max_in_flight_items) is not int or not 1 <= self.max_in_flight_items <= MAX_IN_FLIGHT_ITEMS:
             raise SettingsError(f"max_in_flight_items 必须是 1..{MAX_IN_FLIGHT_ITEMS} 的整数")
+        if type(self.preview_batch_size) is not int or not 1 <= self.preview_batch_size <= MAX_PREVIEW_BATCH:
+            raise SettingsError(f"preview_batch_size 必须是 1..{MAX_PREVIEW_BATCH} 的整数")
         for name in ("library_root", "last_source_dir"):
             if type(getattr(self, name)) is not str:
                 raise SettingsError(f"{name} 必须是字符串")

@@ -102,6 +102,8 @@ def cmd_config(args, home: Path) -> int:
         changes["amane_acknowledge_metadata_writes"] = args.ack_metadata_writes == "yes"
     if args.concurrency is not None:
         changes["max_in_flight_items"] = args.concurrency
+    if getattr(args, "batch_size", None) is not None:
+        changes["preview_batch_size"] = args.batch_size
     if args.source_deadline is not None:
         changes["source_deadline_seconds"] = args.source_deadline
     sources = {s.source_id: s for s in settings.sources}
@@ -132,7 +134,8 @@ def cmd_config(args, home: Path) -> int:
     print(f"目标媒体库：{settings.library_root or '（未设置）'}")
     print(f"Amane 地址：{settings.amane_base_url}；token：{'已配置' if has_token else '未配置'}；"
           f"已同意写入 Amane 元数据库：{'是' if settings.amane_acknowledge_metadata_writes else '否'}")
-    print(f"并发条目数：{settings.max_in_flight_items}；单来源超时：{settings.source_deadline_seconds} 秒")
+    print(f"并发条目数：{settings.max_in_flight_items}；单来源超时：{settings.source_deadline_seconds} 秒；"
+          f"每轮预览条目数：{settings.preview_batch_size}")
     for s in settings.sources:
         print(f"  来源 {s.source_id:<10} {'启用' if s.enabled else '停用'}  {s.base_url or '（默认地址）'}")
     return 0
@@ -221,70 +224,98 @@ async def _execute_with_stop(session, round_):
 
 
 async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
+    """大目录分轮处理（rc3 G02）：每轮最多 ``preview_batch_size`` 个条目；每轮都先预览再确认（--yes 除外）。"""
+    from fc2_organizer_app.workflow import next_window
     settings = load_settings(home)
     library = _library(args, settings)
     source, library = check_paths(os.path.abspath(args.source), library)
-    reports = home / "reports"
+    size = settings.preview_batch_size
+    previewed: set[str] = set()
+    codes: list[int] = []
     async with OrganizerSession(settings, library, home=home) as session:
-        discovery = session.scan(source)
-        if not discovery.items:
-            print("源目录中没有可整理的媒体文件。")
-            return 0
-        print(f"扫描到 {len(discovery.items)} 个媒体文件，正在获取元数据并生成预览（模式：{session.mode}）……")
-        round_ = await _with_progress(session, len(discovery.items),
-                                      session.preview(discovery.items, discovery=discovery, source_dir=source))
-        base = None        # 重试轮的基准结果（rc3 B05：预览阶段的失败项也可重试）
-        first = True
+        window_no = 0
         while True:
-            rows = preview_rows(round_)
-            _print_rows(rows)
-            s = round_.preview.summary
-            print(f"\n{'预览' if first else '重试预览'}汇总：共 {s.total}；可整理 {executable_count(round_)}；阻塞 {s.blocked}；"
-                  f"未就绪 {s.unprepared}；带警告 {s.warned}")
-            for path in round_.ambiguous_companions:
-                print(f"  字幕可能属于多个视频，不会自动移动：{path}")
-            for path, why in round_.unattributed_companions:
-                print(f"  字幕未归属（{why}）：{path}")
-            json_path, csv_path = export_report(rows, reports, label="preview" if first else "retry-preview",
-                                                summary={"ready": s.ready, "total": s.total})
-            print(f"预览已导出：{csv_path}")
-            first = False
-            if not execute:
+            discovery = session.scan(source)
+            if not discovery.items and window_no == 0:
+                print("源目录中没有可整理的媒体文件。")
                 return 0
-            runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
-            if runnable == 0:
-                again = retryable_in_preview(round_)
-                if again and not args.yes and _confirm(f"没有可整理的条目；有 {again} 个条目可以重新获取 / 重新检查，现在重试吗？"):
-                    skipped = await session.skip_execution(round_)
-                    base = session.merge(base, skipped) if base is not None else skipped
-                    round_ = await _with_progress(session, again, session.preview_retry(base))
-                    continue
-                print("没有可整理的条目。")
-                return 1
-            if not args.yes and not _confirm(f"确认把 {runnable} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
-                print("已取消，未做任何改动。")
-                return 0
-            run = await _execute_with_stop(session, round_)
-            if base is not None:
-                run = session.merge(base, run)
-                base = None
-            while True:
-                rows = result_rows(run)
-                _print_rows(rows)
-                es = run.result.summary
-                print(f"\n结果：{status_summary_text(rows)}；可重试 {es.retryable}")
-                json_path, csv_path = export_report(rows, reports, label="result",
-                                                    summary={"outcome": run.result.outcome.value})
-                print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
-                failed_subs = retryable_companions(run)
-                if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
-                    session.retry_companions(run)
-                    continue
+            window, remaining = next_window(discovery.items, previewed, size)
+            if not window:
                 break
-            if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
-                return 0 if run.result.outcome.value == "success" else 2
-            base = run
-            round_ = await _with_progress(session, es.retryable, session.preview_retry(run))
+            window_no += 1
+            previewed |= {os.path.normcase(item.source_path) for item in window}
+            if remaining or window_no > 1:
+                print(f"\n==== 第 {window_no} 批：本批 {len(window)} 个；之后还有 {remaining} 个（每批最多 {size} 个）====")
+            code = await _one_window(args, home, session, discovery, window, source, library, execute=execute)
+            if code is None:      # 用户取消：不再处理后续批次
+                return 0
+            codes.append(code)
+            if not remaining:
+                break
+    if 2 in codes:
+        return 2                      # 某一批有失败 / 未完成的条目
+    if codes and all(code == 1 for code in codes):
+        return 1                      # 每一批都没有可整理的条目
+    return 0
+
+
+async def _one_window(args, home: Path, session, discovery, window, source: str, library: str, *,
+                      execute: bool) -> int | None:
+    reports = home / "reports"
+    print(f"扫描到 {len(discovery.items)} 个媒体文件，本批 {len(window)} 个，正在获取元数据并生成预览（模式：{session.mode}）……")
+    round_ = await _with_progress(session, len(window), session.preview(window, discovery=discovery, source_dir=source))
+    base = None        # 重试轮的基准结果（rc3 B05：预览阶段的失败项也可重试）
+    first = True
+    while True:
+        rows = preview_rows(round_)
+        _print_rows(rows)
+        s = round_.preview.summary
+        print(f"\n{'预览' if first else '重试预览'}汇总：共 {s.total}；可整理 {executable_count(round_)}；阻塞 {s.blocked}；"
+              f"未就绪 {s.unprepared}；带警告 {s.warned}")
+        for path in round_.ambiguous_companions:
+            print(f"  字幕可能属于多个视频，不会自动移动：{path}")
+        for path, why in round_.unattributed_companions:
+            print(f"  字幕未归属（{why}）：{path}")
+        json_path, csv_path = export_report(rows, reports, label="preview" if first else "retry-preview",
+                                            summary={"ready": s.ready, "total": s.total})
+        print(f"预览已导出：{csv_path}")
+        first = False
+        if not execute:
+            return 0
+        runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
+        if runnable == 0:
+            again = retryable_in_preview(round_)
+            if again and not args.yes and _confirm(f"没有可整理的条目；有 {again} 个条目可以重新获取 / 重新检查，现在重试吗？"):
+                skipped = await session.skip_execution(round_)
+                base = session.merge(base, skipped) if base is not None else skipped
+                round_ = await _with_progress(session, again, session.preview_retry(base))
+                continue
+            print("没有可整理的条目。")
+            return 1
+        if not args.yes and not _confirm(f"确认把 {runnable} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
+            print("已取消，未做任何改动。")
+            return None
+        run = await _execute_with_stop(session, round_)
+        if base is not None:
+            run = session.merge(base, run)
+            base = None
+        while True:
+            rows = result_rows(run)
+            _print_rows(rows)
+            es = run.result.summary
+            print(f"\n结果：{status_summary_text(rows)}；可重试 {es.retryable}")
+            json_path, csv_path = export_report(rows, reports, label="result",
+                                                summary={"outcome": run.result.outcome.value})
+            print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
+            failed_subs = retryable_companions(run)
+            if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
+                session.retry_companions(run)
+                continue
+            break
+        if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
+            return 0 if run.result.outcome.value == "success" else 2
+        base = run
+        round_ = await _with_progress(session, es.retryable, session.preview_retry(run))
 
 
 async def _rescrape(args, home: Path) -> int:
@@ -414,6 +445,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--token-stdin", action="store_true", help="从标准输入读取 Amane token（不回显）")
     p.add_argument("--clear-token", action="store_true")
     p.add_argument("--concurrency", type=int)
+    p.add_argument("--batch-size", type=int, help="每轮预览 / 整理的最多条目数（1..2000；大目录分批处理）")
     p.add_argument("--source-deadline", type=float)
     p.add_argument("--enable", action="append", metavar="SOURCE")
     p.add_argument("--disable", action="append", metavar="SOURCE")

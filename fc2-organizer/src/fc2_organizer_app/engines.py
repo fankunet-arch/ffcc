@@ -170,6 +170,7 @@ def classify_source_result(source_result) -> tuple[str, str]:
     if status == "success":
         meta = source_result.metadata
         complete = bool(getattr(meta, "title", None)) and bool(getattr(meta, "poster_urls", ()) or
+                                                               getattr(meta, "thumb_urls", ()) or
                                                                getattr(meta, "fanart_urls", ()))
         return ("ok" if complete else "incomplete"), detail
     if status == "not_found":
