@@ -121,7 +121,10 @@ def checkpoints(code):
     for index, instruction in enumerate(instructions):
         name = instruction.opname
         if name == "RESUME" and (instruction.arg or 0) & 3 < 2:
-            out.append((instruction.offset, "RESUME", instruction.offset, "at"))
+            # G1-03：3.14 的 INSTRUCTION 事件不报告 RESUME。函数入口（oparg 0）= PY_START 事件；yield 之后（oparg 1，
+            # 只出现在生成器代码对象中）= PY_RESUME 事件。在这两个事件的回调中抛出 = 在该 RESUME 处、任何代码执行之前投递。
+            mode = "py-start" if (instruction.arg or 0) & 3 == 0 else "py-resume"
+            out.append((instruction.offset, "RESUME", instruction.offset, mode))
         elif name == "JUMP_BACKWARD":
             out.append((instruction.offset, "JUMP_BACKWARD", instruction.offset, "at"))
         elif (name.startswith("CALL") and not name.startswith("CALL_INTRINSIC")) or name == "CALL_FUNCTION_EX":
@@ -144,18 +147,54 @@ class Injector:
         self.exception = None
         self.record_offsets: dict[int, set[int]] = {}
 
-    def install(self, record_offsets):
+    def install(self, record_offsets, resume_offsets):
         self.record_offsets = record_offsets
+        self.resume_offsets = resume_offsets          # code id -> (入口 RESUME 偏移 | None, yield 后 RESUME 偏移集合)
+        events = sys.monitoring.events
         sys.monitoring.use_tool_id(TOOL_ID, "v-fatal")
-        sys.monitoring.register_callback(TOOL_ID, sys.monitoring.events.INSTRUCTION, self._on_instruction)
+        sys.monitoring.register_callback(TOOL_ID, events.INSTRUCTION, self._on_instruction)
+        sys.monitoring.register_callback(TOOL_ID, events.PY_START, self._on_start)
+        sys.monitoring.register_callback(TOOL_ID, events.PY_RESUME, self._on_resume)
         for code in self.codes.values():
-            sys.monitoring.set_local_events(TOOL_ID, code, sys.monitoring.events.INSTRUCTION)
+            mask = events.INSTRUCTION
+            entry, after_yield = resume_offsets.get(id(code), (None, ()))
+            if entry is not None:
+                mask |= events.PY_START
+            if after_yield:
+                mask |= events.PY_RESUME
+            sys.monitoring.set_local_events(TOOL_ID, code, mask)
 
     def uninstall(self):
+        events = sys.monitoring.events
         for code in self.codes.values():
             sys.monitoring.set_local_events(TOOL_ID, code, 0)
-        sys.monitoring.register_callback(TOOL_ID, sys.monitoring.events.INSTRUCTION, None)
+        for event in (events.INSTRUCTION, events.PY_START, events.PY_RESUME):
+            sys.monitoring.register_callback(TOOL_ID, event, None)
         sys.monitoring.free_tool_id(TOOL_ID)
+
+    def _on_start(self, code, _offset):
+        entry = self.resume_offsets.get(id(code), (None, ()))[0]
+        if entry is None:
+            return None
+        return self._hit(code, entry)
+
+    def _on_resume(self, code, _offset):
+        after_yield = self.resume_offsets.get(id(code), (None, ()))[1]
+        if len(after_yield) != 1:
+            return None   # 多个 yield 点无法从 PY_RESUME 区分（计为未到达，而不是猜测）
+        return self._hit(code, next(iter(after_yield)))
+
+    def _hit(self, code, offset):
+        key = (id(code), offset)
+        count = self.counts.get(key, 0) + 1
+        self.counts[key] = count
+        target = self.target
+        if target is not None and self.fired is None and target[0] == id(code) and target[1] == offset and target[2] == count:
+            self.fired = (code.co_qualname, offset, count, time.monotonic())
+            exception = self.exception
+            code = offset = target = None
+            raise exception
+        return None
 
     def reset(self, target=None, exception=None):
         self.counts = {}
@@ -197,16 +236,46 @@ def reachable_sensitive(exception, token_probe: str):
     跳过注入器自身的回调帧；截断会被报告为 ``AUDIT-INCOMPLETE``（不是通过）。"""
     from amane_batch.audit_support import sensitive_paths
     return sensitive_paths(exception, token=token_probe, canaries=(BODY_CANARY,),
-                           skip_frames=(Injector._on_instruction.__code__,))
+                           skip_frames=tuple(f.__code__ for f in (Injector._on_instruction, Injector._on_start,
+                                                                  Injector._on_resume, Injector._hit)))
 
 
 # ------------------------------------------------------------------------------------------ scenarios
+
+#: G1-04：定时器回调 _expire 在所有致命处理体之外由事件循环调用，注入其中的异常逃出事件循环；它由
+#: tests/amane_batch/expire_probe.py 在每个偏移上单独验证（含红孪生），本工具不对它注入（逐点列为 DELEGATED）。
+DELEGATED = {"AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/expire_probe.py (G1-04)"}
+#: 已登记的局限（原合同 L6-31 / GOV-R5R3-CRED；Owner 事项 OD-1 待签署，阻断发布）：致命异常落在
+#: AmaneHostCredential.__init__ 入口 RESUME 时，跳板帧的形参 token 在 traceback 中可达。只在“该点 + 只有令牌文本”时归入此类，
+#: 单独计数与报告，不计为通过。
+KNOWN_LIMITATIONS = {("AmaneHostCredential.__init__", 0): "L6-31 / GOV-R5R3-CRED (OD-1 pending)"}
+CANCEL_MODE = {"S6-caller-cancel"}
+FACADE_MODE = {"S11-facade-preview"}
+
 
 def scenario_setup(name):
     host = FakeAmane(token=TOKEN)
     overrides = dict(request_timeout_seconds=2.0, poll_interval_seconds=0.05, aggregate_deadline_seconds=3.0,
                      cancel_budget_seconds=0.6)
-    if name == "S1-success":
+    canary = (500, {"detail": "CANARY-BODY"})
+    if name == "S6-caller-cancel":
+        host.behaviours[NUMBER] = Behaviour(final="hold")
+    elif name == "S7-metadata-failure":
+        host.behaviours[NUMBER] = Behaviour(polls=1)
+        host.faults.append(Fault("GET", r"/api/metadata/\d+", "body", arg=canary))
+    elif name == "S8-cancel-post-failure":
+        host.behaviours[NUMBER] = Behaviour(final="hold")
+        overrides["aggregate_deadline_seconds"] = 1.0
+        host.faults.append(Fault("POST", "/api/tasks/batch", "body", arg=canary))
+    elif name == "S9-task-vanished":
+        host.behaviours[NUMBER] = Behaviour(final="vanish")
+    elif name == "S10-request-deadline":
+        host.behaviours[NUMBER] = Behaviour(polls=2)
+        overrides["request_timeout_seconds"] = 0.4
+        host.faults.append(Fault("GET", r"/api/tasks/\d+", "dribble", arg=0.05))
+    elif name == "S11-facade-preview":
+        host.behaviours[NUMBER] = Behaviour(polls=1)
+    elif name == "S1-success":
         host.behaviours[NUMBER] = Behaviour(polls=2)
     elif name == "S2-observation-failure-cleanup":
         host.behaviours[NUMBER] = Behaviour(final="hold")
@@ -227,15 +296,40 @@ async def one_run(name, injector, target, exception):
     await host.start()
     loop = asyncio.get_running_loop()
     before_tasks = set(asyncio.all_tasks())
-    client = AmaneHostClient(AmaneHostConfig(host.base_url, AmaneHostCredential(TOKEN), acknowledge_host_metadata_writes=True,
-                                             **overrides))
-    eng = AmaneAggregationEngine(client)
-    injector.reset(target, exception)
+    client = owner = None
     caught = None
+    cancel_handle = None
+    workdir = None
+    # G1-03：计数与注入从构造之前开始（凭据 / 配置 / client / engine / 门面的构造都在注入窗口内）
+    injector.reset(target, exception)
     try:
-        await eng.aggregate(NUMBER)
+        if name in FACADE_MODE:
+            import tempfile
+            from fc2_organizer.images.transport import HttpxImageClient
+            workdir = Path(tempfile.mkdtemp(prefix="vfatal-"))
+            (workdir / "src").mkdir()
+            (workdir / "lib").mkdir()
+            (workdir / "src" / "FC2-PPV-1234567.mp4").write_bytes(b"v" * 64)
+            images = HttpxImageClient(transport=httpx.MockTransport(lambda request: httpx.Response(404)))
+            owner = fc2_amane_batch.AmaneBatchIntegration(
+                AmaneHostConfig(host.base_url, AmaneHostCredential(TOKEN), acknowledge_host_metadata_writes=True,
+                                **overrides), images, str(workdir / "lib"))
+            await owner.preview_root(str(workdir / "src"))
+        else:
+            client = AmaneHostClient(AmaneHostConfig(host.base_url, AmaneHostCredential(TOKEN),
+                                                     acknowledge_host_metadata_writes=True, **overrides))
+            eng = AmaneAggregationEngine(client)
+            if name in CANCEL_MODE:
+                cancel_handle = loop.call_later(0.3, asyncio.current_task().cancel)
+            await eng.aggregate(NUMBER)
     except BaseException as error:  # noqa: BLE001
         caught = error
+    if cancel_handle is not None:
+        cancel_handle.cancel()
+    while asyncio.current_task().cancelling():
+        asyncio.current_task().uncancel()
+    if name in CANCEL_MODE and isinstance(caught, asyncio.CancelledError):
+        caught = None      # 调用方自己的取消：正常结果
     injector.disarm()
     fired = injector.fired
     result = {"fired": fired is not None}
@@ -264,11 +358,16 @@ async def one_run(name, injector, target, exception):
         if extra:
             problems.append(f"{len(extra)} extra P6 task(s)")
         result["problems"] = problems
-    try:
-        await client.aclose()
-    except BaseException:  # noqa: BLE001 - OPTION A: the owner closes after a fatal
-        pass
+    for closable in (client, owner):
+        if closable is not None:
+            try:
+                await closable.aclose()
+            except BaseException:  # noqa: BLE001 - OPTION A: the owner closes after a fatal
+                pass
     await host.stop()
+    if workdir is not None:
+        import shutil
+        shutil.rmtree(workdir, ignore_errors=True)
     return result
 
 
@@ -282,17 +381,22 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--occurrences", default="first,second,last")
     parser.add_argument("--scenarios", default="S1-success,S2-observation-failure-cleanup,S3-submit-failure,"
-                                               "S4-deadline-cleanup,S5-done-precheck-failure")
+                                               "S4-deadline-cleanup,S5-done-precheck-failure,S6-caller-cancel,"
+                                               "S7-metadata-failure,S8-cancel-post-failure,S9-task-vanished,"
+                                               "S10-request-deadline,S11-facade-preview")
     parser.add_argument("--mutant", choices=sorted(MUTANTS), help="红孪生：被测源码在导入时被改写（期望 violations > 0）")
     options = parser.parse_args()
     codes = p6_code_objects()
     plan = {id(c): checkpoints(c) for c in codes}
-    record_offsets = {cid: {p[2] for p in points} for cid, points in plan.items()}
+    record_offsets = {cid: {p[2] for p in points if p[3] not in ("py-start", "py-resume")} for cid, points in plan.items()}
+    resume_offsets = {cid: (next((p[0] for p in points if p[3] == "py-start"), None),
+                            {p[0] for p in points if p[3] == "py-resume"}) for cid, points in plan.items()}
     denominator = [(c.co_qualname, p[0], p[1], p[3]) for c in codes for p in plan[id(c)]]
     injector = Injector(codes)
-    injector.install(record_offsets)
+    injector.install(record_offsets, resume_offsets)
     runs = []
     reached: set[tuple[str, int]] = set()
+    delegated: set[tuple[str, int]] = set()
     started = time.time()
     try:
         # 工具自检：错目标必须 UNREACHED
@@ -305,11 +409,19 @@ def main() -> int:
                     if not total:
                         continue
                     reached.add((code.co_qualname, offset))
+                    if code.co_qualname in DELEGATED:
+                        delegated.add((code.co_qualname, offset))
+                        continue
                     wanted = {"first": 1, "second": 2, "last": total}
                     occurrences = sorted({wanted[o] for o in options.occurrences.split(",") if wanted[o] <= total})
                     for occurrence in occurrences:
                         exception = KeyboardInterrupt("v-fatal")
-                        outcome = asyncio.run(one_run(name, injector, (id(code), inject_at, occurrence), exception))
+                        try:
+                            outcome = asyncio.run(one_run(name, injector, (id(code), inject_at, occurrence), exception))
+                        except BaseException as escaped:  # noqa: BLE001 - 逃出事件循环 = 违例（未被本包的处理体接住）
+                            injector.disarm()
+                            outcome = {"fired": injector.fired is not None,
+                                       "problems": [f"escaped the event loop: {type(escaped).__name__}"]}
                         runs.append({"scenario": name, "code": code.co_qualname, "offset": offset, "kind": kind,
                                      "mode": mode, "occurrence": occurrence, "of": total, **outcome})
             print(f"{name}: {len(runs)} runs so far ({time.time() - started:.0f}s)", flush=True)
@@ -317,26 +429,47 @@ def main() -> int:
         injector.uninstall()
     fired = [r for r in runs if r["fired"]]
     unfired = [r for r in runs if not r["fired"]]
-    violations = [r for r in fired if r.get("problems")]
+    known = [r for r in fired if r.get("problems") and (r["code"], r["offset"]) in KNOWN_LIMITATIONS
+             and set(r["problems"]) == {"token text"}]
+    violations = [r for r in fired if r.get("problems") and r not in known]
     unreached = sorted({(q, o) for q, o, _k, _m in denominator} - reached)
+    all_modes = ("py-start", "py-resume", "at", "after-call", "pre-call-substitute")
+    # 正向对照（G1-03）：分母中出现的每一种注入模式，至少一次真实触发
+    fired_by_mode = {m: sum(1 for r in fired if r["mode"] == m) for m in all_modes}
+    denominator_by_mode = {m: sum(1 for p in denominator if p[3] == m) for m in all_modes}
+    reached_by_mode = {m: sum(1 for q, o, _k, md in denominator if md == m and (q, o) in reached) for m in all_modes}
+    positive_control_failures = [m for m in all_modes if reached_by_mode[m] and not fired_by_mode[m]]
+    import subprocess
+    head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", "src/fc2_amane_batch"],
+                                capture_output=True, text=True).stdout.strip())
     document = {
         "kind": "P6-C1 V-FATAL (k=1, checkpoint model, real implementation)", "mutant": options.mutant,
+        "code_head": head, "package_dirty": dirty,   # G1-08：证据绑定代码版本
         "python": sys.version.split()[0], "selfcheck_wrong_target_fired": selfcheck["fired"],
+        "scenarios": options.scenarios.split(","),
         "denominator_points": len(denominator), "reached_points": len(reached), "unreached_points": len(unreached),
+        "delegated_points": len(delegated), "delegated_to": DELEGATED,
         "injection_runs": len(runs), "fired": len(fired), "unfired": len(unfired), "violations": len(violations),
-        "modes": {m: sum(1 for r in runs if r["mode"] == m) for m in ("at", "after-call", "pre-call-substitute")},
+        "known_limitation_hits": len(known), "known_limitations": {f"{q}@{o}": why for (q, o), why in KNOWN_LIMITATIONS.items()},
+        "known_limitation_details": known,
+        "denominator_by_mode": denominator_by_mode, "reached_by_mode": reached_by_mode, "fired_by_mode": fired_by_mode,
+        "positive_control_failures": positive_control_failures,
+        "modes": {m: sum(1 for r in runs if r["mode"] == m) for m in all_modes},
         "violation_details": violations[:200], "unfired_details": unfired[:200],
         "unreached": [{"code": q, "offset": o} for q, o in unreached],
         "elapsed_s": round(time.time() - started, 1),
     }
     options.out.parent.mkdir(parents=True, exist_ok=True)
     options.out.write_text(json.dumps(document, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    print(json.dumps({k: document[k] for k in ("denominator_points", "reached_points", "unreached_points", "injection_runs",
-                                                "fired", "unfired", "violations", "modes", "selfcheck_wrong_target_fired",
-                                                "elapsed_s")}))
+    print(json.dumps({k: document[k] for k in ("denominator_points", "reached_points", "unreached_points",
+                                                "delegated_points", "injection_runs", "fired", "unfired", "violations",
+                                                "known_limitation_hits",
+                                                "fired_by_mode", "positive_control_failures",
+                                                "selfcheck_wrong_target_fired", "elapsed_s")}))
     if options.mutant:
         return 0 if violations else 1      # 红孪生：必须变红
-    return 0 if not violations and not selfcheck["fired"] else 1
+    return 0 if not violations and not selfcheck["fired"] and not positive_control_failures else 1
 
 
 if __name__ == "__main__":
