@@ -7,12 +7,12 @@
 
 | 项 | 状态 | 依据 |
 |---|---|---|
-| Windows 11 Pro x64（10.0.26300） | SUPPORTED | 真实安装 / 升级 / 卸载循环 16/16（`PHASE8_INSTALL_CYCLE_*.jsonl`）；Phase 7 文件安全证据；GUI 启动 / 退出 |
+| Windows 11 Pro x64（10.0.26300） | SUPPORTED | 真实安装 / 升级 / 卸载循环（Windows PowerShell 5.1；`docs/acceptance/evidence/PHASE8_INSTALL_CYCLE_*.jsonl`）；Phase 7 文件安全证据；GUI 启动 / 退出 |
 | Windows 10 x64 | UNVERIFIED | 没有验证环境 |
 | Windows ARM64 / 32 位 | UNSUPPORTED | 部署包只含 x64 运行时 |
 | macOS / Linux | UNSUPPORTED（部署包）| 只提供 Windows 部署包；源码形态未验证 |
-| 随附运行时 CPython 3.14.10 | SUPPORTED | 唯一受支持的运行时；启动时检查，不一致拒绝运行 |
-| 其他 Python 版本（含 3.14 其他补丁版本） | UNSUPPORTED | P6 的致命异常 / 取消结论只对已验证版本成立（L6-39） |
+| 随附运行时 CPython 3.14.10 | SUPPORTED | 唯一受支持的运行时；启动时精确检查 3.14.10，不一致拒绝运行（`runtime_check.py`） |
+| 其他 Python 版本（含 3.14 其他补丁版本） | UNSUPPORTED | 启动检查拒绝；P6 的致命异常 / 取消结论只对已验证版本成立（L6-39） |
 | 依赖 httpx 0.27.2 / httpcore 1.0.9 / anyio 4.15.1 / h11 0.16.0 / sniffio 1.3.1 | SUPPORTED（固定） | 启动时逐个核对，不一致拒绝运行 |
 
 ## 2. 文件系统
@@ -33,8 +33,8 @@
 |---|---|---|---|---|
 | SC-01 | v0.15.0 | 官方 Windows x64 冻结桌面版 | SUPPORTED（19/19） | UNVERIFIED |
 | SC-02 | v0.18.0 | 官方 Windows x64 冻结桌面版 | SUPPORTED（19/19） | UNVERIFIED |
-| SC-03 | v0.15.0 | 源码宿主，Windows x64 | SUPPORTED（19/19） | SUPPORTED（V-HOST 43/43） |
-| SC-04 | v0.18.0 | 源码宿主，Windows x64 | SUPPORTED（19/19） | SUPPORTED（V-HOST 43/43） |
+| SC-03 | v0.15.0 | 源码宿主，Windows x64 | SUPPORTED（19/19） | SUPPORTED（V-HOST：两宿主合计 43 项全部通过，见 `P6_C1_HOST_MATRIX.json`） |
+| SC-04 | v0.18.0 | 源码宿主，Windows x64 | SUPPORTED（19/19） | SUPPORTED（同上） |
 | SC-05 | main | 源码 | IDENTICAL_TO_STABLE（= v0.18.0） | — |
 | SC-06 | v0.16.1 / v0.17.0 | 源码 | UNVERIFIED | UNVERIFIED |
 | SC-07..09 | v0.15.0 / v0.18.0 | macOS 桌面 / Linux 源码 / Docker | UNVERIFIED | UNVERIFIED |
@@ -42,12 +42,15 @@
 
 Amane 模式的已知前提：Amane 中 FC2 内容路由只配置 `ffcc.fc2-metadata` 一个来源（L6-01）；非本机地址只支持 https（L6-02）。
 
-## 4. 元数据来源（内置模式；2026-11-30 实测，冻结 50-ID 回归集）
+## 4. 元数据来源（内置模式；冻结 50-ID 回归集正式 primary 运行，2026-11-30T19:41Z，代码提交 8bc0137）
 
-| 来源 | 状态 | 实测 |
+证据：`docs/acceptance/evidence/PHASE8_RC1_50ID/PHASE3_50_ID_GATE_PRIMARY_20261130T194156Z.json`（工作区干净、集合文件未改动；一次 primary）。
+rc2 的元数据引擎（Core，CLOSED）与 8bc0137 相同，零 diff。
+
+| 来源 | 状态 | 实测（50 个 ID 中最终状态为 success 的个数） |
 |---|---|---|
-| `av123` | SUPPORTED（可用） | 50 个 ID 中 44 个获得番号与标题 |
-| `fc2db_net` | SUPPORTED（可用） | 50 个 ID 中 28 个获得番号与标题 |
-| `javdb` | BLOCKED | 45/50 请求被站点访问控制拒绝；不绕过访问控制 |
-| 多来源合计 | 49/50（98%）≥ 90% | `PHASE8_50_ID_GATE_*` |
+| `av123` | SUPPORTED（可用） | 44（not_found 6） |
+| `fc2db_net` | SUPPORTED（可用） | 28（not_found 22） |
+| `javdb` | BLOCKED | 5（blocked 45：站点访问控制；不绕过）。默认仍启用（失败不影响其它来源），可在设置中停用 |
+| 多来源合计 | 49/50（98%）≥ 90% | 同上证据；未覆盖：FC2-4493606（三个来源均无结果） |
 | 封面大图（poster） | 0/50 | 当前可用来源不提供；缩略图 30/50（是否以缩略图代替封面：Owner 决定 OD-3） |

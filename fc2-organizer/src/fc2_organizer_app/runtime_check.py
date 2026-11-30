@@ -11,14 +11,14 @@ from importlib import metadata
 
 __all__ = ["VERIFIED_MATRIX", "VERIFIED_PYTHON", "runtime_problems"]
 
-VERIFIED_PYTHON = (3, 14)
+VERIFIED_PYTHON = (3, 14, 10)   # G3-10：与兼容矩阵一致，精确到补丁版本
 VERIFIED_MATRIX = {"httpx": "0.27.2", "httpcore": "1.0.9", "anyio": "4.15.1", "h11": "0.16.0", "sniffio": "1.3.1"}
 
 
 def runtime_problems() -> list[str]:
     problems = []
-    if sys.version_info[:2] != VERIFIED_PYTHON:
-        problems.append(f"Python 版本为 {sys.version.split()[0]}，本软件只在 CPython 3.14 上经过验证（请使用安装包随附的解释器）")
+    if sys.implementation.name != "cpython" or sys.version_info[:3] != VERIFIED_PYTHON:
+        problems.append(f"Python 版本为 {sys.version.split()[0]}，本软件只在 CPython 3.14.10 上经过验证（请使用安装包随附的解释器）")
     for name, wanted in VERIFIED_MATRIX.items():
         try:
             found = metadata.version(name)

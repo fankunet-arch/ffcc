@@ -74,7 +74,9 @@ def copy_tree(source: Path, target: Path, *, skip=lambda rel: False, only_py: bo
 def build_runtime(python_home: Path, target: Path) -> None:
     for name in RUNTIME_FILES:
         shutil.copyfile(python_home / name, target / name)
-    copy_tree(python_home / "DLLs", target / "DLLs")
+    # G3-09：不发布 CPython 自身的测试扩展模块（_testcapi 等）
+    copy_tree(python_home / "DLLs", target / "DLLs", skip=lambda rel: Path(rel).name.startswith(("_test", "_ctypes_test",
+                                                                                               "xxlimited")))
     copy_tree(python_home / "Lib", target / "Lib",
               skip=lambda rel: rel.split("/")[0] in LIB_EXCLUDE or any(rel.startswith(x + "/") for x in LIB_EXCLUDE))
     copy_tree(python_home / "tcl", target / "tcl", skip=lambda rel: "/demos/" in rel)
@@ -101,9 +103,39 @@ LAUNCH_GUI = '@echo off\r\nstart "" "%~dp0runtime\\pythonw.exe" -m fc2_organizer
 LAUNCH_CLI = '@echo off\r\n"%~dp0runtime\\python.exe" -m fc2_organizer_app %*\r\n'
 
 
+def third_party_notices(versions: dict[str, str]) -> str:
+    """G3-09：随附组件、实际版本与许可证。版本在构建时从随附运行时读取（不是手写）。"""
+    import decimal
+    import pyexpat
+    import sqlite3
+    import ssl
+    import tkinter
+    import zlib
+    rows = [
+        ("CPython", sys.version.split()[0], "PSF License Version 2", "runtime/LICENSE.txt"),
+        ("OpenSSL", ssl.OPENSSL_VERSION, "Apache License 2.0", "https://www.openssl.org/source/license.html"),
+        ("SQLite", sqlite3.sqlite_version, "Public Domain", "https://www.sqlite.org/copyright.html"),
+        ("zlib", zlib.ZLIB_RUNTIME_VERSION, "zlib License", "https://zlib.net/zlib_license.html"),
+        ("Expat", pyexpat.EXPAT_VERSION, "MIT License", "https://github.com/libexpat/libexpat/blob/master/expat/COPYING"),
+        ("mpdecimal", decimal.__libmpdec_version__, "BSD 2-Clause", "https://www.bytereef.org/mpdecimal/"),
+        ("Tcl/Tk", str(tkinter.TclVersion), "Tcl/Tk License (BSD-style)", "runtime/tcl/*/license.terms"),
+        ("libffi / bzip2", "(随 CPython)", "MIT / bzip2 License", "runtime/LICENSE.txt"),
+        ("liblzma (xz)", "(随 CPython)", "0BSD / Public Domain", "https://tukaani.org/xz/"),
+        ("zstd", "(随 CPython)", "BSD 3-Clause", "https://github.com/facebook/zstd/blob/dev/LICENSE"),
+    ] + [(name, version, "见 vendor/<包>.dist-info 中的许可证文件", f"vendor/{name}-{version}.dist-info")
+         for name, version in sorted(versions.items())]
+    lines = ["FC2 Organizer 随附第三方组件", "=" * 30, "",
+             "以下组件随部署包分发，各自遵循其许可证。PSF 与 Tcl/Tk 及 Python 依赖包的许可证全文随包提供（见“位置”）；",
+             "其余组件的许可证全文见所列地址。", ""]
+    lines += [f"{name:<16} {version:<32} {licence:<36} {where}" for name, version, licence, where in rows]
+    return "\n".join(lines) + "\n"
+
+
 def zip_dir(source: Path, archive: Path) -> None:
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for path in sorted(source.rglob("*")):
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue   # G3-08：可复现——不打包任何运行期产生的字节码
             if path.is_file():
                 info = zipfile.ZipInfo(path.relative_to(source.parent).as_posix(), FIXED_TIME)
                 info.compress_type = zipfile.ZIP_DEFLATED
@@ -176,10 +208,11 @@ def main() -> int:
     version_info = {"product": "FC2 Organizer", "version": __version__, "label": args.label, "commit": commit,
                     "dirty": dirty, "python": sys.version.split()[0], "dependencies": versions}
     (package / "VERSION.json").write_text(json.dumps(version_info, ensure_ascii=False, indent=2), encoding="utf-8")
+    (package / "THIRD_PARTY_NOTICES.txt").write_text(third_party_notices(versions), encoding="utf-8")
 
     # 构建后自检：用随附运行时、在不带任何环境变量覆盖的情况下导入并检查依赖矩阵
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
-    check = subprocess.run([str(package / "runtime" / "python.exe"), "-c",
+    check = subprocess.run([str(package / "runtime" / "python.exe"), "-B", "-c",
                             "import sys, tkinter, fc2_amane_batch, fc2_organizer_app.gui;"
                             "from fc2_organizer_app.runtime_check import runtime_problems;"
                             "p=runtime_problems(); print(sys.version.split()[0], sys.path, p); sys.exit(1 if p else 0)"],
@@ -201,11 +234,12 @@ def main() -> int:
     if not args.app_only:
         build_plugin(work / "plugin", release / "amane-plugin")
         copy_tree(ROOT / "packaging" / "config-template", release / "config-template")
+        missing = [source for source in DOC_FILES if not (ROOT / source).exists()]
+        if missing:   # G3-11：正式发布物不得静默缺少文档
+            raise SystemExit(f"缺少发布文档：{missing}")
         for source, target in DOC_FILES.items():
-            path = ROOT / source
-            if path.exists():
-                (release / target).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, release / target)
+            (release / target).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / source, release / target)
         for pattern, folder in [(g, "review") for g in REVIEW_GLOBS] + [(g, "evidence") for g in EVIDENCE_GLOBS]:
             for path in sorted(ROOT.glob(pattern)):
                 if path.is_file():

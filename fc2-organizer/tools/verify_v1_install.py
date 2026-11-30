@@ -142,15 +142,36 @@ def main() -> int:
     record("config-preserved-after-upgrade", tree_hash(home) == config_hash and code == 0, exit=code)
     record("media-untouched-after-upgrade", tree_hash(media) == media_hash)
 
-    # 7. 卸载：拒绝未知目录；正常卸载只删程序文件
+    # 7. G3-01：安装位置所有权——绝不移动 / 删除不属于本软件的文件
+    foreign = work / "用户目录 con archivos"
+    (foreign / "current").mkdir(parents=True)
+    (foreign / "current" / "家庭视频.mp4").write_bytes(b"user-1")
+    (foreign / "previous").mkdir()
+    (foreign / "previous" / "旅行.mp4").write_bytes(b"user-2")
+    before = tree_hash(foreign)
+    code, text = ps(rel_b / "install.ps1", "-InstallRoot", str(foreign), "-NoShortcut")
+    record("install-refuses-foreign-nonempty-root", code != 0 and tree_hash(foreign) == before, exit=code)
+    code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(foreign))
+    record("uninstall-refuses-foreign-root", code != 0 and tree_hash(foreign) == before, exit=code)
+    # 伪造的安装记录 + 不属于本软件的 previous：安装与卸载都不得删除其中的用户文件
+    (foreign / "install.json").write_text(json.dumps({"product": "FC2 Organizer"}), encoding="utf-8")
+    before = tree_hash(foreign)
+    code, text = ps(rel_b / "install.ps1", "-InstallRoot", str(foreign), "-NoShortcut")
+    record("install-refuses-foreign-program-dirs", code != 0 and tree_hash(foreign) == before, exit=code)
+    code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(foreign))
+    kept = (foreign / "current" / "家庭视频.mp4").exists() and (foreign / "previous" / "旅行.mp4").exists()
+    record("uninstall-keeps-foreign-program-dirs", kept, exit=code)
+
+    # 8. 卸载：拒绝未知目录；正常卸载只删程序文件，安装目录中用户放入的其它文件保留
     stranger = work / "not-an-install"
     stranger.mkdir()
     (stranger / "keep.txt").write_text("x", encoding="utf-8")
     code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(stranger))
     record("uninstall-refuses-unknown-dir", code != 0 and (stranger / "keep.txt").exists(), exit=code)
+    (root / "我的笔记.txt").write_text("keep", encoding="utf-8")
     code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(root))
-    record("uninstall", code == 0 and not root.exists() and not SHORTCUT.exists(), exit=code, root_exists=root.exists(),
-           shortcut=SHORTCUT.exists())
+    record("uninstall", code == 0 and not (root / "current").exists() and not (root / "previous").exists()
+           and not SHORTCUT.exists() and (root / "我的笔记.txt").exists(), exit=code, shortcut=SHORTCUT.exists())
     record("config-preserved-after-uninstall", tree_hash(home) == config_hash)
     record("media-untouched-after-uninstall", tree_hash(media) == media_hash)
 

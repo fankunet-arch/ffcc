@@ -4,7 +4,7 @@
 
 | 编号 | 事项 | 证据 | 可选方案 | 推荐 | 阻断发布 | Owner 裁决 |
 |---|---|---|---|---|---|---|
-| OD-1 | GOV-R5R3-CRED 窄限定：`AmaneHostCredential.__init__` 入口检查点被致命异常命中时，调用方刚传入的 token 留在 traceback 构造帧中 | 原合同 L1831–1841、L6-31；R6.1 §5；G0 delta：RESOLVED | A 接受为 `ACCEPTED-LIMITATION`（凭据只在启动时构造一次，应用不记录带局部变量的 traceback，D-CRED-1..3 有测试）；B 否决（P6 保持 BLOCKED，只能发布内置引擎模式） | A | **是** | 待签署 |
+| OD-1 | GOV-R5R3-CRED 窄限定：`AmaneHostCredential.__init__` 入口检查点被致命异常命中时，调用方刚传入的 token 留在 traceback 构造帧中 | 原合同 L1831–1841、L6-31；R6.1 §5；G0 delta：RESOLVED | A 接受为 `ACCEPTED-LIMITATION`（凭据在每个 Amane 会话开始时构造一次（`engines._amane`，每次“获取元数据并预览”一次），窗口只是该构造调用的入口指令；应用不记录带局部变量的 traceback，D-CRED-1..3 有测试；V-FATAL 已动态复现该窗口且仅此一处，见 `P6_C1_V_FATAL_K1.json` 的 known_limitation_hits）；B 否决（P6 保持 BLOCKED，只能发布内置引擎模式） | A | **是** | 待签署 |
 | OD-2 | M5 的 Authority 修订（“完整对象图”→“有限 TCB + 封闭静态策略 + 运行时枚举 + 动态覆盖”） | R6 §3.2、R6.1 §4、R6.2 §4；G0 / G0 delta | A 接受独立审核代理的结论；B 另行安排 Reviewer C 复核 | A（如需更高保证可选 B） | 否 | 待签署 |
 | OD-3 | 缺 poster 时是否用 thumb 作为 poster（CLOSED P4 当前“无跨角色回退”） | EL-012：poster 0/50、thumb 30/50 | A 保持现状（只写 thumb.jpg）；B 允许回退（需修订 P4-C5 并补测试与复核） | A（V1.0 不改 CLOSED 语义；B 可作为 V1.1） | 否 | 待签署 |
 | OD-4 | 是否把空格分隔的番号（`fc2ppv 1000002`）识别为 FC2 | EL-009 | A 保持冻结语法（安全失败，不移动）；B 放宽（需扩充回归集并评估误识别） | A | 否 | 待签署 |
