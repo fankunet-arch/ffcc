@@ -23,6 +23,8 @@ M5                   : 显式 Authority 修订（R6 §3.2 + R6.1 §4 + R6.2 §4�
 
 | 门 | 范围 | 状态 |
 |---|---|---|
-| G1 | Phase 6 完整集成（含 G0D-01..04 核对、全部 V-* 门、真实宿主 SC-03 / SC-04） | 未开始 |
-| G2 | Phase 7 真实整理与文件安全 | 未开始 |
-| G3 | Phase 8 正式发布综合审核 | 未开始 |
+| G1 | Phase 6 完整集成（含 G0D-01..04 核对、全部 V-* 门、真实宿主 SC-03 / SC-04） | 首轮 FAIL @8bc0137（`G1_P6_INDEPENDENT_REVIEW.md`）→ 修复 2c38f72 / 2eba642 / 62a3907 → delta 复核进行中（`G1_P6_DELTA_REVIEW.md`） |
+| G2 | Phase 7 真实整理与文件安全 | 首轮 FAIL @8bc0137 → 修复 5296073 → delta FAIL @90375cb（`G2_P7_DELTA_REVIEW.md`：新 P1 G2D-01）→ 修复见 EL-025 → 第二轮 delta 待复核 |
+| G3 | Phase 8 正式发布综合审核 | 首轮 FAIL @8bc0137 → 修复 5296073 / 90375cb → delta PASS WITH CONDITIONS @90375cb（`G3_P8_DELTA_REVIEW.md`；G3-02 治理项保持 OPEN）→ 条件项修复见 EL-025 → 第二轮 delta 待复核 |
+
+Owner 签署（阻断正式发布）：OD-1、OD-6、OD-9——见 `V1_OWNER_DECISIONS.md`。

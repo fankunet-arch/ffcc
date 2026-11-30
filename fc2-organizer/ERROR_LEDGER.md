@@ -13,17 +13,17 @@
 
 | ID | 类别 | 发现阶段 | 标题 | 状态 |
 |---|---|---|---|---|
-| EL-001 | 架构及设计 / 流程 / 资源浪费 | A1 恢复 | P6 设计 11 轮 docs-only 不收敛，零生产代码 | OPEN（Design-R6 待 G0） |
+| EL-001 | 架构及设计 / 流程 / 资源浪费 | A1 恢复 | P6 设计 11 轮 docs-only 不收敛，零生产代码 | CLOSED（Design Accepted Head 2ee59f1 + G0 delta；P6 已实现并经 G1 审核，见 EL-022） |
 | EL-002 | 环境 / 依赖 | A1 恢复 | 历史 venv 与证据路径绑定 `C:\Users\Ctg`，在当前机器不可用 | FIXED-UNVERIFIED |
 | EL-003 | 测试方法 / 兼容性 | A1 基线回归 | POSIX 绝对路径夹具在 Python ≥ 3.13 / Windows 上失败（9 FAIL + 1 收集错误；原记 10 + 1 为计数错误，G0-13 更正） | FIXED-UNVERIFIED |
-| EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | 测试 FIXED-UNVERIFIED；产品长路径 OPEN（Phase 7） |
+| EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | 测试 FIXED-UNVERIFIED；产品长路径 CLOSED（Phase 7 长路径预检；G2 delta 确认 259 / 260 边界与 UTF-16 计数，G2-08） |
 | EL-005 | 测试方法 / 兼容性 | A1 基线回归 | `punycode` 在 `errors="replace"` 下的行为随解释器改变（含一次无效修复尝试） | FIXED-UNVERIFIED |
-| EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | OPEN（R6 裁决） |
-| EL-007 | 需求理解 / 功能缺口 | A1 恢复（Phase 7 预研） | 字幕 / 关联文件整理在 Phase 0–5 全部缺失；P4 执行器只接受“全新目标目录 + 单一媒体 + 生成产物” | OPEN（工作包 C 设计） |
+| EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | CLOSED（R6 / R6.1 §8：产品只支持随附 CPython 3.14.10，启动时精确检查；G3 delta 确认） |
+| EL-007 | 需求理解 / 功能缺口 | A1 恢复（Phase 7 预研） | 字幕 / 关联文件整理在 Phase 0–5 全部缺失；P4 执行器只接受“全新目标目录 + 单一媒体 + 生成产物” | FIXED（应用层字幕：`companions.py`；不改 CLOSED P4；G2 首轮 / delta 审核，残留见 EL-023 / EL-025 的 G2-07、G2D-05） |
 | EL-008 | 外部环境 / 依赖 | D2 预检（诊断运行） | javdb 来源 45/50 被访问控制拦截（`BLOCKED`），较 2026-09-20 的 40/50 成功显著退化 | OPEN（外部阻塞；如实标注） |
 | EL-009 | 需求理解（待 Owner 业务裁决） | C 开发自测 | 番号语法不接受空格分隔（`fc2ppv 1000002`），此类文件被安全地判为“未识别”且不移动 | ACCEPTED-LIMITATION（候选 Owner 事项） |
 | EL-010 | 架构及设计 / 审核发现 | G0 独立复核 | Design-R6 本身的设计错误：C9 被悄悄删除、检查点模型错误、记录谓词被削弱（多接受 303 个组合）、E6 / M6 未逐项对账、V-STATIC 非封闭 | CLOSED（R6.1 + R6.2；G0 delta PASS WITH CONDITIONS） |
-| EL-011 | 程序（用户可见诊断）/ 我方修复失败 | C 真实文件测试 | 目标路径超过 260 字符时 P4 以 `library_root_changed` 失败（原因不准确）；我方第一版长度检查漏算 P4 的 45 字符临时文件名 | FIXED-UNVERIFIED（待 G2） |
+| EL-011 | 程序（用户可见诊断）/ 我方修复失败 | C 真实文件测试 | 目标路径超过 260 字符时 P4 以 `library_root_changed` 失败（原因不准确）；我方第一版长度检查漏算 P4 的 45 字符临时文件名 | CLOSED（G2 delta 确认，G2-08） |
 | EL-012 | 外部环境 / 产品质量（待 Owner 业务裁决） | D2 图片覆盖诊断 | 当前可用来源没有一个提供 poster：50-ID 中 poster 0、thumb 30、fanart 0、extrafanart 0；P4 冻结为“无跨角色回退” | OPEN（Owner 事项） |
 | EL-013 | 流程 / 审核授权 | S1 第 0 步 | HG-1 删除历史守卫测试函数被会话安全策略拒绝；改为保守执行（只重绑上界） | ACCEPTED-DEVIATION（OD-7，G1 核对） |
 | EL-014 | 架构及设计（合同内部冲突） | S1 静态门实施 | 原合同 §20.4 要求 `AmaneBatchPreview` 的派生成员，而冻结表 E / [M] 禁止它们 | FIXED-UNVERIFIED（R6.3，G1 核对） |
@@ -31,9 +31,13 @@
 | EL-016 | 测试方法（红孪生空跑） | S1 V-FATAL | 红孪生的源码改写被 `__pycache__` 字节码绕过，变异从未生效，红孪生“没有变红” | FIXED-UNVERIFIED |
 | EL-017 | 架构及设计（合同内部冲突，真实暴露） | S1 V-CANARY 设计 | C4（凭据校验失败不得把令牌留在本包帧）与 T2 跳板模板冲突：任何经 `__init__` 跳板的普通异常都携带调用方原始令牌 | FIXED-UNVERIFIED（R6.3 §6） |
 | EL-018 | 测试方法（审计范围与场景设计） | S1 V-CANARY / V-CANCEL | 审计器首版越界（进入模块全局、调用方帧、静默截断）；deadline 场景被 httpx 每阶段超时（t/4）提前终止，P6 的总 deadline 从未被执行 | FIXED-UNVERIFIED |
-| EL-019 | 环境 / 部署（安装脚本） | D3 安装循环首跑 | 从 PowerShell 7 进程启动 Windows PowerShell 5.1 时继承 PSModulePath，`Get-FileHash` 无法加载，全新安装失败 | FIXED-UNVERIFIED（install.cmd 清除 PSModulePath） |
+| EL-019 | 环境 / 部署（安装脚本） | D3 安装循环首跑 | 从 PowerShell 7 进程启动 Windows PowerShell 5.1 时继承 PSModulePath，`Get-FileHash` 无法加载，全新安装失败 | CLOSED（install.cmd 清除 PSModulePath；G3 独立确认） |
 | EL-020 | 测试方法（全局状态污染） | 全量回归 | 本包测试模块名 `amane_batch.*` 触发 CLOSED 架构测试的 `startswith("amane")` 前缀检查（顺序相关，单独运行通过） | FIXED-UNVERIFIED |
-| EL-021 | 历史遗留（发现于全量回归） | 全量回归 | 冻结基线 4189b95 本身即失败的 1 个 P5 测试（`TECHNICALLY ACCEPTED`）；GBK 区域设置下部分 CLOSED 测试依赖 UTF-8 模式 | OPEN（不修改 CLOSED 文件；Owner 知悉） |
+| EL-021 | 历史遗留（发现于全量回归） | 全量回归 | 冻结基线 4189b95 本身即失败的 1 个 P5 测试（`TECHNICALLY ACCEPTED`）；GBK 区域设置下部分 CLOSED 测试依赖 UTF-8 模式 | OPEN（不修改 CLOSED 文件；Owner 事项 OD-8） |
+| EL-022 | 程序 / 测试方法 / 我方解释错误 | G1 独立审核 | G1 FAIL：清理记录 terminal_status、UTF-16 绕过预扫描、V-FATAL 无法注入 RESUME（交付说明解释错误）、定时器回调强引用任务；修复中又出 3 个错误 | FIXED-UNVERIFIED（G1 delta 进行中） |
+| EL-023 | 程序（中断语义）/ 需求面遗漏 | G2 独立审核 | G2 FAIL：中断后核验把未完成报告为完成；取消令牌从未交给 P4；标记已核验无效等 | FIXED（G2 delta：G2-01/03/05/08/09/10 CLOSED；其余见 EL-025） |
+| EL-024 | 部署（安装所有权）/ 发布物 | G3 独立审核 | G3 FAIL：安装 / 卸载可删除自定义目录中的用户文件；不可复现构建；许可证缺失等 | FIXED（G3 delta PASS WITH CONDITIONS：G3-01 CLOSED；条件项见 EL-025） |
+| EL-025 | 程序（我方修复引入）/ 部署 | G2 / G3 delta | 我方修复引入的新问题：clean_incomplete 按名称删除用户文件（P1）；PARTIAL 时移动字幕阻断续传（P2）；关窗在字幕阶段不等待；卸载遇空临时目录出错 | FIXED-UNVERIFIED（审核者原脚本复跑通过；待第二轮 delta） |
 
 ---
 
@@ -287,3 +291,17 @@
 
 * EL-019：G3 已确认修复有效 → **CLOSED**（独立确认）。
 * EL-001 / EL-004 / EL-007：状态以本文件各自条目为准；G3 指出的过期描述在 G3 delta 复核时一并核对（不删除原记录）。
+
+## EL-025 我方修复引入的新问题（G2 / G3 delta 发现）
+
+* **G2D-01（P1，我方修复引入）** `clean_incomplete` 按“计划的附属文件名”删除 NFO / 图片。审核者反例：崩溃后另一个刮削器在同名目录放入了文件，6 个用户文件被删。**根因**：我把“日志中记录过的路径”当成了“本软件写过的文件”；在 DIRECTORY_ONLY 状态下本软件根本不可能写过它们——这条规则只会删到别人的文件。**为什么没有发现**：我的测试只构造了“目录里只有本软件文件”的情况，没有构造“同名用户文件”。**修复**：只删除 `.fc2tmp-<32hex>.part`；其余一律保留并在输出中列出；审核者 d_clean.py 原脚本复跑：用户文件全部保留。
+* **G2D-02（P2，我方修复引入）** G2-04 的修复让 PARTIAL 条目的字幕进入目标目录，P4 续传以 UNEXPECTED_ENTRY 拒绝。**根因**：没有检查 CLOSED P4 对目标目录的“只允许检查点中的条目”约束。**修复**：只在完全成功后移动字幕；续传成功的那一轮移动；审核者 d_resume_blocked.py 复跑：续传成功、字幕已移动。
+* **G2D-03（P2）** 字幕阶段 / 刚开始整理时关窗不等待。**修复**：整理的任何阶段关窗都等待；字幕阶段与执行阶段同样受保护（`_shielded`）；d_gui.py 复跑：窗口关闭后 0 次移动。
+* **G2D-04（P3）** 不经 `asyncio.run` 而直接驱动事件循环的库调用方：中断后协程在没有运行中事件循环的情况下被关闭，无法等待工作线程。**处置**：ACCEPTED-LIMITATION（CLI / GUI 不受影响；库调用方须使用 `asyncio.run` / `Runner`，写入说明）。
+* **G2D-05（P3）** 核验缺口与 `finish_companions` 的身份比对 → 字幕“源与目标并存”计入未完成；按记录的大小比对，不一致则跳过（d_finish.py 复跑）。extrafanart 仍不在核验范围（P3，记录）。
+* **G2D-06（P3）** 无法区分“正在运行”与“已崩溃” → 日志记录所属进程；仍在运行的整理不列为待核验，恢复动作与标记被拒绝。
+* **G2-06** 正常结束但留有 PARTIAL 残留的一轮跨会话不可见 → 记为 `finished_incomplete`，核验可见；文案不再承诺跨会话自动续传。
+* **G3D-01（P2）** 卸载遇空 `.staging-*` 目录出错且已部分删除 → 只处理名称精确匹配的临时目录，空目录直接删除；安装循环增加该步骤。**G3D-02（P3）** token 文件损坏被当成配置损坏、备份被覆盖 → 区分两者；备份带时间戳。**G3D-03（P3）** 快捷方式归属前缀比较不带分隔符 → 已修；伪造 install.json + VERSION.json 仍可使安装移动用户目录 → ACCEPTED-LIMITATION（需要刻意伪造）。**G3D-04（P3）** 随附 Tcl 构建期文件 → 已排除。**G3D-05（P3）** 字幕重试 / 补完不写执行日志 → 记录为局限（字幕文件小，传输原语本身不覆盖、校验后才删源）。
+* **G3-09（P2）** 许可证全文 → 从各项目官方来源取得并随包提供（`packaging/licenses/`，内容已人工核对；mpdecimal 采用 CPython 3.14 `Doc/license.rst` 中的 libmpdec 条款）；Tcl / Tk 的 license.terms 构建时从随附运行时的库 zip 中取出。
+* **G3-10（P2）** rc2 安装循环证据在最终构建上重跑并以新文件名提交（rc1 的 16 步证据保留为历史）。
+* **教训**：修复“删除 / 移动文件”的代码时，必须先列出“哪些文件可能不是本软件的”，并为每一类写反例测试；修复也需要独立复核——本轮 1 个 P1 与 1 个 P2 是我方修复引入的。

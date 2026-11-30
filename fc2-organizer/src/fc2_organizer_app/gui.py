@@ -177,7 +177,11 @@ class OrganizerApp:
     def _refresh_mode(self) -> None:
         s = self.settings
         if s.metadata_mode == "amane":
-            text = f"元数据：经 Amane 宿主 {s.amane_base_url}（token {'已配置' if read_token(self.home) else '未配置'}）"
+            try:   # G3D-02：token 文件损坏只影响 token，不影响配置与启动
+                token_text = "已配置" if read_token(self.home) else "未配置"
+            except SettingsError:
+                token_text = "文件格式非法，请在“设置”中重新保存"
+            text = f"元数据：经 Amane 宿主 {s.amane_base_url}（token {token_text}）"
         else:
             text = "元数据：内置多来源引擎（来源：" + "、".join(x.source_id for x in s.sources if x.enabled) + "）"
         self.mode_label.configure(text=text)
@@ -278,7 +282,8 @@ class OrganizerApp:
         if pending == 0:
             return True
         return messagebox.askyesno("FC2 Organizer", f"当前结果中还有 {pending} 个可重试 / 可续传的条目。重新扫描或预览后，"
-                                                    "这些条目只能通过“核验中断的整理”或手工处理续传。确定继续？")
+                                                    "这些条目将不能再自动续传：它们会出现在“核验中断的整理”中，按其中的"
+                                                    "指引处理（例如清理只建立了目录的条目后重新整理）。确定继续？")
 
     def _remember_paths(self, source: str, library: str) -> None:
         self.settings = replace(self.settings, last_source_dir=source, library_root=library)
@@ -441,12 +446,14 @@ class OrganizerApp:
         """G2-02：整理进行中关闭窗口 = 请求在当前条目完成后停止，停止后才退出；不会在没有窗口的情况下继续移动文件。"""
         if self.closing:
             return
-        if self.busy and self.session is not None and self.session.executing:
+        if self.busy and self.phase == "organize":
+            # G2D-03：整理的任何阶段（含刚开始、字幕移动、重试字幕）都等待工作结束后才退出，绝不取消正在移动文件的工作
             if not messagebox.askyesno("FC2 Organizer", "正在整理。是否在当前条目完成后停止并退出？\n"
                                                         "（选“否”继续整理）"):
                 return
             self.closing = True
-            self.session.request_cancel()
+            if self.session is not None:
+                self.session.request_cancel()
             self.status_var.set("正在停止：当前条目完成后退出，请稍候……")
             return
         if self.busy and self.future is not None:
@@ -493,7 +500,7 @@ class OrganizerApp:
 
     def _check_pending(self) -> None:
         if pending_runs(self.home):
-            messagebox.showwarning("FC2 Organizer", "发现上次未正常结束的整理记录。请点击“核验中断的整理”查看实际状态与处理指引。")
+            messagebox.showwarning("FC2 Organizer", "发现未正常结束或留有未完成条目的整理记录。请点击“核验中断的整理”查看实际状态与处理指引。")
 
 
 class SettingsDialog:
@@ -575,11 +582,22 @@ def run_gui(home: Path, problems: list[str] | None = None) -> int:
         # G3-05：pythonw 没有控制台——配置损坏必须用对话框说明，并提供“改名保留后以默认配置启动”
         broken = home / "settings.json"
         root.withdraw()
-        if not messagebox.askyesno("FC2 Organizer", f"配置文件无法使用：{exc}\n\n{broken}\n\n"
-                                                    "是否把它改名为 settings.json.broken（保留，不删除）并以默认配置启动？"):
+        try:
+            load_settings(home)
+            settings_broken = False
+        except SettingsError:
+            settings_broken = True
+        if not settings_broken or not broken.exists():
+            messagebox.showerror("FC2 Organizer", f"无法启动：{exc}")
             root.destroy()
             return 1
-        os.replace(broken, broken.with_name("settings.json.broken"))
+        import time as _time
+        backup = broken.with_name(f"settings.json.broken-{_time.strftime('%Y%m%d-%H%M%S')}")   # 不覆盖旧备份
+        if not messagebox.askyesno("FC2 Organizer", f"配置文件无法使用：{exc}\n\n{broken}\n\n"
+                                                    f"是否把它改名为 {backup.name}（保留，不删除）并以默认配置启动？"):
+            root.destroy()
+            return 1
+        os.replace(broken, backup)
         root.deiconify()
         OrganizerApp(root, home)
     smoke = os.environ.get("FFCC_GUI_SMOKE_EXIT_MS")   # 安装验证用：窗口建立后按时自行正常关闭

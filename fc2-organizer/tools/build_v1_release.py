@@ -79,7 +79,9 @@ def build_runtime(python_home: Path, target: Path) -> None:
                                                                                                "xxlimited")))
     copy_tree(python_home / "Lib", target / "Lib",
               skip=lambda rel: rel.split("/")[0] in LIB_EXCLUDE or any(rel.startswith(x + "/") for x in LIB_EXCLUDE))
-    copy_tree(python_home / "tcl", target / "tcl", skip=lambda rel: "/demos/" in rel)
+    # G3D-04：不发布 Tcl 的构建期文件（nmake 工具、导入库、*Config.sh）
+    copy_tree(python_home / "tcl", target / "tcl",
+              skip=lambda rel: "/demos/" in rel or "nmake/" in rel or rel.endswith(".lib") or rel.endswith("Config.sh"))
     # ._pth：固定 sys.path（不读 PYTHONPATH / 用户 site-packages / 注册表），只用随附的标准库、依赖与应用
     (target / "python314._pth").write_text("Lib\nDLLs\n..\\vendor\n..\\app\n", encoding="utf-8")
 
@@ -112,21 +114,21 @@ def third_party_notices(versions: dict[str, str]) -> str:
     import tkinter
     import zlib
     rows = [
-        ("CPython", sys.version.split()[0], "PSF License Version 2", "runtime/LICENSE.txt"),
-        ("OpenSSL", ssl.OPENSSL_VERSION, "Apache License 2.0", "https://www.openssl.org/source/license.html"),
-        ("SQLite", sqlite3.sqlite_version, "Public Domain", "https://www.sqlite.org/copyright.html"),
-        ("zlib", zlib.ZLIB_RUNTIME_VERSION, "zlib License", "https://zlib.net/zlib_license.html"),
-        ("Expat", pyexpat.EXPAT_VERSION, "MIT License", "https://github.com/libexpat/libexpat/blob/master/expat/COPYING"),
-        ("mpdecimal", decimal.__libmpdec_version__, "BSD 2-Clause", "https://www.bytereef.org/mpdecimal/"),
-        ("Tcl/Tk", str(tkinter.TclVersion), "Tcl/Tk License (BSD-style)", "runtime/tcl/*/license.terms"),
-        ("libffi / bzip2", "(随 CPython)", "MIT / bzip2 License", "runtime/LICENSE.txt"),
-        ("liblzma (xz)", "(随 CPython)", "0BSD / Public Domain", "https://tukaani.org/xz/"),
-        ("zstd", "(随 CPython)", "BSD 3-Clause", "https://github.com/facebook/zstd/blob/dev/LICENSE"),
-    ] + [(name, version, "见 vendor/<包>.dist-info 中的许可证文件", f"vendor/{name}-{version}.dist-info")
+        ("CPython", sys.version.split()[0], "PSF License Version 2", "runtime/LICENSE.txt；licenses/CPython-3.14-license.rst"),
+        ("OpenSSL", ssl.OPENSSL_VERSION, "Apache License 2.0", "licenses/OpenSSL-Apache-2.0.txt"),
+        ("SQLite", sqlite3.sqlite_version, "Public Domain", "licenses/CPython-3.14-license.rst（无需许可证文本）"),
+        ("zlib(-ng)", zlib.ZLIB_RUNTIME_VERSION, "zlib License", "licenses/zlib-ng-LICENSE.md"),
+        ("Expat", pyexpat.EXPAT_VERSION, "MIT License", "licenses/expat-COPYING.txt"),
+        ("mpdecimal", decimal.__libmpdec_version__, "BSD 2-Clause", "licenses/CPython-3.14-license.rst（libmpdec 一节）"),
+        ("Tcl/Tk", str(tkinter.TclVersion), "Tcl/Tk License (BSD-style)", "licenses/Tcl-license.terms、licenses/Tk-license.terms"),
+        ("libffi", "(随 CPython)", "MIT License", "licenses/libffi-LICENSE.txt"),
+        ("bzip2", "(随 CPython)", "bzip2 License", "licenses/bzip2-LICENSE.txt"),
+        ("liblzma (xz)", "(随 CPython)", "0BSD", "licenses/xz-COPYING.0BSD.txt"),
+        ("zstd", "(随 CPython)", "BSD 3-Clause", "licenses/zstd-LICENSE.txt"),
+    ] + [(name, version, "见该包 dist-info 中的许可证文件", f"vendor/{name}-{version}.dist-info")
          for name, version in sorted(versions.items())]
     lines = ["FC2 Organizer 随附第三方组件", "=" * 30, "",
-             "以下组件随部署包分发，各自遵循其许可证。PSF 与 Tcl/Tk 及 Python 依赖包的许可证全文随包提供（见“位置”）；",
-             "其余组件的许可证全文见所列地址。", ""]
+             "以下组件随部署包分发，各自遵循其许可证；许可证全文随包提供（见“位置”，licenses/ 中的文本取自各项目官方发布）。", ""]
     lines += [f"{name:<16} {version:<32} {licence:<36} {where}" for name, version, licence, where in rows]
     return "\n".join(lines) + "\n"
 
@@ -209,6 +211,17 @@ def main() -> int:
                     "dirty": dirty, "python": sys.version.split()[0], "dependencies": versions}
     (package / "VERSION.json").write_text(json.dumps(version_info, ensure_ascii=False, indent=2), encoding="utf-8")
     (package / "THIRD_PARTY_NOTICES.txt").write_text(third_party_notices(versions), encoding="utf-8")
+    # G3-09：许可证全文随包；Tcl / Tk 的 license.terms 从随附运行时自带的库 zip 中取出
+    copy_tree(ROOT / "packaging" / "licenses", package / "licenses")
+    for prefix, out_name in (("libtcl", "Tcl-license.terms"), ("libtk", "Tk-license.terms")):
+        archives = sorted(Path(args.python_home).rglob(f"{prefix}*.zip"))
+        if not archives:
+            raise SystemExit(f"找不到 {prefix}*.zip，无法取得 {out_name}")
+        with zipfile.ZipFile(archives[0]) as archive:
+            member = next((n for n in archive.namelist() if n.endswith("license.terms")), None)
+            if member is None:
+                raise SystemExit(f"{archives[0].name} 中没有 license.terms")
+            (package / "licenses" / out_name).write_bytes(archive.read(member))
 
     # 构建后自检：用随附运行时、在不带任何环境变量覆盖的情况下导入并检查依赖矩阵
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}

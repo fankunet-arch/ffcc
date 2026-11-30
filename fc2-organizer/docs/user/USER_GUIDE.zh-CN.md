@@ -55,7 +55,8 @@ FC2 Organizer 把下载目录里的 FC2 影片批量识别番号、获取元数�
 ```text
 ffcc-cli.cmd config --library "D:\Media\FC2"         设置媒体库
 ffcc-cli.cmd config --mode amane --amane-url https://amane.example --ack-metadata-writes yes
-ffcc-cli.cmd doctor                                   检查配置、媒体库与元数据来源 / Amane 连接
+ffcc-cli.cmd doctor                                   检查配置、媒体库、未完成的整理记录；Amane 模式下检查宿主连接与认证
+                                                      （内置模式只列出已启用的来源，不测试来源网站是否可达）
 ffcc-cli.cmd scan    "D:\Downloads"                   只扫描识别
 ffcc-cli.cmd preview "D:\Downloads"                   获取元数据并显示整理预览（不改动文件）
 ffcc-cli.cmd organize "D:\Downloads"                  预览 → 确认 → 整理 → 结果 → 可选重试

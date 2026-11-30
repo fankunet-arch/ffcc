@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -164,6 +165,10 @@ def test_interrupted_run_is_detected_and_verified_read_only(tmp_path):
         {"source_path": str(src / "d.mp4"), "source_size": 4, "target_directory": str(lib / "D"), "target_media_path": str(lib / "D" / "D.mp4")},
     ]
     journal = RunJournal(home, entries, library_root=str(lib), label="crash-sim")  # 从不 finish：模拟进程退出
+    assert pending_runs(home) == []                    # 所属进程（本测试进程）仍在运行：不是“未正常结束”
+    data = json.loads(journal.path.read_text(encoding="utf-8"))
+    data["owner_pid"] = 0                              # 所属进程已不存在 = 崩溃
+    journal.path.write_text(json.dumps(data), encoding="utf-8")
     before = sorted(str(p) for p in tmp_path.rglob("*") if "home" not in p.parts)
     assert pending_runs(home) == [journal.path]
     states = [v.state for v in verify_run(journal.path)]

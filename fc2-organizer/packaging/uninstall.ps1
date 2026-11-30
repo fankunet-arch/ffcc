@@ -36,17 +36,22 @@ foreach ($name in @('current', 'previous')) {
         else { $kept += $path }
     }
 }
-Get-ChildItem -LiteralPath $InstallRoot -Directory -Filter '.staging-*' -ErrorAction SilentlyContinue | ForEach-Object {
-    if (Test-OwnedVersionDir ((Get-ChildItem -LiteralPath $_.FullName -Directory | Select-Object -First 1).FullName)) {
-        Remove-Item -LiteralPath $_.FullName -Recurse -Force
+# 安装中断留下的临时解压目录：名称必须是 .staging-<32 位十六进制>，且为空或只含本软件的程序目录（G3D-01：空目录不再出错）
+Get-ChildItem -LiteralPath $InstallRoot -Directory -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^\.staging-[0-9a-f]{32}$' } | ForEach-Object {
+        $children = @(Get-ChildItem -LiteralPath $_.FullName -Force)
+        $owned = ($children.Count -eq 0) -or ($children.Count -eq 1 -and $children[0].PSIsContainer -and
+                                               (Test-OwnedVersionDir $children[0].FullName))
+        if ($owned) { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+        else { $kept += $_.FullName }
     }
-}
 
 # 只删除指向本安装目录的快捷方式
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'FC2 Organizer.lnk'
 if (Test-Path -LiteralPath $menu) {
     $target = (New-Object -ComObject WScript.Shell).CreateShortcut($menu).TargetPath
-    if ($target -and $target.StartsWith($InstallRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $prefix = $InstallRoot.TrimEnd('\') + '\'   # G3D-03：带分隔符比较（...\FFCC 不匹配 ...\FFCC2）
+    if ($target -and $target.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Remove-Item -LiteralPath $menu -Force
     } else {
         Write-Host "开始菜单快捷方式指向其它位置（$target），未删除。"

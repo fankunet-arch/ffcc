@@ -45,7 +45,7 @@ COMPANION_TEXT = {
     CompanionStatus.MOVED: "已移动",
     CompanionStatus.CONFLICT: "目标已存在，未覆盖",
     CompanionStatus.SKIPPED_CHANGED: "预览后被修改，已跳过",
-    CompanionStatus.SKIPPED_FILM_NOT_DONE: "影片尚未进入媒体库，字幕保留原处",
+    CompanionStatus.SKIPPED_FILM_NOT_DONE: "影片尚未完成，字幕保留原处（续传完成后移动）",
     CompanionStatus.PUBLISHED_SOURCE_KEPT: "已复制到目标但源未删除",
     CompanionStatus.FAILED: "移动失败，源保留",
 }
@@ -112,7 +112,7 @@ def _result_status(item, companions) -> str:
         if status is ExecutionStatus.PARTIAL:
             # G2-04：区分“影片已入库、附属文件未完成”与“影片尚未入库（源仍在，可续传）”
             if film_in_library(item):
-                return "部分成功（影片已入库，附属文件未完成，可重试）"
+                return "部分成功（影片已入库，附属文件未完成，可续传；字幕在续传完成后移动）"
             return "未完成（影片未入库，源文件仍在，可续传）"
         return "失败"
     return {ExecutionDisposition.NOT_READY: "未就绪", ExecutionDisposition.NOT_SELECTED: "未选择",

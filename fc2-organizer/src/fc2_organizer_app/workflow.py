@@ -225,7 +225,7 @@ class OrganizerSession:
                 # G2-01：计划生成的附属文件，供中断后核验“影片已入库但附属文件未完成”
                 "artifacts": [p for p in (item.nfo_target, item.poster_target, item.fanart_target, item.thumb_target)
                               if p],
-                "companions": [{"source": c.source_path, "target": c.target_path}
+                "companions": [{"source": c.source_path, "target": c.target_path, "size": _size(c.source_path)}
                                for c in round_.companions.get(item.index, [])],
             })
         journal = RunJournal(self.home, entries, library_root=self.library_root,
@@ -233,25 +233,14 @@ class OrganizerSession:
         # G2-02：总是带取消令牌；界面 / 命令行通过 request_cancel() 让执行器在当前条目完成后停止
         token = cancel if cancel is not None else CancellationToken()
         self._cancel = token
-        work = asyncio.ensure_future(asyncio.to_thread(self._orchestrator.execute, preview, selection=selection,
-                                                       cancel=token))
         try:
-            result = await asyncio.shield(work)
-        except BaseException:
-            # G2-02：调用方被中断（Ctrl+C / 取消 / 关闭）时，工作线程不能在调用方不知情的情况下继续移动文件：
-            # 先请求停止，再等待线程在当前条目完成后结束，然后才把中断交还调用方。
-            token.cancel()
-            while not work.done():
-                try:
-                    await asyncio.wait({work})
-                except asyncio.CancelledError:
-                    continue     # 等待有界：执行器在当前条目完成后检查令牌
-            raise
+            result = await _shielded(token, self._orchestrator.execute, preview, selection=selection, cancel=token)
+            # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
+            outcomes = await _shielded(token, self._move_companions, result, round_)
         finally:
             self._cancel = None
-        outcomes = await asyncio.to_thread(self._move_companions, result, round_)
         run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long))
-        journal.finish(_summary_dict(run))
+        journal.finish(_summary_dict(run), incomplete=_has_residue(run))
         return run
 
     _cancel: CancellationToken | None = None
@@ -275,9 +264,15 @@ class OrganizerSession:
             plans = round_.companions.get(item.index, [])
             if not plans:
                 continue
+            # G2D-02：只在影片完全成功之后移动字幕。PARTIAL 的目标目录由 P4 的续传检查点管理，往其中放入字幕会使续传以
+            # UNEXPECTED_ENTRY 被拒绝；字幕留在原处，续传成功的那一轮会把它们移到影片旁。
+            done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
             for plan in plans:
-                if film_in_library(item):
+                if done:
                     outcomes.append(move_companion(plan))
+                elif film_in_library(item):
+                    outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
+                                                     "影片已入库但附属文件未完成：字幕在续传完成后移动"))
                 else:
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
                                                      "影片尚未进入媒体库，字幕保留在原处"))
@@ -302,6 +297,38 @@ class OrganizerSession:
         retried = {item.index for item in retry.result.items}
         outcomes = [o for o in previous.companion_outcomes if o.plan.item_index not in retried] + retry.companion_outcomes
         return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long})
+
+
+async def _shielded(token: CancellationToken, function, *args, **kwargs):
+    """在工作线程中运行同步的文件操作。调用方被中断（Ctrl+C / 取消 / 关闭）时：请求停止，等待线程在当前条目完成后
+    结束，再把中断交还调用方——线程绝不在调用方不知情的情况下继续移动文件（G2-02 / G2D-03）。"""
+    work = asyncio.ensure_future(asyncio.to_thread(function, *args, **kwargs))
+    try:
+        return await asyncio.shield(work)
+    except BaseException:
+        token.cancel()
+        while not work.done():
+            try:
+                await asyncio.wait({work})
+            except asyncio.CancelledError:
+                continue     # 有界：执行器在当前条目完成后检查令牌；字幕移动逐个很快
+        raise
+
+
+def _size(path: str):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return None
+
+
+def _has_residue(run: RunResult) -> bool:
+    """本轮是否留下需要用户关注的未完成状态（G2-06）：已执行但未完全成功的影片，或未完成的字幕。"""
+    for item in run.result.items:
+        if item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is not ExecutionStatus.SUCCESS:
+            return True
+    return any(o.status not in (CompanionStatus.MOVED, CompanionStatus.SKIPPED_FILM_NOT_DONE)
+               for o in run.companion_outcomes)
 
 
 def executable_count(round_: PreviewRound) -> int:

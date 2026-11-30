@@ -169,9 +169,12 @@ def main() -> int:
     code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(stranger))
     record("uninstall-refuses-unknown-dir", code != 0 and (stranger / "keep.txt").exists(), exit=code)
     (root / "我的笔记.txt").write_text("keep", encoding="utf-8")
+    (root / (".staging-" + "0" * 32)).mkdir()      # G3D-01：安装在解压时被中断留下的空临时目录
     code, text = ps(rel_b / "uninstall.ps1", "-InstallRoot", str(root))
     record("uninstall", code == 0 and not (root / "current").exists() and not (root / "previous").exists()
-           and not SHORTCUT.exists() and (root / "我的笔记.txt").exists(), exit=code, shortcut=SHORTCUT.exists())
+           and not (root / (".staging-" + "0" * 32)).exists() and not (root / "install.json").exists()
+           and not SHORTCUT.exists() and (root / "我的笔记.txt").exists(), exit=code, shortcut=SHORTCUT.exists(),
+           tail=text[-300:])
     record("config-preserved-after-uninstall", tree_hash(home) == config_hash)
     record("media-untouched-after-uninstall", tree_hash(media) == media_hash)
 

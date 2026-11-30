@@ -23,7 +23,7 @@ from enum import Enum
 from pathlib import Path
 
 __all__ = ["RunJournal", "EntryState", "VerifiedEntry", "pending_runs", "verify_run", "load_run", "mark_reviewed",
-           "finish_companions", "clean_incomplete"]
+           "finish_companions", "clean_incomplete", "run_is_active"]
 
 JOURNAL_DIR = "journal"
 _TEMP_NAME = re.compile(r"\.fc2tmp-[0-9a-f]{32}\.part")
@@ -68,18 +68,51 @@ def _write_atomic(path: Path, data: dict) -> None:
     os.replace(temporary, path)
 
 
+def _process_alive(pid) -> bool:
+    """只读查询进程是否仍在运行（Windows：OpenProcess + GetExitCodeProcess；绝不发送信号）。
+    PID 被复用时可能误判为“仍在运行”——这是安全方向（只会拒绝恢复动作，不会对正在运行的整理执行它们）。"""
+    if type(pid) is not int or pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    handle = kernel32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() == 5             # 拒绝访问 = 进程存在
+    try:
+        code = wintypes.DWORD()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return True
+        return code.value == 259                        # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 class RunJournal:
     def __init__(self, home: Path, entries: list[dict], *, library_root: str, label: str) -> None:
         directory = _journal_dir(home)
         directory.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         self.path = directory / f"run-{stamp}-{secrets.token_hex(4)}.json"
-        self.data = {"schema_version": 2, "state": "started", "label": label, "library_root": library_root,
-                     "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "entries": entries}
+        # G2D-06：记录所属进程，区分“正在运行”与“已崩溃”
+        self.data = {"schema_version": 3, "state": "started", "label": label, "library_root": library_root,
+                     "owner_pid": os.getpid(), "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "entries": entries}
         _write_atomic(self.path, self.data)
 
-    def finish(self, summary: dict) -> None:
-        self.data["state"] = "finished"
+    def finish(self, summary: dict, *, incomplete: bool = False) -> None:
+        # G2-06：有未完成条目（部分完成 / 字幕未完成）的执行记为 finished_incomplete，跨会话仍可被核验看到
+        self.data["state"] = "finished_incomplete" if incomplete else "finished"
         self.data["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         self.data["summary"] = summary
         _write_atomic(self.path, self.data)
@@ -89,8 +122,18 @@ def load_run(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def pending_runs(home: Path) -> list[Path]:
-    """仍为 ``started`` 的日志（以及无法读取的日志）。只匹配本模块写出的文件名，不匹配临时文件或其它文件。"""
+def run_is_active(path: Path) -> bool:
+    """该日志所属的整理是否仍在某个运行中的进程里进行（包括本进程）。"""
+    try:
+        data = load_run(path)
+    except (OSError, ValueError):
+        return False
+    return data.get("state") == "started" and _process_alive(data.get("owner_pid"))
+
+
+def pending_runs(home: Path, *, include_active: bool = False) -> list[Path]:
+    """需要用户核验的日志：异常结束（``started`` 且所属进程已不在）、结束但有未完成条目（``finished_incomplete``），
+    以及无法读取的日志。默认不包含仍在运行的整理（G2D-06）。只匹配本模块写出的文件名。"""
     directory = _journal_dir(home)
     if not directory.is_dir():
         return []
@@ -99,10 +142,16 @@ def pending_runs(home: Path) -> list[Path]:
         if not _RUN_NAME.fullmatch(path.name):
             continue
         try:
-            if load_run(path).get("state") == "started":
-                pending.append(path)
+            data = load_run(path)
         except (OSError, ValueError):
             pending.append(path)
+            continue
+        state = data.get("state")
+        if state == "finished_incomplete":
+            pending.append(path)
+        elif state == "started":
+            if include_active or not _process_alive(data.get("owner_pid")):
+                pending.append(path)
     return pending
 
 
@@ -113,6 +162,8 @@ def mark_reviewed(path: Path) -> None:
     except (OSError, ValueError):
         os.replace(path, path.with_name(path.name + ".unreadable"))
         return
+    if data.get("state") == "started" and _process_alive(data.get("owner_pid")):
+        return   # 仍在运行的整理不能被标记（G2D-06）
     data["state"] = "reviewed"
     data["reviewed_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     _write_atomic(Path(path), data)
@@ -160,6 +211,10 @@ def _verify_entry(entry: dict) -> VerifiedEntry:
             missing = tuple(p for p in entry.get("artifacts", []) if _lstat(p) is None)
             pending = tuple(c["source"] for c in entry.get("companions", [])
                             if _lstat(c["source"]) and _lstat(c["target"]) is None)
+            # G2D-05：字幕源与目标同时存在（已复制但源未删，或目标处已有同名文件）也属于未完成
+            both = tuple(f"{c['source']}（目标处已有同名字幕：{c['target']}）" for c in entry.get("companions", [])
+                         if _lstat(c["source"]) and _lstat(c["target"]))
+            missing = missing + both
             state = EntryState.COMPLETED_WITH_GAPS if (missing or pending or leftovers) else EntryState.COMPLETED
     elif source_stat:
         state = EntryState.DIRECTORY_ONLY if dir_stat else EntryState.NOT_STARTED
@@ -178,12 +233,19 @@ def finish_companions(path: Path) -> list[tuple[str, str]]:
     from fc2_organizer_app.companions import move_companion, plan_companions
 
     results = []
+    if run_is_active(path):
+        return [(str(path), "该整理仍在运行，未做任何操作")]
     for index, entry in enumerate(load_run(path).get("entries", [])):
         verified = _verify_entry(entry)
         if verified.state not in (EntryState.COMPLETED_WITH_GAPS, EntryState.COMPLETED):
             continue
         for companion in entry.get("companions", []):
             if companion["source"] not in verified.pending_companions:
+                continue
+            current = _lstat(companion["source"])
+            if "size" in companion and (not current or current.st_size != companion["size"]):
+                # G2D-05：不是整理时记录的那个文件（大小不同）——不移动
+                results.append((companion["source"], "跳过：文件与整理时记录的不一致"))
                 continue
             stem = Path(entry["target_media_path"]).stem
             suffix = Path(companion["target"]).name[len(stem):]
@@ -199,6 +261,8 @@ def finish_companions(path: Path) -> list[tuple[str, str]]:
 def clean_incomplete(path: Path) -> list[tuple[str, str]]:
     """只处理 DIRECTORY_ONLY 条目：删除目录中本软件的临时文件与日志记录的计划附属文件；目录变空则删除。返回 [(目录, 结果)]。"""
     results = []
+    if run_is_active(path):
+        return [(str(path), "该整理仍在运行，未做任何操作")]
     for entry in load_run(path).get("entries", []):
         verified = _verify_entry(entry)
         if verified.state is not EntryState.DIRECTORY_ONLY:
@@ -208,21 +272,23 @@ def clean_incomplete(path: Path) -> list[tuple[str, str]]:
             results.append((entry["target_directory"], "跳过：源文件与记录不一致"))
             continue
         directory = entry["target_directory"]
-        allowed = {os.path.normcase(os.path.abspath(p)) for p in entry.get("artifacts", [])}
         removed = 0
         try:
+            # G2D-01：只删除本软件自己的临时文件（.fc2tmp-<32 位十六进制>.part）。在“只建立了目录”状态下本软件不可能写过
+            # NFO / 图片，同名的这类文件只可能属于用户或其它刮削器——一律不删。
             for name in os.listdir(directory):
                 full = os.path.join(directory, name)
-                if _TEMP_NAME.fullmatch(name) or os.path.normcase(os.path.abspath(full)) in allowed:
-                    if os.path.isfile(full) and not os.path.islink(full):
-                        os.unlink(full)
-                        removed += 1
+                if _TEMP_NAME.fullmatch(name) and os.path.isfile(full) and not os.path.islink(full):
+                    os.unlink(full)
+                    removed += 1
             remaining = os.listdir(directory)
             if not remaining:
                 os.rmdir(directory)
-                results.append((directory, f"已清理（删除 {removed} 个本软件文件与空目录），可重新整理"))
+                results.append((directory, f"已删除本软件的 {removed} 个临时文件与空目录，可重新整理"))
             else:
-                results.append((directory, f"目录中仍有 {len(remaining)} 个其它文件，未删除目录，请人工核对"))
+                listed = "、".join(sorted(remaining)[:5]) + ("……" if len(remaining) > 5 else "")
+                results.append((directory, f"已删除本软件的 {removed} 个临时文件；目录中还有 {len(remaining)} 个不是本软件"
+                                           f"临时文件的项目（{listed}），未删除，请人工核对"))
         except OSError as exc:
             results.append((directory, f"无法清理（{exc.strerror or type(exc).__name__}）"))
     return results

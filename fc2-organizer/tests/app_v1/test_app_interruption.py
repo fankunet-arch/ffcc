@@ -72,7 +72,7 @@ def test_g2_02_cancel_stops_the_batch_between_items_and_finishes_the_journal(tmp
 
 # ---------------------------------------------------------------- G2-01 核验完整性 + 恢复动作
 
-def _journal(tmp_path, *, media=True, nfo=False, sub_moved=False, temp=False, other=False):
+def _journal(tmp_path, *, media=True, nfo=False, sub_moved=False, temp=False, other=False, running=False):
     src = tmp_path / "src"
     lib = tmp_path / "lib" / "FC2-1" / "FC2-1.mp4"
     src.mkdir(exist_ok=True)
@@ -99,6 +99,8 @@ def _journal(tmp_path, *, media=True, nfo=False, sub_moved=False, temp=False, ot
              "target_media_path": str(lib), "artifacts": [str(nfo_path)],
              "companions": [{"source": str(sub_source), "target": str(sub_target)}]}
     journal = RunJournal(tmp_path / "home", [entry], library_root=str(tmp_path / "lib"), label="t")
+    if not running:
+        _crashed(journal.path)      # 默认模拟“进程已崩溃”的日志
     return journal.path, entry
 
 
@@ -124,19 +126,69 @@ def test_finish_companions_moves_the_pending_subtitle_without_overwriting(tmp_pa
     assert verify_run(path)[0].state is EntryState.COMPLETED
 
 
-def test_clean_incomplete_only_removes_own_temporaries_and_planned_artifacts(tmp_path):
-    path, entry = _journal(tmp_path, media=False, nfo=True, temp=True)
+def _crashed(path):
+    """把日志改成“所属进程已不存在”的崩溃状态（测试进程自己的 PID 会被视为仍在运行）。"""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["owner_pid"] = 0
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_clean_incomplete_removes_only_own_temporaries(tmp_path):
+    path, entry = _journal(tmp_path, media=False, temp=True)
+    _crashed(path)
     assert verify_run(path)[0].state is EntryState.DIRECTORY_ONLY
     results = clean_incomplete(path)
-    assert "已清理" in results[0][1]
+    assert "已删除本软件" in results[0][1]
     assert not Path(entry["target_directory"]).exists()
     assert Path(entry["source_path"]).read_bytes() == b"x" * 10      # 源文件不受影响
+
+
+def test_g2d_01_clean_incomplete_never_deletes_user_files_named_like_planned_artifacts(tmp_path):
+    # 审核者反例：崩溃后另一个刮削器 / 用户在同名目录放入了 NFO / 图片——它们不是本软件写的，必须保留
+    path, entry = _journal(tmp_path, media=False, nfo=True, temp=True)
+    _crashed(path)
+    directory = Path(entry["target_directory"])
+    (directory / "poster.jpg").write_bytes(b"user-poster")
+    results = clean_incomplete(path)
+    assert (directory / "FC2-1.nfo").read_text(encoding="utf-8") == "<movie/>"
+    assert (directory / "poster.jpg").read_bytes() == b"user-poster"
+    assert not any(n.startswith(".fc2tmp-") for n in os.listdir(directory))
+    assert "未删除" in results[0][1] and "poster.jpg" in results[0][1]
+
+
+def test_g2d_06_running_journal_is_not_pending_and_recovery_refuses_it(tmp_path):
+    path, entry = _journal(tmp_path, media=False, temp=True, running=True)   # owner_pid = 本测试进程（仍在运行）
+    assert pending_runs(tmp_path / "home") == []
+    assert pending_runs(tmp_path / "home", include_active=True) == [path]
+    assert "仍在运行" in clean_incomplete(path)[0][1]
+    mark_reviewed(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["state"] == "started"
+    assert Path(entry["target_directory"]).exists()
+
+
+def test_g2_06_finished_incomplete_runs_stay_visible(tmp_path):
+    path, _ = _journal(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["state"] = "finished_incomplete"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert pending_runs(tmp_path / "home") == [path]
+
+
+def test_g2d_05_finish_companions_skips_a_different_file_at_the_same_path(tmp_path):
+    path, entry = _journal(tmp_path, media=True, nfo=True, sub_moved=False)
+    _crashed(path)
+    Path(entry["companions"][0]["source"]).write_bytes(b"a different, longer file")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["entries"][0]["companions"][0]["size"] = 1
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert "不一致" in finish_companions(path)[0][1]
+    assert Path(entry["companions"][0]["source"]).exists()
 
 
 def test_clean_incomplete_never_deletes_other_files(tmp_path):
     path, entry = _journal(tmp_path, media=False, temp=True, other=True)
     results = clean_incomplete(path)
-    assert "仍有" in results[0][1]
+    assert "未删除" in results[0][1] and "user-note.txt" in results[0][1]
     assert (Path(entry["target_directory"]) / "user-note.txt").read_text(encoding="utf-8") == "keep"
 
 
