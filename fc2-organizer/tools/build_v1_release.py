@@ -256,9 +256,16 @@ def main() -> int:
             shutil.copyfile(ROOT / source, release / target)
         for pattern, folder in [(g, "review") for g in REVIEW_GLOBS] + [(g, "evidence") for g in EVIDENCE_GLOBS]:
             for path in sorted(ROOT.glob(pattern)):
+                (release / folder).mkdir(exist_ok=True)
                 if path.is_file():
-                    (release / folder).mkdir(exist_ok=True)
                     shutil.copyfile(path, release / folder / path.name)
+                elif path.is_dir():   # 例如 PHASE8_RC1_50ID/（primary 50-ID 证据）：整个目录随包，不得静默跳过
+                    copy_tree(path, release / folder / path.name)
+        required = ["evidence/PHASE8_RC1_50ID", "evidence/P6_C1_V_FATAL_K1.json", "evidence/P6_C1_HOST_MATRIX.json",
+                    "evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl", "evidence/PHASE7_FS_SAFETY_EVIDENCE_RC2_20261130.jsonl"]
+        absent = [r for r in required if not (release / r).exists()]
+        if absent:
+            raise SystemExit(f"发布物缺少必需证据：{absent}")
 
     files = sorted(p for p in release.rglob("*") if p.is_file())
     info = {**version_info, "artifacts": {p.relative_to(release).as_posix(): sha256(p) for p in files}}
