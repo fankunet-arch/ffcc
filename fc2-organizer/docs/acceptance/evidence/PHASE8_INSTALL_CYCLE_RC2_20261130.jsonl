@@ -1,0 +1,22 @@
+{"step": "binding", "code_head": "a527ae5e1de03bc5a26361666bb14f738ad89b99", "dirty": false, "package_a": "FFCC-1.0.0rc2-upgrade-from-win-x64.zip a788b4f3d797c6589a044c7318877c90b8a56535661ae1d362f6286ce2e0ba25", "package_b": "FFCC-1.0.0rc2-win-x64.zip 5b636b9342a9835d3f7ce35186f45377402f370b0e4041286a40c980506ed8ae"}
+{"step": "fresh-install", "ok": true, "exit": 0, "label": "1.0.0rc2-upgrade-from", "shortcut": true, "tail": "ms\\FFCC\\current\n图形界面：开始菜单「FC2 Organizer」或 C:\\Users\\ctgVD\\.claude\\jobs\\bd31e21e\\tmp\\icyc4\\Programs\\FFCC\\current\\FFCC.cmd\n命令行：C:\\Users\\ctgVD\\.claude\\jobs\\bd31e21e\\tmp\\icyc4\\Programs\\FFCC\\current\\ffcc-cli.cmd\n配置目录（安装 / 升级 / 卸载都不会改动）：C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC\nPress any key to continue . . . \r\n"}
+{"step": "cli-version", "ok": true, "exit": 0, "out": "FC2 Organizer 1.0.0rc2"}
+{"step": "config-init", "ok": true, "exit": 0, "tail": " Amane ������\r\nĿ��ý��⣺C:\\Users\\ctgVD\\.claude\\jobs\\bd31e21e\\tmp\\icyc4\\ý�� Pel��culas\\library\r\nAmane ��ַ��http://127.0.0.1:8000��token��δ���ã���ͬ��д�� Amane Ԫ���ݿ⣺��\r\n������Ŀ����4������Դ��ʱ��20.0 ��\r\n  ��Դ fc2db_net  ����  ��Ĭ�ϵ�ַ��\r\n  ��Դ javdb      ����  ��Ĭ�ϵ�ַ��\r\n  ��Դ av123      ����  ��Ĭ�ϵ�ַ��\r\n"}
+{"step": "cli-scan-unicode-paths", "ok": true, "exit": 0, "tail": "[   0] FC2-1234567    FC2-PPV-1234567 ���� canci��n.mp4\r\n�� 1 ��ý���ļ���ʶ�𷬺� 1 ����ɨ������ 0 ����\r\n"}
+{"step": "gui-start-exit", "ok": true, "exit": 0, "seconds": 4.7}
+{"step": "tampered-package-rejected", "ok": true, "exit": 1, "label": "1.0.0rc2-upgrade-from"}
+{"step": "install-failure-recovery-after-check", "ok": true, "exit": 1, "label": "1.0.0rc2-upgrade-from", "leftovers": []}
+{"step": "install-failure-recovery-during-swap", "ok": true, "exit": 1, "label": "1.0.0rc2-upgrade-from", "leftovers": []}
+{"step": "still-runs-after-failed-installs", "ok": true, "exit": 0}
+{"step": "upgrade", "ok": true, "exit": 0, "current": "1.0.0rc2", "previous": "1.0.0rc2-upgrade-from"}
+{"step": "config-preserved-after-upgrade", "ok": true, "exit": 0}
+{"step": "media-untouched-after-upgrade", "ok": true}
+{"step": "install-refuses-foreign-nonempty-root", "ok": true, "exit": 1}
+{"step": "uninstall-refuses-foreign-root", "ok": true, "exit": 1}
+{"step": "install-refuses-foreign-program-dirs", "ok": true, "exit": 1}
+{"step": "uninstall-keeps-foreign-program-dirs", "ok": true, "exit": 0}
+{"step": "uninstall-refuses-unknown-dir", "ok": true, "exit": 1}
+{"step": "uninstall", "ok": true, "exit": 0, "shortcut": false, "tail": "安装目录中还有不属于本软件程序文件的内容，已原样保留：C:\\Users\\ctgVD\\.claude\\jobs\\bd31e21e\\tmp\\icyc4\\Programs\\FFCC\n卸载完成。本软件的程序文件已删除。\n已保留（如需可手动删除）：配置目录 C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC；你的媒体文件与媒体库未被改动。\n"}
+{"step": "config-preserved-after-uninstall", "ok": true}
+{"step": "media-untouched-after-uninstall", "ok": true}
+{"step": "summary", "passed": 20, "total": 20, "release_a": "1.0.0rc2-upgrade-from", "release_b": "1.0.0rc2", "windows_powershell": "5.1.26100.9818", "at": "2026-11-30T20:50:22Z"}

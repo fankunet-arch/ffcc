@@ -7,7 +7,7 @@
 
 | 项 | 状态 | 依据 |
 |---|---|---|
-| Windows 11 Pro x64（10.0.26300） | SUPPORTED | 真实安装 / 升级 / 卸载循环（Windows PowerShell 5.1；`docs/acceptance/evidence/PHASE8_INSTALL_CYCLE_*.jsonl`）；Phase 7 文件安全证据；GUI 启动 / 退出 |
+| Windows 11 Pro x64（10.0.26300） | SUPPORTED | 真实安装 / 升级 / 卸载循环（Windows PowerShell 5.1；`docs/acceptance/evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl`（rc2，20/20，提交 a527ae5；rc1 的 16 步证据保留为历史））；Phase 7 文件安全证据；GUI 启动 / 退出 |
 | Windows 10 x64 | UNVERIFIED | 没有验证环境 |
 | Windows ARM64 / 32 位 | UNSUPPORTED | 部署包只含 x64 运行时 |
 | macOS / Linux | UNSUPPORTED（部署包）| 只提供 Windows 部署包；源码形态未验证 |
