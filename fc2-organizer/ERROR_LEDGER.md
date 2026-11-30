@@ -1,0 +1,98 @@
+# ERROR_LEDGER — FFCC V1.0 错误台账
+
+本台账依据 Owner 合同 `FFCC-FINAL-20261130` 第 9 节及其补充强制条款（错误记录、根因分析与经验沉淀）建立，**开发过程中持续追加，不删除历史条目**。
+状态词汇：`OPEN` / `FIXED-UNVERIFIED`（已修复、待独立复核）/ `CLOSED`（修复 + 复测 + 独立复核）/ `ACCEPTED-LIMITATION`（经裁决接受的局限）/ `WONTFIX`。
+事实、推断、未知分开标注：**[事实]** 有可复核证据；**[推断]** 基于证据的判断；**[未知]** 尚无证据。
+
+历史 R5 系列审查发现（R5-01..R5-12、R5-R1-01..R5-R5-05、GOV-*）的逐条原文、编号与处置见 `docs/PHASE6_MASTER_PLAN.md` 第 6 节 F-1..F-62 表及 Codex 证据目录
+`C:\Claude\Projects\Codex\2026-10-29\p6-c1-design-r5-r5-new\outputs\`（决策报告与 SHA256SUMS）；本台账不重复抄录，只记录其根因层面的总体错误（EL-001）与本轮的处置映射（见 `docs/specifications/PHASE6_C1_DESIGN_R6_REVISION.md` 附录 A）。
+
+---
+
+## 索引
+
+| ID | 类别 | 发现阶段 | 标题 | 状态 |
+|---|---|---|---|---|
+| EL-001 | 架构及设计 / 流程 / 资源浪费 | A1 恢复 | P6 设计 11 轮 docs-only 不收敛，零生产代码 | OPEN（Design-R6 待 G0） |
+| EL-002 | 环境 / 依赖 | A1 恢复 | 历史 venv 与证据路径绑定 `C:\Users\Ctg`，在当前机器不可用 | FIXED-UNVERIFIED |
+| EL-003 | 测试方法 / 兼容性 | A1 基线回归 | POSIX 绝对路径夹具在 Python ≥ 3.13 / Windows 上失败（10 FAIL + 1 收集错误） | OPEN |
+| EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | OPEN |
+| EL-005 | 测试方法 / 兼容性 | A1 基线回归 | `punycode` 被假设为不可用文本编码，Python 3.14 上不成立 | OPEN |
+| EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | OPEN（R6 裁决） |
+
+---
+
+## EL-001 P6 设计 11 轮 docs-only 不收敛，零生产代码
+
+* **类别**：架构及设计错误；开发 / 审核流程问题；不必要的重复开发及资源浪费。
+* **发现阶段**：工作包 A1（恢复现场），2026-11-30。
+* **[事实] 现象与证据**：
+  * `git log 4189b95..8013e7d`：11 个提交（Design Candidate、R1、R2、R3、R4、R5、R5-R1、R5-R2、R5-R3、R5-R4、R5-R5 WIP），**全部 docs-only**；`src/fc2_amane_batch/` 不存在。
+  * 合同 `PHASE6_C1_AMANE_BATCH_INTEGRATION_CONTRACT.md` 增长到 3149 行 / 588 KB；其中 §10.3（取消状态机证明，约 430 行）与 §10.5（致命异常证明，约 420 行）占比最大。
+  * R5-R5 Codex 工作目录（`Codex\2026-10-29\p6-c1-design-r5-r5-new`）1076 个文件 / 约 25.4 MB 证据，最终结论 `HOLD — TWO SECURITY BLOCKERS`：M5 的“完整对象图 / 副作用”证明有 247 个调用位置无组合副作用证明、对象图前沿未完成，Designer 明确“无法给出可信工期”；`+2482` 单点 `NOT_VERIFIED`。
+  * 历时：2026-10-04（P5-entry）→ 2026-10-07（P5-C2 CLOSED）→ 2026-10-10 … 2026-10-29（R5-R5），之后停滞至 2026-11-30。
+* **影响范围**：Phase 6、7、8 全部无法开工；V1.0 业务闭环无法交付。
+* **[推断] 根本原因**：
+  1. **证明对象错位**：全部门禁（入口清单 `[M]`、k = 1 检查点注入、提交区字节码复核、资源释放）都在**设计原型**上执行，而合同本身规定 S1 必须对真实实现重新验证。设计期证明既不能复用，又必须先“完美”才允许写真实代码——形成“证明一个尚不存在的程序”的循环。
+  2. **威胁模型无界扩张**：从“凭据不进入日志 / 异常文本 / 输出”逐步扩张为“任意字节码位置的异步致命异常投递”“被测包自身改写 builtins / 外来基类 / 子模块”的对抗模型；后者在 Python 中等价于全程序副作用系统，本质上开放式。
+  3. **审核方式**：每轮独立审核对“门禁工具本身”提出新的反例（N → NX → NY → NZ；MR4；G14 → G15），修复工具后又出现新的工具反例；门禁的门禁形成递归，没有终止准则。
+  4. **治理缺少收敛 / 成本准则**：Governance v2 的“四问”只针对拆包，没有“证明成本 vs. 实际风险”“轮次 / 工期上限”的问题；没有任何条款允许以真实实现验证替代原型证明。
+* **为什么之前没有发现**：每一轮都只评审“本轮差异”，没有人对整体进度（零代码）做停止判断；状态文字（`REVIEW CANDIDATE — INDEPENDENT REVIEW FAIL`）在流程上是正常的。
+* **为什么原有测试未能检出**：这是流程与设计层面的错误，不是代码缺陷，没有测试能覆盖。
+* **修复尝试**：
+  * R5-R1 … R5-R5 均为“定向修补 + 新反例”，**失败**（每轮 FAIL，问题数量不减少）。
+  * R5-R5 Option A（完整对象图双门）：Designer 自评无法收敛，**失败**。
+  * R5-R5 Option B（有限 TCB + 静态效果系统）：提出但保真证明未成立，未实施。
+  * **本轮（Design-R6）**：依据 Owner 合同 §A3，把证明对象从设计原型改为真实实现：真实实现上的穷举 k = 1 致命注入、真实模块的入口枚举、对本包源码的封闭静态策略、致命后对象作废（OPTION A 的自然推论）；见 `docs/specifications/PHASE6_C1_DESIGN_R6_REVISION.md`。
+* **最终修复提交**：待定（Design-R6 提交后填写）。
+* **复测结果 / 独立审核结果**：待 G0。
+* **其他模块是否存在同类问题**：Phase 4 合同同样庞大（`PHASE4_DIAGNOSTICS_CONTRACT.md` 255 KB、`PHASE4_FINAL_ACCEPTANCE_CONTRACT.md` 171 KB），但 Phase 4 有真实代码与 8000+ 测试，问题表现为成本高而非不收敛。[未知] Phase 4 的文档成本是否同样可以压缩——不在 V1.0 范围内处理。
+* **今后如何避免**：见 `LESSONS_LEARNED.md`（交付时）；临时规则：任何设计门禁必须说明“在真实实现上如何验证”；连续两轮 FAIL 且问题数不减少时，必须提出收敛方案而不是继续定向修补。
+* **当前状态**：OPEN。
+
+## EL-002 历史 venv 与证据路径绑定 `C:\Users\Ctg`
+
+* **类别**：环境、依赖及兼容性错误。
+* **[事实] 现象**：`ffcc-c2-work\venv-v0.15.0\Scripts\python.exe` 报 `did not find executable at 'C:\Users\Ctg\AppData\Local\Programs\Python\Python314\python.exe'`；`hosts.json` 中的 `source_dir` / `venv_python` / `frozen_exe` 均为 `C:\Users\Ctg\...`；`Test-Path C:\Users\Ctg` = `False`。`prepare.log` 还记录了当时 `pip install` 因 `WinError 32`（文件被占用）失败一次。
+* **影响**：真实宿主验收环境不可直接复用；P5-C2 证据无法在当前机器原样复现。
+* **[推断] 根因**：宿主准备脚本把绝对路径写入状态文件，venv 绑定创建时的解释器绝对路径；项目从旧用户目录迁移后没有重建步骤。
+* **为什么之前没有发现**：一直在同一台机器 / 同一用户下运行。
+* **修复**：2026-11-30 在 Python 3.14.10 上重建 `ffcc-c2-work\venv2-v0.15.0`、`venv2-v0.18.0`（`pip install -e` 对应 Amane 源码树，均 `pip exit=0`、`import amane, fastapi` 成功）与 `venv-ffcc-dev`（httpx 0.27.2 / httpcore 1.0.9 / pytest 9.2.0）。
+* **同类问题**：P6 设计期证据（`C:/Users/Ctg/Documents/Codex/...` 链接）同样绑定旧路径；只作为历史档案保留。
+* **避免**：真实宿主测试工具必须以参数接收路径并能从零重建环境；交付包不得写入开发机绝对路径。
+* **状态**：FIXED-UNVERIFIED（新宿主环境在 B3 真实验收中使用后复核）。
+
+## EL-003 POSIX 绝对路径夹具在 Python ≥ 3.13 / Windows 上失败
+
+* **类别**：测试方法错误；环境 / 兼容性错误。
+* **[事实] 现象**：基线回归（Python 3.14.10、Windows 11、httpx 0.27.2，`pytest --ignore=tests/amane_compat`）：`11 failed, 8387 passed, 41 skipped, 1 error`。其中 10 个失败与 1 个收集错误来自 `tests/unit/discovery/test_discovery_models.py`（6）、`tests/unit/execution/test_execution_seal.py`（3）、`tests/unit/execution/test_execution_manifest.py`（收集错误）：夹具 `"/root/a.mp4"`、`"/x"`、`"/a"`、`"/a/b"` 被生产校验以 `must be an absolute path` 拒绝。原始输出：`C:\Users\ctgVD\.claude\jobs\bd31e21e\tmp\baseline_pytest.txt`（交付时复制入证据目录）。
+* **[事实] 根因**：Python 3.13 修改了 Windows `os.path.isabs`：以单个 `/` 开头、无盘符的路径不再视为绝对路径（它们是“当前盘根相对路径”）。生产代码用 `os.path.isabs` 校验，行为随解释器改变。
+* **生产影响评估**：[推断] 生产行为在 3.14 上**更安全**（拒绝盘符不确定的路径）；真实路径来自 `discover_media` / 用户选择的 `C:\...` 绝对路径，不受影响。仍需在 Phase 7 真实流程中确认没有任何生产路径构造出 `\x` 形式。
+* **为什么之前没有发现**：[推断] 历史测试运行的解释器早于 3.13（P6 设计证据使用 3.11.0–3.14.7 多版本，但 P4 单元测试的运行解释器 [未知]）；仓库没有 CI 矩阵。
+* **同类问题**：测试中共有 67 处 POSIX 风格路径字面量、分布于 17 个文件，其中只有上述 4 个文件因经过 `isabs` 校验而失败；其余作为普通字符串或负例使用（已由本次完整回归证明在 3.14 上通过）。
+* **修复计划**：只修改测试夹具，使用当前平台的绝对路径（不修改生产校验）；作为“历史缺陷的针对性修复”记录。
+* **状态**：OPEN。
+
+## EL-004 深层目录测试超过 MAX_PATH
+
+* **类别**：测试方法错误；环境错误。
+* **[事实] 现象**：`tests/unit/discovery/test_discovery_basic.py::test_deep_recursive_tree` 在建立测试目录（第 22 层 `mkdir`）时 `FileNotFoundError: [WinError 206] 文件名或扩展名太长`；本机 `HKLM\...\FileSystem\LongPathsEnabled = 0`，临时目录前缀 `C:\Users\ctgVD\AppData\Local\Temp\pytest-of-ctgVD\pytest-NN\test_deep_recursive_tree0\` 比旧机器长。
+* **[推断] 根因**：测试深度固定为 25 层，没有考虑临时目录前缀长度与长路径策略；失败发生在测试准备阶段，不在扫描器内。
+* **产品影响**：真实用户媒体库可能超过 260 字符；这是 Phase 7 文件安全矩阵必须覆盖的真实环境约束（明确失败、不丢文件）。
+* **状态**：OPEN（测试修复 + Phase 7 长路径用例）。
+
+## EL-005 `punycode` 被假设为不可用文本编码
+
+* **类别**：测试方法错误；兼容性错误。
+* **[事实] 现象**：`tests/unit/http/test_httpx_transport_decode_c3.py::...[punycode]`：`charset='punycode' produced a response instead of HttpDecodingError`。Python 3.14.10：`codecs.lookup('punycode')._is_text_encoding == True`，`b'abc-'.decode('punycode') == 'abc'`。
+* **[推断] 根因**：测试把“某解释器上 punycode 解码失败”的观察当作跨版本事实；测试代码自己的注释已预见“如果在该解释器上可解码”的情况，但没有据此参数化。
+* **产品影响**：无——声明 `charset=punycode` 的来源站点会被按 punycode 解码，随后解析失败，属于该来源的正常失败路径。
+* **状态**：OPEN（测试修复：以运行时探测决定该 charset 属于哪一类）。
+
+## EL-006 解释器矩阵与产品运行时不一致
+
+* **类别**：需求理解错误；环境错误。
+* **[事实]**：`pyproject.toml` 声明 `requires-python >= 3.11`；P6 设计要求在 3.11.0 / 3.11.1 / 3.11.2 / 3.11.3 / 3.11.9 / 3.12.10 / 3.13.9 / 3.14.7 等九个解释器上执行门禁；Amane v0.15.0 / v0.18.0 的 `pyproject.toml` 要求 `>= 3.14`；当前机器只有 CPython 3.14.10。
+* **[推断] 根因**：Core wheel（运行在 Amane 内）与组织器应用（独立进程）的运行时没有分别定义；设计把“所有可能的解释器”都当作验收对象。
+* **处置**：Design-R6 把 V1.0 组织器应用的**正式支持运行时**定为 CPython 3.14.x / Windows x64（随安装包固定），其它解释器 `UNVERIFIED`；Core wheel 运行在宿主 Amane 内，同样是 3.14。不修改 `pyproject.toml` 的历史声明（兼容矩阵如实标注）。
+* **状态**：OPEN（待 G0 确认 R6 裁决）。
