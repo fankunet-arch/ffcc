@@ -31,6 +31,7 @@
 | EL-016 | 测试方法（红孪生空跑） | S1 V-FATAL | 红孪生的源码改写被 `__pycache__` 字节码绕过，变异从未生效，红孪生“没有变红” | FIXED-UNVERIFIED |
 | EL-017 | 架构及设计（合同内部冲突，真实暴露） | S1 V-CANARY 设计 | C4（凭据校验失败不得把令牌留在本包帧）与 T2 跳板模板冲突：任何经 `__init__` 跳板的普通异常都携带调用方原始令牌 | FIXED-UNVERIFIED（R6.3 §6） |
 | EL-018 | 测试方法（审计范围与场景设计） | S1 V-CANARY / V-CANCEL | 审计器首版越界（进入模块全局、调用方帧、静默截断）；deadline 场景被 httpx 每阶段超时（t/4）提前终止，P6 的总 deadline 从未被执行 | FIXED-UNVERIFIED |
+| EL-019 | 环境 / 部署（安装脚本） | D3 安装循环首跑 | 从 PowerShell 7 进程启动 Windows PowerShell 5.1 时继承 PSModulePath，`Get-FileHash` 无法加载，全新安装失败 | FIXED-UNVERIFIED（install.cmd 清除 PSModulePath） |
 
 ---
 
@@ -223,3 +224,13 @@
 * **为什么之前没有发现**：两处都是在“测试结果与预期不符”时追查根因得到的，而不是放宽断言。
 * **规则**：审计器的遍历范围必须逐条对应合同的保护面定义；“超时”类场景必须证明是被测机制（而不是更低层的机制）触发的。
 * **状态**：FIXED-UNVERIFIED（245 项 P6 测试通过）。
+
+## EL-019 安装脚本在 PowerShell 7 环境下无法运行
+
+* **类别**：环境 / 部署错误（真实用户路径可复现）。
+* **[事实]**：安装循环首跑由 Python（父进程为 PowerShell 7）调用 `powershell.exe`（5.1）执行 install.ps1，报 `Get-FileHash : The term 'Get-FileHash' is not recognized`，全新安装失败（未改动任何东西）。根因：子进程继承了 PowerShell 7 的 `PSModulePath`，5.1 优先找到 7 的 `Microsoft.PowerShell.Utility` 而无法加载。
+* **影响**：用户在 PowerShell 7 / Windows Terminal 中运行 `install.cmd` 会以同样方式失败；从资源管理器双击不受影响。
+* **修复**：`install.cmd` / `uninstall.cmd` 在调用 PowerShell 前清除 `PSModulePath`（5.1 会重建默认值）；验证工具同样清除并改为经 `install.cmd` 执行全新安装。修复后安装循环 16/16。
+* **为什么之前没有发现**：第一次在真实解释器链上运行；这正是“测试真实启动路径”规则要发现的问题。
+* **规则**：安装 / 启动脚本必须在“用户实际调用方式”下测试（双击 .cmd → powershell 5.1），而不是只在开发者的 shell 中测试。
+* **状态**：FIXED-UNVERIFIED（G3 核对）。

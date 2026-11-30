@@ -29,7 +29,17 @@
 
 ## 2. V-FATAL（R5-R5-03 的 k = 1，对真实实现）
 
-见 `docs/acceptance/evidence/P6_C1_V_FATAL_K1.json`（绿）与 `..._REDTWIN_NO_SCRUB.json`（红孪生）。数字与未到达点清单在证据文件中逐项列出；本节在 G1 前由运行结果填写（§2 的表格由提交时的实际输出生成，不手写）。
+证据：`docs/acceptance/evidence/P6_C1_V_FATAL_K1.json`（绿）与 `P6_C1_V_FATAL_K1_REDTWIN_NO_SCRUB.json`（红孪生）；审计器 = `tests/amane_batch/audit_support.py`（与 V-CANARY 同一实现，范围 = G(E)，截断显式报告）。
+
+| 运行 | 分母（检查点） | 到达 | 未到达 | 注入运行 | 触发 | 未触发 | 违例 |
+|---|---|---|---|---|---|---|---|
+| 绿（全部出现次序） | 818 | 336 | 476 | 1618 | 1608 | 10 | **0** |
+| 红孪生 no-scrub（首次出现） | 818 | 336 | 476 | 951 | 941 | 10 | **105**（必须 > 0：门禁会变红） |
+
+* 5 个场景（成功 / 观察失败清理 / 提交失败 / deadline 清理 / DONE 预检失败）；`selfcheck_wrong_target_fired = false`。
+* **476 个未到达的检查点 = NOT_VERIFIED**（不是 PASS）：它们位于这 5 个场景不经过的路径（例如取消响应的各类异常分支、metadata 读取失败分支）。按 R6.1 §2.5 需要逐点处置：增加场景覆盖、结构不可达证明，或 Owner 签署的 ACCEPTED-LIMITATION。G1 审核者请对此给出结论。
+* 10 个“未触发”注入：注入点被到达但该次运行在注入前结束（工具如实计数，不计入通过）。
+* 先前一次运行（审计器旧范围、20 万节点静默截断）的数字作废，见 EL-018。
 
 ## 3. 证据缺口与未运行项（不得计为 PASS）
 

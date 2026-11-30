@@ -267,6 +267,12 @@ def main(argv: list[str] | None = None) -> int:
     home = Path(args.home) if args.home else app_home()
     from fc2_organizer_app.runtime_check import runtime_problems
     problems = runtime_problems()
+    if problems and args.command == "gui":
+        try:
+            from fc2_organizer_app.gui import run_gui
+            return run_gui(home, problems)
+        except ImportError:
+            pass
     if problems:
         for problem in problems:
             print(f"错误：{problem}", file=sys.stderr)

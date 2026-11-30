@@ -1,0 +1,28 @@
+{
+  "_说明": "复制为 %APPDATA%\\FFCC\\settings.json 后修改，或直接在图形界面「设置」中填写（推荐）。令牌不要写在本文件：放在同目录的 amane_token 文件（只含一行令牌）或在界面中输入。未知键会被忽略。",
+  "metadata_mode": "builtin",
+  "amane_base_url": "http://127.0.0.1:8000",
+  "amane_acknowledge_metadata_writes": false,
+  "sources": [
+    {
+      "source_id": "fc2db_net",
+      "enabled": true,
+      "base_url": null
+    },
+    {
+      "source_id": "javdb",
+      "enabled": true,
+      "base_url": null
+    },
+    {
+      "source_id": "av123",
+      "enabled": true,
+      "base_url": null
+    }
+  ],
+  "source_deadline_seconds": 20.0,
+  "max_in_flight_items": 4,
+  "library_root": "D:\\Media\\FC2",
+  "last_source_dir": "",
+  "schema_version": 1
+}

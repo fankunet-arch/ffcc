@@ -19,7 +19,7 @@ AUTHORIZED_TEST_FILES = {
 }
 ALLOWED = (
     r"src/fc2_amane_batch/.+", r"src/fc2_organizer_app/.+", r"tests/amane_batch/.+", r"tests/app_v1/.+",
-    r"tools/(run_amane_batch_gate|run_p6_fatal_gate|diag_image_coverage|build_v1_release)\.py",
+    r"tools/(run_amane_batch_gate|run_p6_fatal_gate|diag_image_coverage|build_v1_release|verify_v1_install)\.py",
     r"docs/specifications/PHASE6_C1_.+", r"docs/PHASE6_MASTER_PLAN\.md", r"docs/P6_C1_CONSTRUCTION_PLAN\.md",
     r"docs/P7_.+", r"docs/P8_.+", r"docs/user/.+", r"docs/review/(V1_|G0_|G1_|G2_|G3_).+", r"docs/review/g\d_.+/.+",
     r"docs/acceptance/evidence/(P6_C1_|PHASE7_|PHASE8_).+", r"ERROR_LEDGER\.md", r"LESSONS_LEARNED\.md",

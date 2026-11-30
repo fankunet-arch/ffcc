@@ -454,8 +454,16 @@ class SettingsDialog:
         self.top.destroy()
 
 
-def run_gui(home: Path) -> int:
+def run_gui(home: Path, problems: list[str] | None = None) -> int:
     root = tk.Tk()
+    if problems:   # pythonw 没有控制台：运行时 / 依赖不符必须用对话框告诉用户
+        root.withdraw()
+        messagebox.showerror("FC2 Organizer 无法启动", "\n".join(problems))
+        root.destroy()
+        return 3
     OrganizerApp(root, home)
+    smoke = os.environ.get("FFCC_GUI_SMOKE_EXIT_MS")   # 安装验证用：窗口建立后按时自行正常关闭
+    if smoke and smoke.isdigit():
+        root.after(int(smoke), root.destroy)
     root.mainloop()
     return 0
