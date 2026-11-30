@@ -1,0 +1,88 @@
+# Phase 3 C3 - 50-ID coverage gate (PRIMARY run)
+
+- Run kind: **primary** (the formal acceptance result)
+- Started / finished (UTC): 2026-11-30T19:41:56+00:00 / 2026-11-30T19:46:05+00:00
+- Code head: `8bc01379792f69d84d55808c166bfdf82485122b` (working tree clean: True)
+- Set file: `docs/acceptance/PHASE3_50_ID_SET.json` sha256 `dc6f4af58b3af3df0fe84c6e704be38ae048ecb286333df929fbcd484a78c9a8`; last commit touching it `bb05b46e8ed896843d6f501bac09e892c676d031`
+- Config: order ['fc2db_net', 'javdb', 'av123'], max_concurrency 3, deadline 20.0s/source, RetryPolicy {'max_attempts': 2, 'initial_backoff_seconds': 1.0, 'backoff_multiplier': 2.0, 'max_backoff_seconds': 5.0, 'retryable_error_kinds': ['connection_error', 'decode_error', 'http_server_error', 'network_error', 'timeout']}, 4.0s between IDs (sequential)
+
+## Result
+
+**covered 49 / 50 = 98.0%** (threshold >= 45/50 = 90.0%) -> **NUMERIC THRESHOLD MET**
+
+Aggregate statuses: {'failed': 1, 'partial': 44, 'success': 5}
+Covered but only PARTIAL (a source failed operationally): ['FC2-1692217', 'FC2-1713543', 'FC2-1737461', 'FC2-1782986', 'FC2-1817510', 'FC2-1841311', 'FC2-1858921', 'FC2-1879883', 'FC2-1940353', 'FC2-1977836', 'FC2-2050468', 'FC2-2086710', 'FC2-2172250', 'FC2-2278260', 'FC2-2570996', 'FC2-2629560', 'FC2-2733270', 'FC2-2807093', 'FC2-2865991', 'FC2-2909140', 'FC2-2954603', 'FC2-3078940', 'FC2-3084171', 'FC2-3119265', 'FC2-3178581', 'FC2-4070093', 'FC2-4134556', 'FC2-4174411', 'FC2-4266906', 'FC2-4336025', 'FC2-4385140', 'FC2-4499275', 'FC2-4547366', 'FC2-4548410', 'FC2-4655045', 'FC2-4699133', 'FC2-4791899', 'FC2-4824605', 'FC2-4825061', 'FC2-4835063', 'FC2-4972767', 'FC2-4976588', 'FC2-4978035', 'FC2-4979299']
+Live retries observed: **0**; M1 violations (BLOCKED after >1 attempt): **0**
+
+## Source-level statistics (final results)
+
+| source | ids | success | not_found | blocked | rate_limited | network_error | parse_error | invalid_response | attempts | ids retried | mean engine ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| av123 | 50 | 44 | 6 | 0 | 0 | 0 | 0 | 0 | 50 | 0 | 203 |
+| fc2db_net | 50 | 28 | 22 | 0 | 0 | 0 | 0 | 0 | 50 | 0 | 1053 |
+| javdb | 50 | 5 | 0 | 45 | 0 | 0 | 0 | 0 | 50 | 0 | 281 |
+
+## Uncovered IDs
+
+| number | aggregate | per-source [status, error_kind, attempts] |
+|---|---|---|
+| FC2-4493606 | failed | {'fc2db_net': ['not_found', 'not_found', 1], 'javdb': ['blocked', 'blocked', 1], 'av123': ['not_found', 'not_found', 1]} |
+
+## Retry events
+
+0 live retries observed.
+
+## Per-ID results
+
+| number | aggregate | covered | title | fc2db_net | javdb | av123 | ms |
+|---|---|---|---|---|---|---|---|
+| FC2-1042815 | success | yes | yes | successx1 | successx1 | not_foundx1 | 3330 |
+| FC2-1097500 | success | yes | yes | not_foundx1 | successx1 | successx1 | 1308 |
+| FC2-1261799 | success | yes | yes | successx1 | successx1 | successx1 | 744 |
+| FC2-1395953 | success | yes | yes | not_foundx1 | successx1 | successx1 | 913 |
+| FC2-1528279 | success | yes | yes | successx1 | successx1 | successx1 | 1226 |
+| FC2-1692217 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 789 |
+| FC2-1713543 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1251 |
+| FC2-1737461 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 838 |
+| FC2-1782986 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1208 |
+| FC2-1817510 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 782 |
+| FC2-1841311 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 766 |
+| FC2-1858921 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1189 |
+| FC2-1879883 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 776 |
+| FC2-1940353 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1388 |
+| FC2-1977836 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1236 |
+| FC2-2050468 | partial | yes | yes | successx1 | blockedx1 | successx1 | 698 |
+| FC2-2086710 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1223 |
+| FC2-2172250 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 793 |
+| FC2-2278260 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 814 |
+| FC2-2570996 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 780 |
+| FC2-2629560 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 858 |
+| FC2-2733270 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1298 |
+| FC2-2807093 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 768 |
+| FC2-2865991 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 928 |
+| FC2-2909140 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 885 |
+| FC2-2954603 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 880 |
+| FC2-3078940 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 824 |
+| FC2-3084171 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 783 |
+| FC2-3119265 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 980 |
+| FC2-3178581 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1213 |
+| FC2-4070093 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 1014 |
+| FC2-4134556 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1163 |
+| FC2-4174411 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1233 |
+| FC2-4266906 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1173 |
+| FC2-4336025 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 826 |
+| FC2-4385140 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1145 |
+| FC2-4493606 | failed | **NO** | no | not_foundx1 | blockedx1 | not_foundx1 | 773 |
+| FC2-4499275 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1351 |
+| FC2-4547366 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1304 |
+| FC2-4548410 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1216 |
+| FC2-4655045 | partial | yes | yes | successx1 | blockedx1 | not_foundx1 | 1244 |
+| FC2-4699133 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1359 |
+| FC2-4791899 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1334 |
+| FC2-4824605 | partial | yes | yes | successx1 | blockedx1 | not_foundx1 | 760 |
+| FC2-4825061 | partial | yes | yes | not_foundx1 | blockedx1 | successx1 | 948 |
+| FC2-4835063 | partial | yes | yes | successx1 | blockedx1 | successx1 | 672 |
+| FC2-4972767 | partial | yes | yes | successx1 | blockedx1 | not_foundx1 | 659 |
+| FC2-4976588 | partial | yes | yes | successx1 | blockedx1 | not_foundx1 | 1166 |
+| FC2-4978035 | partial | yes | yes | successx1 | blockedx1 | successx1 | 717 |
+| FC2-4979299 | partial | yes | yes | successx1 | blockedx1 | successx1 | 1228 |
