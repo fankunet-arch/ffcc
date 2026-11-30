@@ -116,8 +116,8 @@ def _problem(config):
             return True
     elif scheme != "https":
         return True
-    if not (config.credential is None or type(config.credential) is AmaneHostCredential):
-        return True
+    if not (config.credential is None or (type(config.credential) is AmaneHostCredential and config.credential._usable())):
+        return True  # 非法令牌产生的空凭据在这里被拒绝（R6.3 §6）
     values = (config.request_timeout_seconds, config.poll_interval_seconds, config.aggregate_deadline_seconds,
               config.cancel_budget_seconds)
     for value, (_name, low, inclusive, high) in zip(values, _RANGES):

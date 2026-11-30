@@ -2,11 +2,10 @@
 
 入口模板：``__init__`` = T2；``__repr__`` / ``__str__`` / ``__format__`` = L-REDACT；``__reduce__`` / ``__reduce_ex__`` /
 ``__getstate__`` / ``__copy__`` / ``__deepcopy__`` = L-REFUSE；``__eq__`` / ``__hash__`` = L-IDENTITY。
-校验只用不抛异常的纯谓词（C3）；失败路径先把持有 token 的局部重绑为 ``None`` 再抛出（C4）。
+校验只用不抛异常的纯谓词（C3）；非法令牌立即重绑为 ``None`` 并得到一个不可用的空凭据，构造本身不抛出（C4；R6.3 §6），
+由 ``AmaneHostConfig`` 以固定文本拒绝空凭据。
 已知窄限定（L6-31 / R6.1 §5）：致命异常恰好落在 ``__init__`` 的入口 ``RESUME`` 时，traceback 的该帧持有调用方传入的 token。
 """
-
-from fc2_amane_batch.errors import AmaneBatchConfigError
 
 __all__ = ["AmaneHostCredential", "MAX_TOKEN_LENGTH"]
 
@@ -26,6 +25,8 @@ class AmaneHostCredential:
             raise
 
     def _init(self, token):
+        # R6.3 §6（EL-017）：校验失败时**不抛出**——任何经过 T2 跳板帧的异常都会让该帧的形参 ``token``（调用方的原始
+        # 令牌）进入异常图（违反 C4 / P2）。非法令牌在这里立即丢弃，得到一个“空”凭据；AmaneHostConfig 以固定文本拒绝它。
         valid = type(token) is str and 0 < len(token) <= MAX_TOKEN_LENGTH
         if valid:
             for character in token:
@@ -35,12 +36,14 @@ class AmaneHostCredential:
         character = None
         if not valid:
             token = None
-            raise AmaneBatchConfigError("invalid amane host credential")
         self._token = token
         token = None
 
     def _bearer(self):
         return self._token
+
+    def _usable(self):
+        return self._token is not None
 
     def __repr__(self):
         return "AmaneHostCredential(<redacted>)"
