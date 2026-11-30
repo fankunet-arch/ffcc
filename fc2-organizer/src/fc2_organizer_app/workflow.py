@@ -30,16 +30,17 @@ from fc2_organizer_app.companions import (
     CompanionOutcome,
     CompanionPlan,
     CompanionStatus,
-    find_companions,
     move_companion,
     plan_companions,
+    scan_companions,
 )
 from fc2_organizer_app.engines import EngineBundle, build_engine
-from fc2_organizer_app.journal import RunJournal
+from fc2_organizer_app.journal import RunJournal, file_identity, release_active
+from fc2_organizer_app.locks import BusyError, directory_lock
 from fc2_organizer_app.settings import AppSettings, app_home
 
 __all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
-           "retryable_companions", "film_in_library"]
+           "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview"]
 
 
 class WorkflowError(RuntimeError):
@@ -66,6 +67,19 @@ def check_paths(source: str, library: str) -> tuple[str, str]:
     return os.path.abspath(source), os.path.abspath(library)
 
 
+def same_path(a: str | None, b: str | None) -> bool:
+    """两个目录是否是同一路径（规范化 + Windows 不区分大小写）；任一为空则不同。"""
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def settings_key(settings: AppSettings) -> tuple:
+    """影响预览结果的配置（rc3 B01）：元数据模式、来源及其地址、Amane 地址。配置变化 ⇒ 旧预览失效。"""
+    return (settings.metadata_mode, settings.amane_base_url,
+            tuple((s.source_id, s.enabled, s.base_url) for s in settings.sources))
+
+
 def _wlen(path: str) -> int:
     return len(path.encode("utf-16-le", "surrogatepass")) // 2
 
@@ -90,6 +104,10 @@ class PreviewRound:
     refused_companions: list[str] = field(default_factory=list)
     discovery: DiscoveryResult | None = None
     path_too_long: dict[int, int] = field(default_factory=dict)  # 原始下标 → 最长计划路径长度（EL-011）
+    unattributed_companions: list[tuple[str, str]] = field(default_factory=list)  # rc3：(字幕, 不归属原因)
+    source_dir: str | None = None        # rc3 B01：这一轮预览所针对的源目录 / 媒体库 / 配置
+    library_root: str | None = None
+    settings_key: tuple | None = None
 
 
 @dataclass
@@ -98,6 +116,7 @@ class RunResult:
     companion_outcomes: list[CompanionOutcome] = field(default_factory=list)
     journal_path: str | None = None
     path_too_long: dict[int, int] = field(default_factory=dict)
+    source_dir: str | None = None
 
 
 class OrganizerSession:
@@ -128,6 +147,7 @@ class OrganizerSession:
         self._image_client = image_client
         self._owns_image_client = image_client is None
         self._orchestrator: BatchOrchestrator | None = None
+        self._journals: list[str] = []
 
     # ---- lifecycle
     async def __aenter__(self) -> "OrganizerSession":
@@ -170,23 +190,42 @@ class OrganizerSession:
     def scan(source_dir: str, policy: DiscoveryPolicy | None = None) -> DiscoveryResult:
         return discover_media(source_dir, policy)
 
-    async def preview(self, items, *, discovery: DiscoveryResult | None = None) -> PreviewRound:
+    async def preview(self, items, *, discovery: DiscoveryResult | None = None,
+                      source_dir: str | None = None) -> PreviewRound:
         self._stop_requested = False      # 新的一轮预览：之前未被消费的停止请求不再有效
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
         preview = await self._orchestrator.preview(tuple(items))
-        return self._attach_companions(preview, discovery)
+        round_ = self._attach_companions(preview, discovery)
+        round_.source_dir = source_dir if source_dir is not None else (
+            discovery.root if discovery is not None else None)
+        return round_
 
     async def preview_retry(self, run: RunResult, scope=None) -> PreviewRound:
         self._stop_requested = False
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
         preview = await self._orchestrator.preview_retry(run.result, scope=scope)
-        return self._attach_companions(preview, None)
+        round_ = self._attach_companions(preview, None)
+        round_.source_dir = run.source_dir
+        return round_
+
+    async def skip_execution(self, round_: PreviewRound) -> RunResult:
+        """rc3 B05：不执行任何条目（空选择），只取得一个执行结果，使失败项可以经 ``preview_retry`` 重试。
+        不改动任何文件、不写执行日志；可整理的条目在结果中为“未选择”（DEFERRED，保留已准备的材料，不重新获取）。"""
+        result = await asyncio.to_thread(self._orchestrator.execute, round_.preview, selection=())
+        return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir)
+
+    def abandon(self) -> None:
+        """会话放弃之前的执行结果（重新扫描 / 预览）：它们的执行记录从此可在“核验中断的整理”中处理（rc3 EL-032）。"""
+        for path in self._journals:
+            release_active(path)
+        self._journals = []
 
     def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None) -> PreviewRound:
         all_sources = [item.media_item.source_path for item in preview.items]
-        found, ambiguous = find_companions(all_sources)
+        scan = scan_companions(all_sources)
+        found, ambiguous = scan.found, scan.ambiguous
         companions: dict[int, list[CompanionPlan]] = {}
         refused: list[str] = []
         too_long: dict[int, int] = {}
@@ -210,7 +249,8 @@ class OrganizerSession:
                 lengths.extend(_wlen(plan.target_path) for plan in plans)
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
-        return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long)
+        return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
+                            None, self.library_root, settings_key(self.settings))
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
@@ -228,29 +268,44 @@ class OrganizerSession:
                 continue
             entries.append({
                 "index": item.index, "source_path": item.source_path, "source_size": item.source_size,
+                "source_identity": file_identity(item.source_path),
+                "target_real": os.path.realpath(item.target_directory),
                 "target_directory": item.target_directory, "target_media_path": item.final_media_path,
                 # G2-01：计划生成的附属文件，供中断后核验“影片已入库但附属文件未完成”
                 "artifacts": [p for p in (item.nfo_target, item.poster_target, item.fanart_target, item.thumb_target)
                               if p],
-                "companions": [{"source": c.source_path, "target": c.target_path, "size": _size(c.source_path)}
+                "companions": [{"source": c.source_path, "target": c.target_path, "size": _size(c.source_path),
+                                "identity": file_identity(c.source_path)}
                                for c in round_.companions.get(item.index, [])],
             })
-        journal = RunJournal(self.home, entries, library_root=self.library_root,
-                             label=f"generation-{preview.generation}")
-        # G2-02：总是带取消令牌；界面 / 命令行通过 request_cancel() 让执行器在当前条目完成后停止
-        token = cancel if cancel is not None else CancellationToken()
-        self._cancel = token
-        if self._stop_requested:     # G2D2-03：在令牌建立之前收到的停止请求不丢失
-            token.cancel()
+        # rc3 EL-035：同一媒体库 / 源目录同时只允许一个进程整理（操作系统锁，崩溃自动释放）
+        lock = directory_lock(self.library_root, round_.source_dir or "", purpose="整理")
         try:
-            result = await _shielded(token, self._orchestrator.execute, preview, selection=selection, cancel=token)
-            # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
-            outcomes = await _shielded(token, self._move_companions, result, round_)
+            lock.__enter__()
+        except BusyError as exc:
+            raise WorkflowError(str(exc)) from None
+        try:
+            journal = RunJournal(self.home, entries, library_root=self.library_root,
+                                 label=f"generation-{preview.generation}")
+            self._journals.append(str(journal.path))
+            # G2-02：总是带取消令牌；界面 / 命令行通过 request_cancel() 让执行器在当前条目完成后停止
+            token = cancel if cancel is not None else CancellationToken()
+            self._cancel = token
+            if self._stop_requested:     # G2D2-03：在令牌建立之前收到的停止请求不丢失
+                token.cancel()
+            try:
+                result = await _shielded(token, self._orchestrator.execute, preview, selection=selection,
+                                         cancel=token)
+                # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
+                outcomes = await _shielded(token, self._move_companions, result, round_)
+            finally:
+                self._cancel = None
+                self._stop_requested = False
+            run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir)
+            journal.finish(_summary_dict(run), incomplete=_has_residue(run),
+                           target_identities=_target_identities(run))
         finally:
-            self._cancel = None
-            self._stop_requested = False
-        run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long))
-        journal.finish(_summary_dict(run), incomplete=_has_residue(run))
+            lock.__exit__(None, None, None)
         return run
 
     _cancel: CancellationToken | None = None
@@ -292,6 +347,13 @@ class OrganizerSession:
 
     def retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
         """只重试失败 / 冲突 / 变化的关联文件（影片已成功）。重新取身份，因此只会搬运当前仍存在的源文件。"""
+        try:
+            with directory_lock(self.library_root, run.source_dir or "", purpose="移动字幕到"):
+                return self._retry_companions(run)
+        except BusyError as exc:
+            raise WorkflowError(str(exc)) from None
+
+    def _retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
         retried: list[CompanionOutcome] = []
         for outcome in run.companion_outcomes:
             if outcome.status not in (CompanionStatus.FAILED, CompanionStatus.CONFLICT, CompanionStatus.SKIPPED_CHANGED):
@@ -308,7 +370,8 @@ class OrganizerSession:
         # G2-05：重试过的条目以重试轮的字幕结果为准（不与第一轮的“影片未完成，字幕保留”叠加）
         retried = {item.index for item in retry.result.items}
         outcomes = [o for o in previous.companion_outcomes if o.plan.item_index not in retried] + retry.companion_outcomes
-        return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long})
+        return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long},
+                         previous.source_dir or retry.source_dir)
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):
@@ -332,6 +395,29 @@ def _size(path: str):
         return os.path.getsize(path)
     except OSError:
         return None
+
+
+def _target_identities(run: RunResult) -> dict:
+    """执行后已在媒体库中的目标媒体身份（rc3 EL-031：核验时识别同大小替换）。"""
+    identities = {}
+    for item in run.result.items:
+        if item.disposition is ExecutionDisposition.EXECUTED and item.final_media_path:
+            identity = file_identity(item.final_media_path)
+            if identity is not None:
+                identities[item.index] = identity
+    return identities
+
+
+def retryable_in_preview(round_: PreviewRound) -> int:
+    """rc3 B05：预览中可以重新获取 / 重新检查的条目数（元数据阶段失败，或执行前检查阻塞）。"""
+    count = 0
+    for item in round_.preview.items:
+        issue = item.issue
+        if item.state is PreviewState.UNPREPARED and issue is not None and issue.stage.value == "metadata":
+            count += 1
+        elif item.state is PreviewState.BLOCKED and issue is not None and issue.reason.value == "preflight_blocked":
+            count += 1
+    return count
 
 
 def _has_residue(run: RunResult) -> bool:

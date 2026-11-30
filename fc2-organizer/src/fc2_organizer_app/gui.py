@@ -1,7 +1,15 @@
 """图形界面（Tkinter，标准库）：与命令行共用同一个 ``OrganizerSession`` 业务闭环。
 
-线程模型：Tk 只在主线程；一个后台线程运行 asyncio 事件循环，所有网络 / 文件操作以协程提交到该循环，结果经队列回到主线程。
-整理（execute）只有在用户看过预览并在确认对话框中同意后才会执行；失败项重试同样需要确认。
+线程模型：Tk 只在主线程；一个后台线程运行 asyncio 事件循环，所有网络 / 文件操作（包括扫描）以协程提交到该循环，结果经队列
+回到主线程。整理（execute）只有在用户看过预览并在确认对话框中同意后才会执行；失败项重试同样先生成预览再确认。
+
+rc3：
+* B01 预览绑定：一轮预览只对生成它时的 源目录 / 媒体库 / 影响结果的配置 有效；任何一项在界面上改变，预览立即失效、“整理”禁用；
+  新一轮预览开始前旧预览即被丢弃，因此新预览失败 / 取消后不可能执行旧预览；任务进行中目录输入框与“选择…”被锁定。
+* E01 扫描在后台线程执行，可停止（停止后不显示不完整的结果）。
+* E03 “停止”按钮覆盖所有阶段：扫描 / 获取元数据 / 生成预览 = 立即停止（不改动文件）；整理 / 重试整理 = 当前条目完成后停止；
+  批量重刮 = 当前小批完成后停止。关闭窗口同理，绝不在没有窗口的情况下继续移动文件。
+* B05 第一轮没有可整理条目（例如全部未取得元数据）时也可“重试失败项”；重试轮作为新的预览显示，确认后执行并与之前的结果合并。
 """
 
 from __future__ import annotations
@@ -10,13 +18,23 @@ import asyncio
 import os
 import queue
 import threading
+import time
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from fc2_organizer_app import __version__
-from fc2_organizer_app.engines import EngineError
+from fc2_organizer_app.engines import (
+    SOURCE_TEST_MIN_INTERVAL,
+    EngineError,
+    build_engine,
+    default_source_url,
+    load_source_tests,
+    record_source_test,
+    run_source_test,
+    seconds_until_retest,
+)
 from fc2_organizer_app.journal import (
     EntryState,
     clean_incomplete,
@@ -25,7 +43,13 @@ from fc2_organizer_app.journal import (
     pending_runs,
     verify_run,
 )
-from fc2_organizer_app.report import export_report, preview_rows, result_rows
+from fc2_organizer_app.report import (
+    STATUS_CODE_TEXT,
+    export_report,
+    preview_rows,
+    result_rows,
+    status_summary_text,
+)
 from fc2_organizer_app.settings import (
     METADATA_MODES,
     SettingsError,
@@ -41,6 +65,9 @@ from fc2_organizer_app.workflow import (
     check_paths,
     executable_count,
     retryable_companions,
+    retryable_in_preview,
+    same_path,
+    settings_key,
 )
 
 __all__ = ["run_gui", "OrganizerApp"]
@@ -53,7 +80,11 @@ INK = "#2B2B2B"
 PERSIMMON = "#E0703A"
 MUTED = "#7A7468"
 STATUS_COLOURS = {"可整理": "#2F6F4E", "成功": "#2F6F4E", "阻塞": "#9A5B13", "部分成功": "#9A5B13",
-                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未完成": "#9A5B13", "未选择": MUTED, "已取消": MUTED}
+                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未完成": "#9A5B13", "未选择": MUTED, "已取消": MUTED,
+                  "已扫描": INK, "未识别": "#A33B2B"}
+
+STOP_TEXT = {"scan": "已停止扫描（结果未完成，未显示；没有改动任何文件）。",
+             "metadata": "已停止获取元数据 / 生成预览（没有改动任何文件）。"}
 
 
 def _status_tag(status: str) -> str:
@@ -74,6 +105,20 @@ class _LoopThread:
         self.loop.call_soon_threadsafe(self.loop.stop)
 
 
+class _RemovalSampler(threading.Thread):
+    """整理进度（E02）：每秒统计已移出源位置的源文件数。只读 lstat，不做任何改动；数字来自磁盘实际状态。"""
+
+    def __init__(self, sources: list[str]) -> None:
+        super().__init__(name="ffcc-progress", daemon=True)
+        self.sources = sources
+        self.done = 0
+        self.halt = threading.Event()
+
+    def run(self) -> None:
+        while not self.halt.wait(1.0):
+            self.done = sum(1 for path in self.sources if not os.path.lexists(path))
+
+
 class OrganizerApp:
     def __init__(self, root: tk.Tk, home: Path) -> None:
         self.root = root
@@ -84,8 +129,11 @@ class OrganizerApp:
         self.session: OrganizerSession | None = None
         self.round = None
         self.run = None
+        self.base_run = None          # 重试轮的基准结果（执行后与重试轮合并）
         self.busy = False
         self.rows = []
+        self.sampler: _RemovalSampler | None = None
+        self.started_at = 0.0
         self._build()
         self.root.after(100, self._drain)
         self.root.after(400, self._check_pending)
@@ -94,7 +142,7 @@ class OrganizerApp:
     def _build(self) -> None:
         root = self.root
         root.title(f"FC2 Organizer {__version__}")
-        root.geometry("1280x760")
+        root.geometry("1280x780")
         root.configure(bg=CREAM)
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -123,9 +171,11 @@ class OrganizerApp:
         self.buttons = {}
         for key, text, command in (("scan", "① 扫描", self.on_scan), ("preview", "② 获取元数据并预览", self.on_preview),
                                    ("organize", "③ 确认并整理", self.on_organize),
-                                   ("stop", "停止（当前条目完成后）", self.on_stop),
+                                   ("stop", "停止", self.on_stop),
                                    ("retry", "重试失败项", self.on_retry), ("export", "导出结果", self.on_export),
-                                   ("verify", "核验中断的整理", self.on_verify), ("settings", "设置", self.on_settings)):
+                                   ("verify", "核验中断的整理", self.on_verify),
+                                   ("rescrape", "批量重刮（媒体库）", self.on_rescrape),
+                                   ("settings", "设置", self.on_settings)):
             button = ttk.Button(side, text=text, style="Side.TButton", command=command)
             button.pack(fill="x", padx=12, pady=4)
             self.buttons[key] = button
@@ -136,20 +186,26 @@ class OrganizerApp:
         paths.pack(fill="x")
         self.source_var = tk.StringVar(value=self.settings.last_source_dir)
         self.library_var = tk.StringVar(value=self.settings.library_root)
+        self.path_widgets = []
         for row, (label, var) in enumerate((("待整理目录（源）", self.source_var), ("目标媒体库", self.library_var))):
             ttk.Label(paths, text=label, style="Card.TLabel").grid(row=row, column=0, sticky="w", padx=(0, 8), pady=3)
-            ttk.Entry(paths, textvariable=var, width=90).grid(row=row, column=1, sticky="we", pady=3)
-            ttk.Button(paths, text="选择…", command=lambda v=var: self._browse(v)).grid(row=row, column=2, padx=6)
+            entry = ttk.Entry(paths, textvariable=var, width=90)
+            entry.grid(row=row, column=1, sticky="we", pady=3)
+            browse = ttk.Button(paths, text="选择…", command=lambda v=var: self._browse(v))
+            browse.grid(row=row, column=2, padx=6)
+            self.path_widgets += [entry, browse]
         paths.columnconfigure(1, weight=1)
         self.mode_label = ttk.Label(paths, style="Card.TLabel")
         self.mode_label.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
         self._refresh_mode()
+        self.source_var.trace_add("write", lambda *_: self._on_paths_changed())
+        self.library_var.trace_add("write", lambda *_: self._on_paths_changed())
 
         table_frame = ttk.Frame(main, style="Card.TFrame", padding=4)
         table_frame.pack(fill="both", expand=True, pady=10)
-        columns = ("index", "status", "number", "source", "target", "reason", "subs")
-        headings = ("#", "状态", "番号", "源文件", "目标", "原因", "字幕")
-        widths = (44, 70, 110, 260, 300, 230, 160)
+        columns = ("index", "status", "number", "source", "target", "reason", "gaps", "subs")
+        headings = ("#", "状态", "番号", "源文件", "目标", "原因", "资料缺口", "字幕")
+        widths = (44, 80, 110, 230, 260, 210, 170, 150)
         self.table = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
         for column, heading, width in zip(columns, headings, widths):
             self.table.heading(column, text=heading)
@@ -169,7 +225,7 @@ class OrganizerApp:
         bottom.pack(fill="x", pady=(8, 0))
         self.progress = ttk.Progressbar(bottom, mode="determinate", length=320)
         self.progress.pack(side="left")
-        self.status_var = tk.StringVar(value="就绪。先选择源目录与目标媒体库，然后点击“扫描”。")
+        self.status_var = tk.StringVar(value="就绪。先选择源目录与目标媒体库，然后点击“扫描”或“获取元数据并预览”。")
         ttk.Label(bottom, textvariable=self.status_var).pack(side="left", padx=12)
         self._update_buttons()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -180,64 +236,104 @@ class OrganizerApp:
             try:   # G3D-02：token 文件损坏只影响 token，不影响配置与启动
                 token_text = "已配置" if read_token(self.home) else "未配置"
             except SettingsError:
-                token_text = "文件格式非法，请在“设置”中重新保存"
+                token_text = "无法读取，请在“设置”中重新保存"
             text = f"元数据：经 Amane 宿主 {s.amane_base_url}（token {token_text}）"
         else:
             text = "元数据：内置多来源引擎（来源：" + "、".join(x.source_id for x in s.sources if x.enabled) + "）"
         self.mode_label.configure(text=text)
 
     def _browse(self, var: tk.StringVar) -> None:
+        if self.busy:
+            return
         chosen = filedialog.askdirectory(initialdir=var.get() or None)
         if chosen:
             var.set(os.path.normpath(chosen))
 
+    # ------------------------------------------------------------------ state
+    def preview_valid(self) -> bool:
+        """B01：当前预览是否仍然对应界面上的源目录、媒体库与配置（且尚未执行）。"""
+        r = self.round
+        if r is None or self.run is not None or self.session is None:
+            return False
+        return (same_path(r.source_dir, self.source_var.get().strip())
+                and same_path(r.library_root, self.library_var.get().strip())
+                and same_path(self.session.library_root, r.library_root)
+                and r.settings_key == settings_key(self.settings))
+
+    def _session_matches_fields(self) -> bool:
+        if self.session is None or self.run is None:
+            return False
+        return (same_path(self.session.library_root, self.library_var.get().strip())
+                and same_path(self.run.source_dir, self.source_var.get().strip()))
+
     def _update_buttons(self) -> None:
-        has_preview = self.round is not None and executable_count(self.round) > 0 and self.run is None
-        retryable = self.run is not None and (self.run.result.summary.retryable > 0 or retryable_companions(self.run) > 0)
+        valid = self.preview_valid()
+        has_preview = valid and executable_count(self.round) > 0
+        if self.run is not None:
+            retryable = self._session_matches_fields() and (
+                self.run.result.summary.retryable > 0 or retryable_companions(self.run) > 0)
+        else:
+            retryable = valid and retryable_in_preview(self.round) > 0
         state = {"scan": True, "preview": True, "organize": has_preview, "retry": retryable,
-                 "export": bool(self.rows), "verify": True, "settings": True}
+                 "export": bool(self.rows), "verify": True, "rescrape": True, "settings": True}
         for key, button in self.buttons.items():
-            if key == "stop":   # 只在整理进行中可用
-                executing = self.busy and self.session is not None and self.session.executing
-                button.state(["!disabled"] if executing else ["disabled"])
+            if key == "stop":
+                stoppable = self.busy and self.phase in ("scan", "metadata", "organize")
+                button.state(["!disabled"] if stoppable else ["disabled"])
                 continue
             button.state(["!disabled"] if state[key] and not self.busy else ["disabled"])
+        for widget in self.path_widgets:   # B01 / E04：任务进行中不得修改目录
+            widget.state(["disabled"] if self.busy else ["!disabled"])
+
+    def _on_paths_changed(self) -> None:
+        if self.round is not None and self.run is None and not self.busy and not self.preview_valid():
+            self.round = None
+            self.base_run = None
+            self.status_var.set("目录或配置已改变：之前的预览已失效，不能用于整理。请重新“获取元数据并预览”。")
+        self._update_buttons()
 
     # ------------------------------------------------------------------ async plumbing
+    phase = ""
+    phase_label = ""
+    progress_base = (0, 0)
+    future = None
+    closing = False
+    pending_total = 0
+
     def _start(self, label: str, coroutine, on_done, *, phase: str = "metadata", total: int = 0) -> None:
         self.busy = True
         self.phase = phase
         self.phase_label = label
         self.pending_total = total
+        self.started_at = time.monotonic()
         # G3-06：进度以本阶段开始时的计数为基线（引擎计数在会话内累计）
         self.progress_base = self.session.engine_progress if self.session is not None else (0, 0)
         self._update_buttons()
         self.status_var.set(label)
-        if phase == "organize":
+        if phase in ("organize", "scan"):
             self.progress.configure(mode="indeterminate")
             self.progress.start(12)
         self.future = self.worker.submit(coroutine)
         self.future.add_done_callback(lambda f: self.events.put((on_done, f)))
         self.root.after(250, self._poll_progress)
 
-    phase = ""
-    phase_label = ""
-    progress_base = (0, 0)
-    future = None
-    closing = False
-
     def _drain(self) -> None:
         try:
             while True:
                 on_done, future = self.events.get_nowait()
+                phase = self.phase
                 self.busy = False
+                self.phase = ""
                 self.progress.stop()
                 self.progress.configure(mode="determinate")
+                if self.sampler is not None:
+                    self.sampler.halt.set()
+                    self.sampler = None
                 if self.closing:
                     self._finish_close()
                     return
                 if future.cancelled():
-                    self.status_var.set("已停止获取元数据（没有改动任何文件）。")
+                    self.status_var.set(STOP_TEXT.get(phase, "已停止（没有改动任何文件）。"))
                     self._update_buttons()
                     continue
                 try:
@@ -245,6 +341,10 @@ class OrganizerApp:
                 except (SettingsError, EngineError, WorkflowError) as exc:
                     self.status_var.set(f"错误：{exc}")
                     messagebox.showerror("FC2 Organizer", str(exc))
+                except OSError as exc:
+                    self.status_var.set(f"文件操作失败：{exc.strerror or type(exc).__name__}")
+                    messagebox.showerror("FC2 Organizer", f"文件操作失败（{exc.strerror or type(exc).__name__}）："
+                                                          f"{exc.filename or ''}")
                 except Exception as exc:  # 未预期错误：只显示类型，不显示可能含路径以外数据的文本
                     self.status_var.set(f"发生未预期错误（{type(exc).__name__}）")
                     messagebox.showerror("FC2 Organizer", f"发生未预期错误：{type(exc).__name__}。源文件不会因此被删除；"
@@ -258,17 +358,27 @@ class OrganizerApp:
         if not self.busy:
             self.progress["value"] = 0
             return
+        elapsed = int(time.monotonic() - self.started_at)
         if self.phase == "metadata" and self.session is not None and self.pending_total:
             started, finished = self.session.engine_progress
             done = finished - self.progress_base[1]
             running = (started - self.progress_base[0]) - done
             self.progress["maximum"] = self.pending_total
             self.progress["value"] = done
-            self.status_var.set(f"{self.phase_label}已获取 {done} / {self.pending_total}（进行中 {running}）")
+            self.status_var.set(f"{self.phase_label}已获取 {done} / {self.pending_total}（进行中 {running}；"
+                                f"已用 {elapsed} 秒；可点“停止”）")
+        elif self.phase == "scan":
+            self.status_var.set(f"{self.phase_label}（已用 {elapsed} 秒；可点“停止”）")
+        elif self.phase == "organize" and self.sampler is not None and self.pending_total:
+            done = self.sampler.done
+            if self.progress["mode"] != "determinate":
+                self.progress.stop()
+                self.progress.configure(mode="determinate")
+            self.progress["maximum"] = self.pending_total
+            self.progress["value"] = done
+            self.status_var.set(f"{self.phase_label}已移出源位置 {done} / {self.pending_total}（已用 {elapsed} 秒）")
         self._update_buttons()
         self.root.after(250, self._poll_progress)
-
-    pending_total = 0
 
     # ------------------------------------------------------------------ actions
     def _paths(self) -> tuple[str, str]:
@@ -285,6 +395,14 @@ class OrganizerApp:
                                                     "这些条目将不能再自动续传：它们会出现在“核验中断的整理”中，按其中的"
                                                     "指引处理（例如清理只建立了目录的条目后重新整理）。确定继续？")
 
+    def _discard(self) -> None:
+        """丢弃当前预览 / 结果（B01：在新一轮开始之前，保证失败或取消后不可能执行旧预览）。"""
+        if self.session is not None:
+            self.session.abandon()
+        self.round = self.run = self.base_run = None
+        self.rows = []
+        self.table.delete(*self.table.get_children())
+
     def _remember_paths(self, source: str, library: str) -> None:
         self.settings = replace(self.settings, last_source_dir=source, library_root=library)
         save_settings(self.settings, self.home)
@@ -297,19 +415,29 @@ class OrganizerApp:
             return
         if not self._discard_ok():
             return
-        from fc2_metadata_core.normalize import normalize_fc2_number
-        result = OrganizerSession.scan(source)
+        self._discard()
+
+        def scan():
+            from fc2_metadata_core.normalize import normalize_fc2_number
+            result = OrganizerSession.scan(source)
+            numbers = [normalize_fc2_number(Path(item.source_path).name).canonical for item in result.items]
+            return result, numbers
+
+        async def work():
+            return await asyncio.to_thread(scan)
+
+        self._start("正在扫描（只读，不联网）", work(), self._show_scan, phase="scan")
+
+    def _show_scan(self, payload) -> None:
+        result, numbers = payload
         self.table.delete(*self.table.get_children())
-        recognized = 0
-        for item in result.items:
-            number = normalize_fc2_number(Path(item.source_path).name).canonical
-            recognized += number is not None
+        for item, number in zip(result.items, numbers):
             self.table.insert("", "end", values=(item.index, "已扫描" if number else "未识别", number or "",
-                                                 item.relative_path, "", "" if number else "文件名中未识别到 FC2 番号", ""))
-        self.round = self.run = None
-        self.rows = []
-        self.status_var.set(f"扫描完成：{len(result.items)} 个媒体文件，识别番号 {recognized} 个，扫描问题 {len(result.issues)} 个。")
-        self._update_buttons()
+                                                 item.relative_path, "", "" if number else "文件名中未识别到 FC2 番号",
+                                                 "", ""), tags=("已扫描" if number else "未识别",))
+        recognized = sum(1 for n in numbers if n)
+        self.status_var.set(f"扫描完成：{len(result.items)} 个媒体文件；识别番号 {recognized} 个；未识别 "
+                            f"{len(result.items) - recognized} 个；扫描问题 {len(result.issues)} 个。下一步：获取元数据并预览。")
 
     def on_preview(self) -> None:
         try:
@@ -318,92 +446,152 @@ class OrganizerApp:
         except (WorkflowError, SettingsError) as exc:
             messagebox.showwarning("FC2 Organizer", str(exc))
             return
+        except OSError as exc:
+            messagebox.showwarning("FC2 Organizer", f"无法保存配置（{exc.strerror or type(exc).__name__}）")
+            return
         if not self._discard_ok():
             return
+        self._discard()
+        settings = self.settings
 
         async def work():
             if self.session is not None:
                 await self.session.aclose()
-            self.session = OrganizerSession(self.settings, library, home=self.home)
-            await self.session.open()
-            discovery = self.session.scan(source)
+                self.session = None
+            session = OrganizerSession(settings, library, home=self.home)
+            await session.open()
+            self.session = session
+            discovery = await asyncio.to_thread(session.scan, source)
             self.pending_total = len(discovery.items)
-            self.progress_base = self.session.engine_progress
-            return await self.session.preview(discovery.items, discovery=discovery)
+            self.progress_base = session.engine_progress
+            return await session.preview(discovery.items, discovery=discovery, source_dir=source)
 
-        self.run = None
-        self._start("正在扫描并获取元数据（可点击窗口关闭按钮停止，不会改动文件）：", work(), self._show_preview)
+        self._start("正在扫描并获取元数据（可点“停止”，不会改动文件）：", work(), self._show_preview)
 
     def _show_preview(self, round_) -> None:
         self.round = round_
         self.rows = preview_rows(round_)
         self._fill(self.rows)
         s = round_.preview.summary
-        note = f"；{len(round_.ambiguous_companions)} 个字幕可能属于多个视频，不会自动移动" if round_.ambiguous_companions else ""
-        self.status_var.set(f"预览：共 {s.total}；可整理 {s.ready}；阻塞 {s.blocked}；未就绪 {s.unprepared}；带警告 {s.warned}{note}")
+        notes = []
+        if round_.ambiguous_companions:
+            notes.append(f"{len(round_.ambiguous_companions)} 个字幕可能属于多个视频，不会自动移动")
+        if round_.unattributed_companions:
+            notes.append(f"{len(round_.unattributed_companions)} 个字幕无法确定归属，保留原处（详见“导出结果”或选中条目）")
+        retry = retryable_in_preview(round_)
+        if retry:
+            notes.append(f"{retry} 个条目可“重试失败项”重新获取 / 重新检查")
+        prefix = "重试预览" if self.base_run is not None else "预览"
+        self.status_var.set(f"{prefix}：共 {s.total}；可整理 {executable_count(round_)}；阻塞 {s.blocked}；"
+                            f"未就绪 {s.unprepared}；带警告 {s.warned}" + ("；" + "；".join(notes) if notes else ""))
         self._fatal_warning()
 
     def on_organize(self) -> None:
-        count = executable_count(self.round)
-        if not messagebox.askyesno("确认整理", f"将把 {count} 个“可整理”的影片移动到：\n{self.session.library_root}\n\n"
+        if not self.preview_valid():
+            messagebox.showwarning("FC2 Organizer", "预览已失效（目录或配置已改变）。请重新获取元数据并预览后再整理。")
+            self._update_buttons()
+            return
+        round_ = self.round
+        count = executable_count(round_)
+        if not messagebox.askyesno("确认整理", f"将把 {count} 个“可整理”的影片\n从：{round_.source_dir}\n"
+                                            f"移动到：{self.session.library_root}\n\n"
                                             "· 只移动预览中“可整理”的条目；\n· 不会覆盖任何已存在的文件或目录；\n"
                                             "· 跨盘移动在校验目标完整后才删除源文件；\n"
                                             "· 可随时点击“停止”，在当前条目完成后停止。\n\n确认开始？"):
             return
-        self._start("正在整理（可点击“停止”在当前条目完成后停止）……", self.session.execute(self.round), self._show_result,
-                    phase="organize")
+        if not self.preview_valid():   # 对话框打开期间不可能改变（任务未开始前输入框可用）：再核对一次
+            return
+        session, base = self.session, self.base_run
+        sources = [item.source_path for item in round_.preview.items
+                   if item.executable and item.index not in round_.path_too_long]
+
+        async def work():
+            run = await session.execute(round_)
+            return session.merge(base, run) if base is not None else run
+
+        self.sampler = _RemovalSampler(sources)
+        self.sampler.start()
+        self._start("正在整理（可点“停止”在当前条目完成后停止）：", work(), self._show_result, phase="organize",
+                    total=len(sources))
 
     def on_stop(self) -> None:
-        if self.session is not None and self.session.request_cancel():
-            self.status_var.set("正在停止：当前条目完成后停止，请稍候……")
+        if not self.busy:
+            return
+        if self.phase == "organize":
+            if self.session is not None and self.session.request_cancel():
+                self.status_var.set("正在停止：当前条目完成后停止，请稍候……")
+        elif self.future is not None:   # 扫描 / 获取元数据 / 预览：不改动文件，立即停止
+            self.future.cancel()
 
     def _show_result(self, run) -> None:
         self.run = run
+        self.round = None
+        self.base_run = None
         self.rows = result_rows(run)
         self._fill(self.rows)
         es = run.result.summary
-        self.status_var.set(f"结果：{run.result.outcome.value}；成功 {es.success}；部分成功 {es.partial}；失败 {es.failed}；"
-                            f"未就绪 {es.unprepared}；可重试 {es.retryable}")
-        export_report(self.rows, self.home / "reports", label="result", summary={"outcome": run.result.outcome.value})
+        summary = status_summary_text(self.rows)
+        text = f"结果：{summary}；可重试 {es.retryable + retryable_companions(run)}"
+        try:
+            json_path, _csv = export_report(self.rows, self.home / "reports", label="result",
+                                            summary={"outcome": run.result.outcome.value})
+            self.status_var.set(text + f"（报告：{json_path.name}）")
+        except OSError as exc:   # E04：报告保存失败必须明确显示（结果本身仍显示在表格中）
+            self.status_var.set(text + "（结果报告保存失败）")
+            messagebox.showwarning("FC2 Organizer", f"整理已结束，但结果报告保存失败（{exc.strerror or type(exc).__name__}）："
+                                                    f"{self.home / 'reports'}\n请用“导出结果”另存到其它位置。")
         self._fatal_warning()
 
     def on_retry(self) -> None:
-        failed_subs = retryable_companions(self.run)
-        if failed_subs and messagebox.askyesno("FC2 Organizer", f"有 {failed_subs} 个字幕未完成（影片已入库），现在重试字幕吗？"):
-            async def subs():   # G2-09 / G3-07：字幕单独重试（不覆盖；在工作线程执行）
-                await asyncio.to_thread(self.session.retry_companions, self.run)
-                return self.run
-            self._start("正在重试字幕……", subs(), self._show_result, phase="organize")
+        if self.run is not None and not self._session_matches_fields():
+            messagebox.showwarning("FC2 Organizer", "目录已改变：重试只能针对原来的源目录与媒体库。请把目录改回或重新预览。")
             return
-        if self.run.result.summary.retryable == 0:
+        if self.run is not None:
+            failed_subs = retryable_companions(self.run)
+            if failed_subs and messagebox.askyesno("FC2 Organizer", f"有 {failed_subs} 个字幕未完成（影片已入库），现在重试字幕吗？"):
+                session, run = self.session, self.run
+
+                async def subs():   # G2-09 / G3-07：字幕单独重试（不覆盖；在工作线程执行）
+                    await asyncio.to_thread(session.retry_companions, run)
+                    return run
+                self._start("正在重试字幕……", subs(), self._show_result, phase="subtitles")
+                return
+            if self.run.result.summary.retryable == 0:
+                return
+        elif not self.preview_valid() or retryable_in_preview(self.round) == 0:
             return
+        session, run, round_, base = self.session, self.run, self.round, self.base_run
 
         async def work():
-            return await self.session.preview_retry(self.run)
+            if run is not None:
+                previous = run
+            else:   # B05：预览中没有执行任何条目也能重试（空选择，不改动文件）
+                skipped = await session.skip_execution(round_)
+                previous = session.merge(base, skipped) if base is not None else skipped
+            retry_round = await session.preview_retry(previous)
+            return previous, retry_round
 
-        self._start("正在重新获取 / 重新检查失败项：", work(), self._show_retry_preview,
-                    total=self.run.result.summary.retryable)
+        total = (run.result.summary.retryable if run is not None else retryable_in_preview(round_))
+        self._start("正在重新获取 / 重新检查失败项：", work(), self._show_retry_preview, total=total)
 
-    def _show_retry_preview(self, retry_round) -> None:
-        rows = preview_rows(retry_round)
-        self._fill(rows)
-        ready = executable_count(retry_round)
-        if ready == 0 or not messagebox.askyesno("确认重试", f"重试轮中有 {ready} 个条目可以整理，是否执行？"):
-            self._fill(self.rows)
-            self.status_var.set("未执行重试。")
-            return
-
-        async def work():
-            retry_run = await self.session.execute(retry_round)
-            return self.session.merge(self.run, retry_run)
-
-        self._start("正在整理重试条目（可点击“停止”）……", work(), self._show_result, phase="organize")
+    def _show_retry_preview(self, payload) -> None:
+        previous, retry_round = payload
+        self.base_run = previous
+        self.run = None
+        self._show_preview(retry_round)
+        if executable_count(retry_round):
+            self.status_var.set(self.status_var.get() + "。确认无误后点击“③ 确认并整理”执行重试轮。")
 
     def on_export(self) -> None:
         directory = filedialog.askdirectory(title="选择导出目录")
-        if directory:
+        if not directory:
+            return
+        try:
             json_path, csv_path = export_report(self.rows, Path(directory), label="ffcc-report")
-            messagebox.showinfo("FC2 Organizer", f"已导出：\n{csv_path}\n{json_path}")
+        except OSError as exc:
+            messagebox.showerror("FC2 Organizer", f"导出失败（{exc.strerror or type(exc).__name__}）：{directory}")
+            return
+        messagebox.showinfo("FC2 Organizer", f"已导出：\n{csv_path}\n{json_path}")
 
     def on_verify(self) -> None:
         pending = pending_runs(self.home)
@@ -417,7 +605,7 @@ class OrganizerApp:
             try:
                 entries = verify_run(path)
             except (OSError, ValueError):
-                lines.append("  无法读取（文件损坏）；标记为已核验后将改名保留。")
+                lines.append("  无法读取（文件损坏或格式非法）；标记为已核验后将改名保留。")
                 continue
             for entry in entries:
                 lines.append(f"[{entry.state.value}] {entry.source_path}\n    {entry.guidance}")
@@ -428,16 +616,23 @@ class OrganizerApp:
                 incomplete += entry.state is EntryState.DIRECTORY_ONLY
         self.detail.delete("1.0", "end")
         self.detail.insert("1.0", "\n".join(lines))
-        if gaps and messagebox.askyesno("FC2 Organizer", f"有 {gaps} 个字幕仍在原处而影片已入库。现在把它们移动到影片旁吗？（不覆盖）"):
-            results = [r for path in pending for r in finish_companions(path)]
-            self.detail.insert("end", "\n\n补完字幕：\n" + "\n".join(f"{s} → {o}" for s, o in results))
-        if incomplete and messagebox.askyesno("FC2 Organizer", f"有 {incomplete} 个条目只建立了目标目录（源文件完好）。"
-                                                             "现在删除本软件留下的临时文件与空目录，以便重新整理吗？"):
-            results = [r for path in pending for r in clean_incomplete(path)]
-            self.detail.insert("end", "\n\n清理：\n" + "\n".join(f"{d} → {o}" for d, o in results))
+        try:
+            if gaps and messagebox.askyesno("FC2 Organizer", f"有 {gaps} 个字幕仍在原处而影片已入库。现在把它们移动到影片旁吗？（不覆盖）"):
+                results = [r for path in pending for r in finish_companions(path)]
+                self.detail.insert("end", "\n\n补完字幕：\n" + "\n".join(f"{s} → {o}" for s, o in results))
+            if incomplete and messagebox.askyesno("FC2 Organizer", f"有 {incomplete} 个条目只建立了目标目录（源文件完好）。"
+                                                                 "现在删除本软件留下的临时文件与空目录，以便重新整理吗？"):
+                results = [r for path in pending for r in clean_incomplete(path)]
+                self.detail.insert("end", "\n\n清理：\n" + "\n".join(f"{d} → {o}" for d, o in results))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("FC2 Organizer", f"恢复动作未完成（{type(exc).__name__}）；没有覆盖或删除其它文件。")
         if messagebox.askyesno("FC2 Organizer", "核验结果已显示在下方。处理完毕后是否把这些记录标记为已核验（不再提示）？"):
-            for path in pending:
-                mark_reviewed(path)
+            kept = [path.name for path in pending if not mark_reviewed(path)]
+            if kept:
+                messagebox.showinfo("FC2 Organizer", "以下记录仍可在某个运行中的窗口续传，未标记：\n" + "\n".join(kept))
+
+    def on_rescrape(self) -> None:
+        self.rescrape_window = RescrapeWindow(self)
 
     def on_settings(self) -> None:
         SettingsDialog(self)
@@ -446,7 +641,11 @@ class OrganizerApp:
         """G2-02：整理进行中关闭窗口 = 请求在当前条目完成后停止，停止后才退出；不会在没有窗口的情况下继续移动文件。"""
         if self.closing:
             return
-        if self.busy and self.phase == "organize":
+        window = getattr(self, "rescrape_window", None)
+        if window is not None and window._running():
+            messagebox.showwarning("FC2 Organizer", "批量重刮正在写入文件。请先在“批量重刮”窗口中停止并等待其结束，再关闭程序。")
+            return
+        if self.busy and self.phase in ("organize", "subtitles"):
             # G2D-03：整理的任何阶段（含刚开始、字幕移动、重试字幕）都等待工作结束后才退出，绝不取消正在移动文件的工作
             if not messagebox.askyesno("FC2 Organizer", "正在整理。是否在当前条目完成后停止并退出？\n"
                                                         "（选“否”继续整理）"):
@@ -457,7 +656,7 @@ class OrganizerApp:
             self.status_var.set("正在停止：当前条目完成后退出，请稍候……")
             return
         if self.busy and self.future is not None:
-            # 获取元数据 / 预览阶段：不改动文件，直接取消
+            # 扫描 / 获取元数据 / 预览阶段：不改动文件，直接取消
             self.closing = True
             self.future.cancel()
             return
@@ -478,7 +677,7 @@ class OrganizerApp:
         for row in rows:
             self.table.insert("", "end", iid=str(row.index), tags=(_status_tag(row.status),),
                               values=(row.index, row.status, row.number, Path(row.source_path).name,
-                                      row.target_media_path, row.reason, row.subtitles))
+                                      row.target_media_path, row.reason, row.gaps, row.subtitles))
 
     def _on_select(self, _event) -> None:
         selected = self.table.selection()
@@ -487,9 +686,16 @@ class OrganizerApp:
         row = next((r for r in self.rows if str(r.index) == selected[0]), None)
         if row is None:
             return
+        code = STATUS_CODE_TEXT.get(row.status_code, row.status_code)
         text = (f"源文件：{row.source_path}\n目标：{row.target_media_path or '—'}\n标题：{row.title or '—'}\n"
-                f"原因：{row.reason or '—'}\n字段来源：{row.field_sources or '—'}\n字幕：{row.subtitles or '—'}\n"
-                f"警告：{row.warnings or '—'}" + (f"\n可重试：{row.retryable}" if row.retryable else ""))
+                f"状态：{row.status}（{row.status_code} {code}）\n原因：{row.reason or '—'}\n"
+                f"资料缺口：{row.gaps or '—'}\n字段来源：{row.field_sources or '—'}\n字幕：{row.subtitles or '—'}"
+                + (f"\n可重试：{row.retryable}" if row.retryable else ""))
+        if self.round is not None and self.run is None:
+            notes = [f"{Path(p).name}：{why}" for p, why in self.round.unattributed_companions
+                     if os.path.dirname(p) == os.path.dirname(row.source_path)]
+            if notes:
+                text += "\n未归属的字幕：" + "；".join(notes)
         self.detail.delete("1.0", "end")
         self.detail.insert("1.0", text)
 
@@ -499,8 +705,254 @@ class OrganizerApp:
             messagebox.showwarning("FC2 Organizer", "Amane 宿主上可能仍有任务在写入元数据（不确定）。请在 Amane 中检查任务列表。")
 
     def _check_pending(self) -> None:
-        if pending_runs(self.home):
+        try:
+            pending = pending_runs(self.home)
+        except OSError:
+            return
+        if pending:
             messagebox.showwarning("FC2 Organizer", "发现未正常结束或留有未完成条目的整理记录。请点击“核验中断的整理”查看实际状态与处理指引。")
+
+
+class RescrapeWindow:
+    """批量重刮 / 资料补全（模态窗口；rc3 工作包 C）。扫描只读；写入只创建缺失文件，不覆盖、不移动视频。"""
+
+    def __init__(self, app: OrganizerApp) -> None:
+        from fc2_organizer_app.rescrape import MODE_TEXT, MODES
+        self.app = app
+        self.modes = MODES
+        self.scan = None
+        self.outcomes = None
+        self.future = None
+        self.stop = threading.Event()
+        self.progress = (0, 0)
+        top = self.top = tk.Toplevel(app.root)
+        top.title("批量重刮 / 资料补全（已整理的媒体库）")
+        top.configure(bg=CREAM)
+        top.geometry("1100x640")
+        top.transient(app.root)
+        top.protocol("WM_DELETE_WINDOW", self.close)
+        frame = ttk.Frame(top, padding=12)
+        frame.pack(fill="both", expand=True)
+        head = ttk.Frame(frame, style="Card.TFrame", padding=10)
+        head.pack(fill="x")
+        ttk.Label(head, text="媒体库或其中的目录", style="Card.TLabel").grid(row=0, column=0, sticky="w")
+        self.dir_var = tk.StringVar(value=app.library_var.get())
+        ttk.Entry(head, textvariable=self.dir_var, width=80).grid(row=0, column=1, sticky="we", padx=6)
+        ttk.Button(head, text="选择…", command=self._browse).grid(row=0, column=2)
+        ttk.Label(head, text="模式", style="Card.TLabel").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.mode_var = tk.StringVar(value=MODE_TEXT["missing"])
+        self.mode_text = MODE_TEXT
+        ttk.Combobox(head, textvariable=self.mode_var, values=[MODE_TEXT[m] for m in MODES], state="readonly",
+                     width=50).grid(row=1, column=1, sticky="w", padx=6, pady=(6, 0))
+        head.columnconfigure(1, weight=1)
+        ttk.Label(frame, text="只读扫描后列出每部影片的现有附属文件；处理时只创建缺失的文件，绝不覆盖、删除已有文件，不移动或改名视频。"
+                              "“重新获取元数据”只在影片旁生成 .nfo.ffcc-candidate 更新候选稿，不替换现有 NFO。",
+                  style="Muted.TLabel", wraplength=1050).pack(fill="x", pady=6)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+        self.buttons = {}
+        for key, text, command in (("scan", "扫描媒体库（只读）", self.on_scan),
+                                   ("all", "处理全部需要的条目", lambda: self.on_run(False)),
+                                   ("selected", "只处理所选条目", lambda: self.on_run(True)),
+                                   ("stop", "停止（当前小批完成后）", self.on_stop),
+                                   ("export", "导出结果", self.on_export), ("close", "关闭", self.close)):
+            button = ttk.Button(buttons, text=text, command=command)
+            button.pack(side="left", padx=(0, 6))
+            self.buttons[key] = button
+        columns = ("index", "state", "number", "missing", "result", "detail")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings", selectmode="extended")
+        for column, heading, width in zip(columns, ("#", "状态", "番号", "缺失的附属文件", "结果", "说明 / 写入"),
+                                          (50, 110, 120, 220, 110, 520)):
+            self.table.heading(column, text=heading)
+            self.table.column(column, width=width, anchor="w", stretch=column == "detail")
+        self.table.pack(fill="both", expand=True, pady=8)
+        self.status_var = tk.StringVar(value="选择目录后点击“扫描媒体库（只读）”。")
+        ttk.Label(frame, textvariable=self.status_var).pack(fill="x")
+        self._update()
+        top.grab_set()
+
+    def _browse(self) -> None:
+        chosen = filedialog.askdirectory(parent=self.top, initialdir=self.dir_var.get() or None)
+        if chosen:
+            self.dir_var.set(os.path.normpath(chosen))
+
+    def _mode(self) -> str:
+        return next(m for m in self.modes if self.mode_text[m] == self.mode_var.get())
+
+    def _running(self) -> bool:
+        return self.future is not None and not self.future.done()
+
+    def _update(self) -> None:
+        running = self._running()
+        has_scan = self.scan is not None
+        for key, button in self.buttons.items():
+            enabled = {"scan": not running, "all": has_scan and not running, "selected": has_scan and not running,
+                       "stop": running, "export": self.outcomes is not None and not running,
+                       "close": not running}[key]
+            button.state(["!disabled"] if enabled else ["disabled"])
+
+    def _submit(self, coroutine, done, label) -> None:
+        self.status_var.set(label)
+        self.future = self.app.worker.submit(coroutine)
+        self._update()
+        self._poll(done)
+
+    def _poll(self, done) -> None:
+        if self.future is None:
+            return
+        if not self.future.done():
+            if self.progress[1]:
+                self.status_var.set(f"正在处理：已完成 {self.progress[0]} / {self.progress[1]}（停止请求在当前小批完成后生效）")
+            self.top.after(200, lambda: self._poll(done))
+            return
+        future, self.future = self.future, None
+        self._update()
+        try:
+            done(future.result())
+        except Exception as exc:   # noqa: BLE001 - 显示原因，不退出
+            from fc2_organizer_app.rescrape import RescrapeError
+            text = str(exc) if isinstance(exc, (RescrapeError, EngineError, SettingsError, WorkflowError)) \
+                else f"发生未预期错误：{type(exc).__name__}（没有覆盖或删除任何文件）"
+            self.status_var.set(text)
+            messagebox.showerror("批量重刮", text, parent=self.top)
+        self._update()
+
+    def on_scan(self) -> None:
+        from fc2_organizer_app.rescrape import scan_library
+        directory = self.dir_var.get().strip()
+
+        async def work():
+            return await asyncio.to_thread(scan_library, directory)
+
+        self.outcomes = None
+        self._submit(work(), self._show_scan, "正在只读扫描媒体库……")
+
+    def _show_scan(self, scan) -> None:
+        from fc2_organizer_app.rescrape import STATE_TEXT
+        self.scan = scan
+        self.table.delete(*self.table.get_children())
+        for entry in scan.entries:
+            missing = "、".join(entry.missing) if entry.state == "organized" else ""
+            self.table.insert("", "end", iid=str(entry.index), values=(
+                entry.index, STATE_TEXT[entry.state] + ("（完整）" if entry.complete else ""), entry.number or "",
+                missing or ("—" if entry.state == "organized" else ""), "", entry.note or entry.media_path))
+        counts = {}
+        for entry in scan.entries:
+            key = "complete" if entry.complete else entry.state
+            counts[key] = counts.get(key, 0) + 1
+        self.status_var.set(f"扫描完成：{len(scan.entries)} 个视频；已完整 {counts.get('complete', 0)}；缺附属文件 "
+                            f"{counts.get('organized', 0)}；无法识别番号 {counts.get('unrecognized', 0)}；不在整理布局 "
+                            f"{counts.get('not_organized', 0)}；同号 / 重复 {counts.get('duplicate', 0)}。")
+
+    def on_run(self, only_selected: bool) -> None:
+        from fc2_organizer_app.rescrape import needs_work, rescrape
+        if self.scan is None:
+            return
+        mode = self._mode()
+        selected = None
+        if only_selected:
+            selected = {int(iid) for iid in self.table.selection()}
+            if not selected:
+                messagebox.showinfo("批量重刮", "请先在表格中选择条目。", parent=self.top)
+                return
+        targets = [e for e in self.scan.entries if (selected is None or e.index in selected) and needs_work(e, mode)]
+        if not targets:
+            messagebox.showinfo("批量重刮", "所选范围内没有需要处理的条目（已完整的条目会被跳过）。", parent=self.top)
+            return
+        what = ("在影片旁生成 NFO 更新候选稿（.nfo.ffcc-candidate），不替换现有 NFO" if mode == "refresh"
+                else "只创建缺失的附属文件")
+        if not messagebox.askyesno("批量重刮", f"将为 {len(targets)} 个条目{what}。\n\n· 不移动、不改名视频；\n· 不覆盖、不删除任何已有文件；\n"
+                                            "· 会联网获取元数据与图片。\n\n确认开始？", parent=self.top):
+            return
+        app = self.app
+        settings, home, entries = app.settings, app.home, self.scan.entries
+        root_dir = self.scan.root
+        self.stop.clear()
+
+        def progress(done, total):
+            self.progress = (done, total)
+
+        async def work():
+            from fc2_organizer.images.transport import HttpxImageClient
+            bundle = build_engine(settings, home)
+            client = HttpxImageClient()
+            try:
+                if bundle.preflight is not None:
+                    await bundle.preflight()
+                return await rescrape(entries, engine=bundle.engine, image_client=client, mode=mode,
+                                      selected=selected, max_in_flight=settings.max_in_flight_items,
+                                      stop=self.stop, progress=progress, library_root=root_dir)
+            finally:
+                await bundle.aclose()
+                await client.aclose()
+
+        self.progress = (0, len(targets))
+        self._submit(work(), self._show_outcomes, f"正在处理 {len(targets)} 个条目……")
+
+    def _show_outcomes(self, outcomes) -> None:
+        self.outcomes = outcomes
+        for outcome in outcomes:
+            iid = str(outcome.entry.index)
+            written = "、".join(os.path.basename(p) for p in outcome.written)
+            detail = "；".join(x for x in (outcome.reason, ("写入：" + written) if written else "",
+                                           "；".join(outcome.gaps), "；".join(outcome.changes)) if x)
+            if self.table.exists(iid):
+                self.table.set(iid, "result", STATUS_CODE_TEXT.get(outcome.status_code, outcome.status_code))
+                self.table.set(iid, "detail", detail)
+        counts = {}
+        for outcome in outcomes:
+            counts[outcome.status_code] = counts.get(outcome.status_code, 0) + 1
+        self.status_var.set("处理结束：" + "；".join(f"{STATUS_CODE_TEXT.get(k, k)} {v}" for k, v in sorted(counts.items()))
+                            + "。建议重新扫描查看最新状态。")
+        if self.app.home is not None:
+            try:
+                self._export(self.app.home / "reports", "rescrape")
+            except OSError as exc:
+                messagebox.showwarning("批量重刮", f"结果报告保存失败（{exc.strerror or type(exc).__name__}），"
+                                                "请用“导出结果”另存。", parent=self.top)
+
+    def _export(self, directory: Path, label: str):
+        from fc2_organizer_app.report import ReportRow
+        rows = [ReportRow(index=o.entry.index, source_path=o.entry.media_path, number=o.entry.number or "",
+                          status=STATUS_CODE_TEXT.get(o.status_code, o.status_code), reason=o.reason,
+                          target_media_path=o.entry.directory, title="", field_sources="",
+                          subtitles="", warnings="；".join(o.changes), retryable="",
+                          status_code=o.status_code,
+                          gaps="；".join(o.gaps + [f"写入 {os.path.basename(p)}" for p in o.written]))
+                for o in self.outcomes]
+        return export_report(rows, directory, label=label, summary={"mode": self._mode()})
+
+    def on_export(self) -> None:
+        directory = filedialog.askdirectory(parent=self.top, title="选择导出目录")
+        if not directory:
+            return
+        try:
+            json_path, csv_path = self._export(Path(directory), "ffcc-rescrape")
+        except OSError as exc:
+            messagebox.showerror("批量重刮", f"导出失败（{exc.strerror or type(exc).__name__}）", parent=self.top)
+            return
+        messagebox.showinfo("批量重刮", f"已导出：\n{csv_path}\n{json_path}", parent=self.top)
+
+    def on_stop(self) -> None:
+        self.stop.set()
+        self.status_var.set("正在停止：当前小批完成后停止……")
+
+    def close(self) -> None:
+        if self._running():
+            if not messagebox.askyesno("批量重刮", "正在处理。是否在当前小批完成后停止？（窗口在停止后关闭）", parent=self.top):
+                return
+            self.stop.set()
+            self.top.after(300, self.close_when_done)
+            return
+        self.top.grab_release()
+        self.top.destroy()
+
+    def close_when_done(self) -> None:
+        if self._running():
+            self.top.after(300, self.close_when_done)
+            return
+        self.top.grab_release()
+        self.top.destroy()
 
 
 class SettingsDialog:
@@ -530,14 +982,26 @@ class SettingsDialog:
         ttk.Label(frame, text="（留空 = 不修改已保存的 token）", style="Muted.TLabel").grid(row=3, column=2, sticky="w")
         ttk.Checkbutton(frame, text="我知道：经 Amane 刮削会把结果写入 Amane 的元数据库", variable=self.ack).grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 10))
+
         ttk.Label(frame, text="来源（内置模式）").grid(row=5, column=0, sticky="nw")
-        self.source_vars = {}
         box = ttk.Frame(frame)
         box.grid(row=5, column=1, columnspan=2, sticky="w")
+        tests = load_source_tests(app.home)
+        self.source_rows = {}
         for index, source in enumerate(s.sources):
-            var = tk.BooleanVar(value=source.enabled)
-            self.source_vars[source.source_id] = (var, source)
-            ttk.Checkbutton(box, text=source.source_id, variable=var).grid(row=0, column=index, padx=(0, 12))
+            enabled = tk.BooleanVar(value=source.enabled)
+            url = tk.StringVar(value=source.base_url or "")
+            result = tk.StringVar(value=self._result_text(tests.get(source.source_id)))
+            ttk.Checkbutton(box, text=source.source_id, variable=enabled, width=11).grid(row=index, column=0, sticky="w")
+            ttk.Entry(box, textvariable=url, width=34).grid(row=index, column=1, sticky="w", padx=4)
+            ttk.Button(box, text="恢复默认", command=lambda v=url: v.set("")).grid(row=index, column=2, padx=2)
+            ttk.Button(box, text="测试", command=lambda i=source.source_id: self.test([i])).grid(row=index, column=3, padx=2)
+            ttk.Label(box, textvariable=result, style="Muted.TLabel", width=46).grid(row=index, column=4, sticky="w")
+            self.source_rows[source.source_id] = (enabled, url, result)
+        ttk.Label(box, text="地址留空 = 默认地址（" + "、".join(f"{k} {default_source_url(k)}" for k in self.source_rows)
+                            + "）", style="Muted.TLabel").grid(row=len(s.sources), column=0, columnspan=5, sticky="w")
+        ttk.Button(box, text="测试全部已启用来源", command=self.test_enabled).grid(row=len(s.sources) + 1, column=0,
+                                                                         columnspan=2, sticky="w", pady=(4, 0))
         ttk.Label(frame, text="并发条目数").grid(row=6, column=0, sticky="w", pady=(10, 0))
         ttk.Spinbox(frame, from_=1, to=16, textvariable=self.concurrency, width=6).grid(row=6, column=1, sticky="w", pady=(10, 0))
         ttk.Label(frame, text="单来源超时（秒）").grid(row=7, column=0, sticky="w")
@@ -547,15 +1011,69 @@ class SettingsDialog:
         ttk.Button(buttons, text="取消", command=top.destroy).pack(side="right", padx=6)
         ttk.Button(buttons, text="保存", style="Accent.TButton", command=self.save).pack(side="right")
 
+    @staticmethod
+    def _result_text(result) -> str:
+        if result is None:
+            return "尚未测试"
+        when = time.strftime("%m-%d %H:%M", time.localtime(result.tested_at))
+        return f"{when} {result.text}（{result.detail}，{result.elapsed_ms / 1000:.1f} 秒）"
+
+    def _settings(self):
+        sources = tuple(SourceSetting(source_id, enabled.get(), url.get().strip() or None)
+                        for source_id, (enabled, url, _r) in self.source_rows.items())
+        return replace(self.app.settings, metadata_mode=self.mode.get(), amane_base_url=self.url.get().strip(),
+                       amane_acknowledge_metadata_writes=self.ack.get(), sources=sources,
+                       max_in_flight_items=int(self.concurrency.get()),
+                       source_deadline_seconds=float(self.deadline.get())).validated()
+
+    def test_enabled(self) -> None:
+        self.test([sid for sid, (enabled, _u, _r) in self.source_rows.items() if enabled.get()])
+
+    def test(self, source_ids) -> None:
+        """D01：单来源 / 全部已启用来源的低频测试；地址先经原有安全校验（未保存的修改也一样）。"""
+        try:
+            settings = replace(self._settings(), sources=tuple(
+                replace(s, enabled=True) if s.source_id in source_ids else s for s in self._settings().sources))
+        except (SettingsError, tk.TclError, ValueError) as exc:
+            messagebox.showerror("设置", str(exc) if isinstance(exc, SettingsError) else "数值格式非法", parent=self.top)
+            return
+        home = self.app.home
+        for source_id in source_ids:
+            wait = seconds_until_retest(home, source_id)
+            result_var = self.source_rows[source_id][2]
+            if wait > 0:
+                result_var.set(f"距上次测试不足 {int(SOURCE_TEST_MIN_INTERVAL)} 秒，请 {int(wait) + 1} 秒后再试")
+                continue
+            result_var.set("测试中……")
+
+            async def work(sid=source_id):
+                return await run_source_test(settings, sid)
+
+            future = self.app.worker.submit(work())
+            self._wait(future, source_id)
+
+    def _wait(self, future, source_id) -> None:
+        if not future.done():
+            self.top.after(200, lambda: self._wait(future, source_id))
+            return
+        try:
+            result = future.result()
+            record_source_test(self.app.home, result)
+            text = self._result_text(result)
+        except Exception as exc:   # noqa: BLE001
+            text = f"测试未能完成（{type(exc).__name__}）"
+        try:
+            self.source_rows[source_id][2].set(text)
+        except tk.TclError:
+            pass   # 对话框已关闭
+
     def save(self) -> None:
         app = self.app
         try:
-            sources = tuple(SourceSetting(source.source_id, var.get(), source.base_url)
-                            for var, source in self.source_vars.values())
-            settings = replace(app.settings, metadata_mode=self.mode.get(), amane_base_url=self.url.get().strip(),
-                               amane_acknowledge_metadata_writes=self.ack.get(), sources=sources,
-                               max_in_flight_items=int(self.concurrency.get()),
-                               source_deadline_seconds=float(self.deadline.get())).validated()
+            settings = self._settings()
+            if settings.metadata_mode == "amane":
+                from fc2_organizer_app.cli import _check_amane_url
+                _check_amane_url(settings.amane_base_url)
             token = self.token.get().strip()
             if token:
                 write_token(token, app.home)
@@ -564,8 +1082,14 @@ class SettingsDialog:
         except (SettingsError, tk.TclError, ValueError) as exc:
             messagebox.showerror("设置", str(exc) if isinstance(exc, SettingsError) else "数值格式非法", parent=self.top)
             return
+        except OSError as exc:
+            messagebox.showerror("设置", f"无法保存（{exc.strerror or type(exc).__name__}）", parent=self.top)
+            return
+        changed = settings_key(settings) != settings_key(app.settings)
         app.settings = settings
         app._refresh_mode()
+        if changed:
+            app._on_paths_changed()   # B01：影响结果的配置改变 ⇒ 旧预览失效
         self.top.destroy()
 
 
@@ -591,8 +1115,7 @@ def run_gui(home: Path, problems: list[str] | None = None) -> int:
             messagebox.showerror("FC2 Organizer", f"无法启动：{exc}")
             root.destroy()
             return 1
-        import time as _time
-        backup = broken.with_name(f"settings.json.broken-{_time.strftime('%Y%m%d-%H%M%S')}")   # 不覆盖旧备份
+        backup = broken.with_name(f"settings.json.broken-{time.strftime('%Y%m%d-%H%M%S')}")   # 不覆盖旧备份
         if not messagebox.askyesno("FC2 Organizer", f"配置文件无法使用：{exc}\n\n{broken}\n\n"
                                                     f"是否把它改名为 {backup.name}（保留，不删除）并以默认配置启动？"):
             root.destroy()

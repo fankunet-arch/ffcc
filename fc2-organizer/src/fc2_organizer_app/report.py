@@ -8,17 +8,27 @@ from __future__ import annotations
 import csv
 import json
 import os
+import secrets
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from fc2_organizer.execution import ExecutionStatus
-from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, PreviewState
+from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, ItemWarning, OrchestrationStage, PreviewState
 
 from fc2_organizer_app.companions import CompanionStatus
 from fc2_organizer_app.workflow import PreviewRound, RunResult, film_in_library
 
-__all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT"]
+__all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT",
+           "STATUS_CODES", "status_counts", "status_summary_text", "csv_safe"]
+
+# rc3 B04：GUI / CLI / CSV / JSON / 执行日志共用的业务状态码
+STATUS_CODES = ("SUCCESS", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED", "NOT_STARTED")
+STATUS_CODE_TEXT = {"SUCCESS": "成功", "PARTIAL": "部分成功", "FAILED": "失败", "CANCELLED": "已取消",
+                    "BLOCKED": "阻塞", "NOT_STARTED": "未开始", "READY": "可整理"}
+_BLOCKING_REASONS = frozenset({IssueReason.NUMBER_NOT_RECOGNIZED, IssueReason.DUPLICATE_SOURCE_IN_BATCH,
+                               IssueReason.DUPLICATE_TARGET_IN_BATCH, IssueReason.PREFLIGHT_BLOCKED})
 
 REASON_TEXT = {
     IssueReason.NUMBER_NOT_RECOGNIZED: "文件名中未识别到 FC2 番号",
@@ -64,6 +74,8 @@ class ReportRow:
     subtitles: str
     warnings: str
     retryable: str
+    status_code: str = ""   # rc3 B04：SUCCESS / PARTIAL / FAILED / CANCELLED / BLOCKED / NOT_STARTED（预览：READY / BLOCKED / FAILED）
+    gaps: str = ""          # rc3 B04：资料缺口（来源未提供 / 下载失败 / 字幕未完成 ...），用户可读
 
 
 def _field_sources(metadata_item) -> tuple[str, str]:
@@ -82,24 +94,82 @@ def _reason(issue) -> str:
     return f"{text}（{issue.stage.value}）"
 
 
+_ROLE_TEXT = {"poster": "poster", "fanart": "fanart", "thumb": "thumb", "extrafanart": "extrafanart"}
+_ABSENT = {ItemWarning.POSTER_ABSENT: "poster", ItemWarning.FANART_ABSENT: "fanart",
+           ItemWarning.THUMB_ABSENT: "thumb", ItemWarning.NO_EXTRAFANART: "extrafanart"}
+
+
+def _image_gaps(item) -> tuple[list[str], bool]:
+    """返回 (缺口说明, 是否有“来源提供了但下载失败”的图片)。来源本身没有提供某种图片不算传输失败，但要写明。"""
+    warnings = set(getattr(item, "warnings", ()) or ())
+    failed_roles = {f.role.value for f in getattr(item, "image_failures", ()) or ()}
+    gaps: list[str] = []
+    download_failed = False
+    for warning, role in _ABSENT.items():
+        if warning not in warnings:
+            continue
+        if role in failed_roles:
+            gaps.append(f"{_ROLE_TEXT[role]} 下载失败")
+            download_failed = True
+        else:
+            gaps.append(f"来源未提供 {_ROLE_TEXT[role]}")
+    recovered = sorted(r for r in failed_roles if r not in {_ABSENT[w] for w in warnings if w in _ABSENT})
+    if recovered:
+        gaps.append("部分图片候选下载失败（已改用其它候选）：" + "、".join(recovered))
+    if ItemWarning.METADATA_PARTIAL in warnings:
+        gaps.append("部分来源失败，字段可能不全")
+    if ItemWarning.LEFTOVER_TEMPORARIES in warnings:
+        gaps.append("目标目录残留本软件临时文件")
+    return gaps, download_failed
+
+
 PATH_TOO_LONG_TEXT = "目标路径过长（{n} 字符，超过 Windows 260 字符限制）：请缩短目标媒体库路径或启用 Windows 长路径支持；本条不会被整理"
 
 
 def preview_rows(round_: PreviewRound) -> list[ReportRow]:
     rows = []
     state_text = {PreviewState.READY: "可整理", PreviewState.BLOCKED: "阻塞", PreviewState.UNPREPARED: "未就绪"}
+    state_code = {PreviewState.READY: "READY", PreviewState.BLOCKED: "BLOCKED", PreviewState.UNPREPARED: "FAILED"}
     for item in round_.preview.items:
         title, sources = _field_sources(item.metadata)
         subs = round_.companions.get(item.index, [])
         too_long = round_.path_too_long.get(item.index)
+        gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status="阻塞" if too_long else state_text[item.state],
             reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _reason(item.issue),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
-            warnings=",".join(w.value for w in item.warnings), retryable=""))
+            warnings=",".join(w.value for w in item.warnings), retryable="",
+            status_code="BLOCKED" if too_long else state_code[item.state], gaps="；".join(gaps)))
     return rows
+
+
+def _result_code(item, companions, too_long: bool) -> tuple[str, list[str]]:
+    """rc3 B04：一个条目的业务状态码与缺口。不以“视频已移动”作为整个条目成功的依据。"""
+    if too_long:
+        return "BLOCKED", []
+    disposition = item.disposition
+    if disposition is ExecutionDisposition.EXECUTED:
+        status = item.execution_status
+        gaps, download_failed = _image_gaps(item)
+        bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
+        if bad:
+            gaps.append(f"{len(bad)} 个字幕未完成")
+        if status is ExecutionStatus.SUCCESS:
+            return ("PARTIAL" if bad or download_failed else "SUCCESS"), gaps
+        if status is ExecutionStatus.PARTIAL:
+            gaps.insert(0, "影片已入库，附属文件未完成" if film_in_library(item) else "影片未入库（源文件仍在），目标目录已部分生成")
+            return "PARTIAL", gaps
+        return "FAILED", gaps
+    if disposition is ExecutionDisposition.NOT_READY:
+        issue = item.issue
+        if issue is not None and issue.reason in _BLOCKING_REASONS:
+            return "BLOCKED", []
+        return "FAILED", []
+    return {ExecutionDisposition.NOT_SELECTED: "NOT_STARTED", ExecutionDisposition.CANCELLED: "CANCELLED",
+            ExecutionDisposition.REJECTED: "FAILED", ExecutionDisposition.ABORTED: "FAILED"}[disposition], []
 
 
 def _result_status(item, companions) -> str:
@@ -143,30 +213,75 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         companions = by_item.get(item.index, [])
         kind = item.retry_kind.value
         too_long = run.path_too_long.get(item.index)
+        code, gaps = _result_code(item, companions, bool(too_long))
+        status = "阻塞" if too_long else _result_status(item, companions)
+        if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
+            status = "部分成功（来源提供的图片下载失败，可用“批量重刮 · 仅补图片”补齐）"
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status=_result_status(item, companions),
+            status=status,
             reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _source_aware(_reason(item.issue), item),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}" for c in companions),
             warnings=",".join(w.value for w in item.warnings),
-            retryable="" if kind == "none" else kind))
+            retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
     return rows
 
 
+def status_counts(rows: list[ReportRow]) -> dict[str, int]:
+    counts = Counter(row.status_code for row in rows)
+    return {code: counts.get(code, 0) for code in STATUS_CODES if code in counts or code != "READY"}
+
+
+def status_summary_text(rows: list[ReportRow]) -> str:
+    counts = status_counts(rows)
+    return "；".join(f"{STATUS_CODE_TEXT[c]} {counts.get(c, 0)}" for c in STATUS_CODES)
+
+
+_FORMULA_PREFIX = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value) -> object:
+    """rc3 E04：以 = + - @ 制表符 / 回车开头的文本单元格前加单引号，Excel 不会把来自外部的字段当作公式执行。"""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIX):
+        return "'" + value
+    return value
+
+
+def _unique_stem(directory: Path, label: str) -> str:
+    """rc3 E04：同秒多次导出不覆盖旧报告（文件名加序号；JSON 以独占方式创建）。"""
+    base = f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
+    for attempt in range(1000):
+        stem = base if attempt == 0 else f"{base}-{attempt + 1}"
+        if not (directory / f"{stem}.json").exists() and not (directory / f"{stem}.csv").exists():
+            return stem
+    return f"{base}-{secrets.token_hex(4)}"
+
+
 def export_report(rows: list[ReportRow], directory: Path, *, label: str, summary: dict | None = None) -> tuple[Path, Path]:
-    """写出 ``<label>-<时间>.json`` 与同名 ``.csv``（UTF-8 BOM，Excel 可直接打开）。"""
+    """写出 ``<label>-<时间>[-序号].json`` 与同名 ``.csv``（UTF-8 BOM，Excel 可直接打开）。从不覆盖已有报告。
+    摘要中总是带 ``status_counts``（与界面 / 命令行显示的统计同源）。"""
     directory.mkdir(parents=True, exist_ok=True)
-    stem = f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
-    json_path = directory / f"{stem}.json"
-    csv_path = directory / f"{stem}.csv"
-    json_path.write_text(json.dumps({"summary": summary or {}, "items": [asdict(r) for r in rows]},
-                                    ensure_ascii=False, indent=1), encoding="utf-8")
-    with open(csv_path, "w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.writer(handle)
-        headers = ["序号", "源文件", "番号", "状态", "原因", "目标媒体", "标题", "字段来源", "字幕", "警告", "可重试"]
-        writer.writerow(headers)
-        for r in rows:
-            writer.writerow([r.index, r.source_path, r.number, r.status, r.reason, r.target_media_path, r.title,
-                             r.field_sources, r.subtitles, r.warnings, r.retryable])
-    return json_path, csv_path
+    full_summary = dict(summary or {})
+    full_summary.setdefault("status_counts", status_counts(rows))
+    for _attempt in range(5):
+        stem = _unique_stem(directory, label)
+        json_path = directory / f"{stem}.json"
+        csv_path = directory / f"{stem}.csv"
+        try:
+            with open(json_path, "x", encoding="utf-8") as handle:
+                json.dump({"summary": full_summary, "items": [asdict(r) for r in rows]}, handle,
+                          ensure_ascii=False, indent=1)
+        except FileExistsError:
+            continue
+        with open(csv_path, "x", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.writer(handle)
+            headers = ["序号", "源文件", "番号", "状态码", "状态", "原因", "资料缺口", "目标媒体", "标题", "字段来源", "字幕",
+                       "警告", "可重试"]
+            writer.writerow(headers)
+            for r in rows:
+                writer.writerow([csv_safe(v) for v in (r.index, r.source_path, r.number, r.status_code, r.status,
+                                                       r.reason, r.gaps, r.target_media_path, r.title, r.field_sources,
+                                                       r.subtitles, r.warnings, r.retryable)])
+        return json_path, csv_path
+    raise FileExistsError("无法为报告取得未被占用的文件名")

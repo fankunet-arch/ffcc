@@ -1,6 +1,6 @@
 """命令行入口：``ffcc <命令>``（或 ``python -m fc2_organizer_app``）。
 
-命令：config / doctor / scan / preview / organize / verify / gui。``organize`` 总是先展示完整预览并要求确认（``--yes``
+命令：config / doctor / scan / preview / organize / verify / rescrape / sources / gui。``organize`` 总是先展示完整预览并要求确认（``--yes``
 仅用于脚本化场景，由用户显式给出）；失败项重试只在用户确认后进行，没有自动重试循环。
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from fc2_organizer_app import __version__
 from fc2_organizer_app.engines import EngineError
 from fc2_organizer_app.journal import clean_incomplete, finish_companions, mark_reviewed, pending_runs, verify_run
-from fc2_organizer_app.report import export_report, preview_rows, result_rows
+from fc2_organizer_app.report import export_report, preview_rows, result_rows, status_summary_text
 from fc2_organizer_app.settings import (
     AppSettings,
     SettingsError,
@@ -35,6 +35,7 @@ from fc2_organizer_app.workflow import (
     check_paths,
     executable_count,
     retryable_companions,
+    retryable_in_preview,
 )
 
 __all__ = ["main"]
@@ -42,13 +43,16 @@ __all__ = ["main"]
 
 def _print_rows(rows, *, limit: int | None = None) -> None:
     for row in rows[:limit] if limit else rows:
-        line = f"[{row.index:>4}] {row.status:<4} {row.number or '-':<12} {Path(row.source_path).name}"
+        code = f" {row.status_code}" if getattr(row, "status_code", "") else ""
+        line = f"[{row.index:>4}] {row.status:<4}{code} {row.number or '-':<12} {Path(row.source_path).name}"
         if row.target_media_path:
             line += f"\n        → {row.target_media_path}"
         if row.title:
             line += f"\n        标题：{row.title}"
         if row.reason:
             line += f"\n        原因：{row.reason}"
+        if getattr(row, "gaps", ""):
+            line += f"\n        资料缺口：{row.gaps}"
         if row.subtitles:
             line += f"\n        字幕：{row.subtitles}"
         if row.field_sources:
@@ -228,47 +232,138 @@ async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
             return 0
         print(f"扫描到 {len(discovery.items)} 个媒体文件，正在获取元数据并生成预览（模式：{session.mode}）……")
         round_ = await _with_progress(session, len(discovery.items),
-                                      session.preview(discovery.items, discovery=discovery))
-        rows = preview_rows(round_)
-        _print_rows(rows)
-        s = round_.preview.summary
-        print(f"\n预览汇总：共 {s.total}；可整理 {s.ready}；阻塞 {s.blocked}；未就绪 {s.unprepared}；带警告 {s.warned}")
-        if round_.ambiguous_companions:
-            print("以下字幕可能属于多个视频，不会自动移动：")
-            for path in round_.ambiguous_companions:
-                print(f"  {path}")
-        json_path, csv_path = export_report(rows, reports, label="preview", summary={"ready": s.ready, "total": s.total})
-        print(f"预览已导出：{csv_path}")
-        if not execute:
-            return 0
-        runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
-        if runnable == 0:
-            print("没有可整理的条目。")
-            return 1
-        if not args.yes and not _confirm(f"确认把 {runnable} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
-            print("已取消，未做任何改动。")
-            return 0
-        run = await _execute_with_stop(session, round_)
+                                      session.preview(discovery.items, discovery=discovery, source_dir=source))
+        base = None        # 重试轮的基准结果（rc3 B05：预览阶段的失败项也可重试）
+        first = True
         while True:
-            rows = result_rows(run)
+            rows = preview_rows(round_)
             _print_rows(rows)
-            es = run.result.summary
-            print(f"\n结果：{run.result.outcome.value}；成功 {es.success}；部分成功 {es.partial}；失败 {es.failed}；"
-                  f"未就绪 {es.unprepared}；已取消 {es.cancelled}；可重试 {es.retryable}")
-            json_path, csv_path = export_report(rows, reports, label="result", summary={"outcome": run.result.outcome.value})
-            print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
-            failed_subs = retryable_companions(run)
-            if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
-                session.retry_companions(run)
-                continue
+            s = round_.preview.summary
+            print(f"\n{'预览' if first else '重试预览'}汇总：共 {s.total}；可整理 {executable_count(round_)}；阻塞 {s.blocked}；"
+                  f"未就绪 {s.unprepared}；带警告 {s.warned}")
+            for path in round_.ambiguous_companions:
+                print(f"  字幕可能属于多个视频，不会自动移动：{path}")
+            for path, why in round_.unattributed_companions:
+                print(f"  字幕未归属（{why}）：{path}")
+            json_path, csv_path = export_report(rows, reports, label="preview" if first else "retry-preview",
+                                                summary={"ready": s.ready, "total": s.total})
+            print(f"预览已导出：{csv_path}")
+            first = False
+            if not execute:
+                return 0
+            runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
+            if runnable == 0:
+                again = retryable_in_preview(round_)
+                if again and not args.yes and _confirm(f"没有可整理的条目；有 {again} 个条目可以重新获取 / 重新检查，现在重试吗？"):
+                    skipped = await session.skip_execution(round_)
+                    base = session.merge(base, skipped) if base is not None else skipped
+                    round_ = await _with_progress(session, again, session.preview_retry(base))
+                    continue
+                print("没有可整理的条目。")
+                return 1
+            if not args.yes and not _confirm(f"确认把 {runnable} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
+                print("已取消，未做任何改动。")
+                return 0
+            run = await _execute_with_stop(session, round_)
+            if base is not None:
+                run = session.merge(base, run)
+                base = None
+            while True:
+                rows = result_rows(run)
+                _print_rows(rows)
+                es = run.result.summary
+                print(f"\n结果：{status_summary_text(rows)}；可重试 {es.retryable}")
+                json_path, csv_path = export_report(rows, reports, label="result",
+                                                    summary={"outcome": run.result.outcome.value})
+                print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
+                failed_subs = retryable_companions(run)
+                if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
+                    session.retry_companions(run)
+                    continue
+                break
             if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
                 return 0 if run.result.outcome.value == "success" else 2
-            retry_round = await _with_progress(session, es.retryable, session.preview_retry(run))
-            _print_rows(preview_rows(retry_round))
-            if not _confirm(f"确认执行重试轮中的 {executable_count(retry_round)} 个可整理条目？"):
-                return 2
-            retry_run = await _execute_with_stop(session, retry_round)
-            run = session.merge(run, retry_run)
+            base = run
+            round_ = await _with_progress(session, es.retryable, session.preview_retry(run))
+
+
+async def _rescrape(args, home: Path) -> int:
+    """rc3 工作包 C：已入库作品批量重刮 / 资料补全（默认只补缺失；不移动视频、不覆盖已有文件）。"""
+    import threading
+
+    from fc2_organizer.images.transport import HttpxImageClient
+    from fc2_organizer_app.engines import build_engine
+    from fc2_organizer_app.rescrape import MODE_TEXT, STATE_TEXT, needs_work, rescrape, scan_library, summarize
+
+    settings = load_settings(home)
+    root = os.path.abspath(args.directory)
+    scan = scan_library(root)
+    wanted = {n.strip().upper() for n in (args.only or "").split(",") if n.strip()}
+    selected = {e.index for e in scan.entries if e.number and e.number.upper() in wanted} if wanted else None
+    for entry in scan.entries:
+        if selected is not None and entry.index not in selected:
+            continue
+        missing = ("缺：" + "、".join(entry.missing)) if entry.missing else ("完整" if entry.state == "organized" else "")
+        print(f"[{entry.index:>4}] {STATE_TEXT[entry.state]:<8} {entry.number or '-':<12} {missing} {entry.note}")
+    targets = [e for e in scan.entries if (selected is None or e.index in selected) and needs_work(e, args.mode)]
+    print(f"\n模式：{MODE_TEXT[args.mode]}；共 {len(scan.entries)} 个视频；需要处理 {len(targets)} 个。")
+    if args.scan_only or not targets:
+        return 0
+    if not args.yes and not _confirm(f"为 {len(targets)} 个条目执行“{MODE_TEXT[args.mode]}”？（不移动视频，不覆盖已有文件）"):
+        print("已取消，未做任何改动。")
+        return 0
+    bundle = build_engine(settings, home)
+    client = HttpxImageClient()
+    stop = threading.Event()
+
+    def progress(done, total):
+        print(f"  已处理 {done} / {total}", flush=True)
+
+    try:
+        if bundle.preflight is not None:
+            await bundle.preflight()
+        outcomes = await rescrape(scan.entries, engine=bundle.engine, image_client=client, mode=args.mode,
+                                  selected=selected, max_in_flight=settings.max_in_flight_items, stop=stop,
+                                  progress=progress, library_root=root)
+    finally:
+        await bundle.aclose()
+        await client.aclose()
+    for outcome in outcomes:
+        if outcome.status_code == "NOT_STARTED" and outcome.reason.startswith("已完整"):
+            continue
+        written = "、".join(Path(p).name for p in outcome.written)
+        print(f"  {outcome.status_code:<11} {outcome.entry.number or '-':<12} {outcome.reason} "
+              f"{('写入：' + written) if written else ''} {'；'.join(outcome.gaps)} {'；'.join(outcome.changes)}".rstrip())
+    print("汇总：" + "；".join(f"{k} {v}" for k, v in sorted(summarize(outcomes).items())))
+    return 0 if all(o.status_code in ("SUCCESS", "NOT_STARTED") for o in outcomes) else 2
+
+
+async def _sources(args, home: Path) -> int:
+    """rc3 D01：来源列表与低频可用性测试（与图形界面共用同一实现与最短间隔）。"""
+    from fc2_organizer_app.engines import (SOURCE_TEST_MIN_INTERVAL, default_source_url, load_source_tests,
+                                           record_source_test, run_source_test, seconds_until_retest)
+    settings = load_settings(home)
+    tests = load_source_tests(home)
+    if args.test is not None:
+        ids = args.test or [s.source_id for s in settings.sources if s.enabled]
+        for source_id in ids:
+            if source_id not in {s.source_id for s in settings.sources}:
+                print(f"× 未知来源：{source_id}")
+                continue
+            wait = seconds_until_retest(home, source_id)
+            if wait > 0:
+                print(f"- {source_id}：距上次测试不足 {int(SOURCE_TEST_MIN_INTERVAL)} 秒，跳过（{int(wait) + 1} 秒后可再测）")
+                continue
+            result = await run_source_test(settings, source_id)
+            record_source_test(home, result)
+            tests[source_id] = result
+    for s in settings.sources:
+        last = tests.get(s.source_id)
+        state = "启用" if s.enabled else "停用"
+        url = s.base_url or f"默认 {default_source_url(s.source_id)}"
+        latest = f"{last.text}（{last.detail}）" if last else "尚未测试"
+        print(f"  {s.source_id:<10} {state}  {url}  最近测试：{latest}")
+    return 0
 
 
 def cmd_verify(args, home: Path) -> int:
@@ -298,8 +393,10 @@ def cmd_verify(args, home: Path) -> int:
             for directory, outcome in clean_incomplete(path):
                 print(f"  清理：{directory} → {outcome}")
         if args.mark_reviewed:
-            mark_reviewed(path)
-            print("  已标记为已核验。")
+            if mark_reviewed(path):
+                print("  已标记为已核验。")
+            else:
+                print("  未标记：该记录仍可在某个运行中的窗口 / 命令中续传。")
     return 0
 
 
@@ -338,6 +435,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="影片已入库而字幕仍在原处时，把字幕移动到影片旁（不覆盖）")
     p.add_argument("--clean-incomplete", action="store_true",
                    help="只建立了目标目录的条目：删除本软件留下的临时文件与空目录，以便重新整理")
+    p = sub.add_parser("rescrape", help="已整理媒体库的批量重刮 / 资料补全（默认只补缺失；不移动视频、不覆盖）")
+    p.add_argument("directory", help="媒体库或其中的目录")
+    p.add_argument("--mode", choices=("missing", "nfo", "images", "refresh"), default="missing",
+                   help="missing=补缺失（默认）；nfo=只补 NFO；images=只补图片；refresh=生成 NFO 更新候选稿")
+    p.add_argument("--only", help="只处理这些番号（逗号分隔，例如 FC2-1234567,FC2-7654321）")
+    p.add_argument("--scan-only", action="store_true", help="只扫描并列出缺失情况（只读）")
+    p.add_argument("--yes", action="store_true", help="跳过确认（仅用于脚本）")
+    p = sub.add_parser("sources", help="列出来源及最近测试结果；--test 进行低频可用性测试")
+    p.add_argument("--test", nargs="*", metavar="SOURCE", help="测试指定来源（不写则测试全部已启用来源）")
     sub.add_parser("gui", help="打开图形界面")
     return parser
 
@@ -380,10 +486,20 @@ def main(argv: list[str] | None = None) -> int:
             return asyncio.run(_preview_or_organize(args, home, execute=True))
         if args.command == "verify":
             return cmd_verify(args, home)
+        if args.command == "rescrape":
+            return asyncio.run(_rescrape(args, home))
+        if args.command == "sources":
+            return asyncio.run(_sources(args, home))
         if args.command == "gui":
             from fc2_organizer_app.gui import run_gui
             return run_gui(home)
     except (SettingsError, EngineError, WorkflowError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    except RuntimeError as exc:
+        from fc2_organizer_app.rescrape import RescrapeError
+        if not isinstance(exc, RescrapeError):
+            raise
         print(f"错误：{exc}", file=sys.stderr)
         return 1
     except OSError as exc:   # G2-11：日志 / 报告 / 配置写入失败等：给出可读信息而不是 traceback

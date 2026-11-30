@@ -1,0 +1,383 @@
+"""批量重刮 / 资料补全（rc3 工作包 C；规格书“扫描、刮削、重刮 … 都必须支持批量”）。
+
+对象：已经按 FFCC 默认布局整理好的媒体库（``<库>/<番号>/<番号>.<ext>``，附属文件 ``<番号>.nfo``、``poster.jpg``、``fanart.jpg``、
+``thumb.jpg``、``extrafanart/``）。
+
+* ``scan_library()`` **只读**：识别已入库影片、现有 NFO / 图片、缺失的附属文件、无法识别番号的影片、不在整理布局中的视频、
+  同号等异常条目。不联网、不写任何文件。
+* ``rescrape()`` 复用现有链路（Phase 3 ``BatchScheduler`` + P4 规划 / 发布 / NFO / 图片获取 / 产物清单），**不建第二套刮削系统**；
+  写入只用 P4-C6 的 ``materialize_artifact``（O_EXCL 临时文件 + 不可替换的发布）：**只创建不存在的文件，绝不覆盖**。
+* 不移动、不改名视频；不改变目录结构；不删除任何文件；已完整的条目不联网直接跳过。
+* “重新获取元数据”模式不覆盖已有 NFO：只在影片旁生成 ``<番号>.nfo.ffcc-candidate[-N]`` 更新候选稿（扩展名不是 ``.nfo``，
+  媒体服务器不会读取），并给出标题等字段的变化摘要；是否替换由用户手工决定。覆盖既有附属文件属于独立安全边界，本版本不提供。
+* 写入期间持有媒体库目录锁（与整理互斥）；停止请求在当前小批（默认 20 个条目）完成后生效。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Callable
+
+from fc2_metadata_core.batch import BatchConfig, BatchScheduler
+from fc2_metadata_core.normalize import normalize_fc2_number
+from fc2_organizer.discovery import DiscoveredMediaItem, discover_media
+from fc2_organizer.images import ImageAcquisitionPolicy, ImageAcquisitionResult
+from fc2_organizer.images.acquisition import acquire_images
+from fc2_organizer.materialization import ArtifactKind, TargetExistsError, materialize_artifact
+from fc2_organizer.materialization.models import ArtifactWriteRequest
+from fc2_organizer.orchestration.models import ItemIssue
+from fc2_organizer.orchestration.stages import (
+    manifest_stage,
+    metadata_outcome,
+    nfo_stage,
+    plan_stage,
+    publication_stage,
+)
+from fc2_organizer.planning import OutputPolicy
+
+from fc2_organizer_app.locks import BusyError, directory_lock
+
+__all__ = ["MODES", "MODE_TEXT", "LibraryEntry", "LibraryScan", "RescrapeOutcome", "RescrapeError",
+           "scan_library", "rescrape", "needs_work", "CANDIDATE_SUFFIX"]
+
+MODES = ("missing", "nfo", "images", "refresh")
+MODE_TEXT = {"missing": "仅补缺失（NFO 与图片，默认）", "nfo": "仅处理 NFO（只补缺失的 NFO）",
+             "images": "仅补充图片（只补缺失的图片）",
+             "refresh": "重新获取元数据（生成 NFO 更新候选稿，不覆盖现有 NFO）"}
+ROLES = ("nfo", "poster", "fanart", "thumb", "extrafanart")
+_MODE_ROLES = {"missing": set(ROLES), "nfo": {"nfo"}, "images": {"poster", "fanart", "thumb", "extrafanart"},
+               "refresh": {"nfo"}}
+_KIND_ROLE = {ArtifactKind.NFO: "nfo", ArtifactKind.POSTER: "poster", ArtifactKind.FANART: "fanart",
+              ArtifactKind.THUMB: "thumb", ArtifactKind.EXTRAFANART: "extrafanart"}
+CANDIDATE_SUFFIX = ".ffcc-candidate"
+CHUNK = 20
+
+
+class RescrapeError(RuntimeError):
+    """用户可读的重刮流程错误（中文）。"""
+
+
+@dataclass(frozen=True)
+class LibraryEntry:
+    index: int
+    media_path: str
+    directory: str
+    number: str | None
+    state: str                     # organized / unrecognized / not_organized / duplicate
+    existing: dict = field(default_factory=dict)   # role -> bool
+    note: str = ""
+
+    @property
+    def missing(self) -> tuple[str, ...]:
+        return tuple(role for role in ROLES if not self.existing.get(role, False)) if self.state == "organized" else ()
+
+    @property
+    def complete(self) -> bool:
+        return self.state == "organized" and not self.missing
+
+
+@dataclass(frozen=True)
+class LibraryScan:
+    root: str
+    entries: tuple[LibraryEntry, ...]
+    issues: int
+
+
+@dataclass
+class RescrapeOutcome:
+    entry: LibraryEntry
+    status_code: str               # SUCCESS / PARTIAL / FAILED / CANCELLED / BLOCKED / NOT_STARTED
+    written: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)       # 已存在未覆盖
+    gaps: list[str] = field(default_factory=list)       # 来源未提供 / 下载失败
+    reason: str = ""
+    candidate: str | None = None
+    changes: list[str] = field(default_factory=list)    # refresh：字段变化摘要
+
+
+STATE_TEXT = {"organized": "已入库", "unrecognized": "无法识别番号", "not_organized": "不在整理布局中",
+              "duplicate": "同号 / 重复"}
+
+
+def _exists(path: str) -> bool:
+    try:
+        os.lstat(path)
+        return True
+    except OSError:
+        return False
+
+
+def _nonempty_dir(path: str) -> bool:
+    try:
+        return os.path.isdir(path) and not os.path.islink(path) and any(True for _ in os.scandir(path))
+    except OSError:
+        return False
+
+
+def _artifact_paths(directory: str, number: str, policy: OutputPolicy) -> dict[str, str]:
+    return {"nfo": os.path.join(directory, number + policy.nfo_extension),
+            "poster": os.path.join(directory, policy.poster_filename),
+            "fanart": os.path.join(directory, policy.fanart_filename),
+            "thumb": os.path.join(directory, policy.thumb_filename),
+            "extrafanart": os.path.join(directory, policy.extrafanart_dirname)}
+
+
+def scan_library(root: str, *, policy: OutputPolicy | None = None,
+                 cancelled: Callable[[], bool] | None = None) -> LibraryScan:
+    """只读扫描（递归）。``cancelled()`` 为真时提前结束，结果中注明未完成（由调用方显示）。"""
+    policy = policy or OutputPolicy()
+    if not root or not os.path.isdir(root):
+        raise RescrapeError("请选择存在的媒体库目录")
+    discovery = discover_media(os.path.abspath(root))
+    raw = []
+    for item in discovery.items:
+        if cancelled is not None and cancelled():
+            break
+        name = os.path.basename(item.source_path)
+        directory = os.path.dirname(item.source_path)
+        number = normalize_fc2_number(name).canonical
+        if number is None:
+            raw.append([item, directory, None, "unrecognized", "文件名中未识别到 FC2 番号"])
+            continue
+        stem = os.path.splitext(name)[0]
+        if os.path.normcase(stem) != os.path.normcase(number) \
+                or os.path.normcase(os.path.basename(directory)) != os.path.normcase(number):
+            raw.append([item, directory, number, "not_organized",
+                        f"不在整理布局中（应为 {number}\\{number}{os.path.splitext(name)[1]}），重刮不处理"])
+            continue
+        raw.append([item, directory, number, "organized", ""])
+    by_number: dict[str, list] = {}
+    for record in raw:
+        if record[2] is not None and record[3] == "organized":
+            by_number.setdefault(record[2], []).append(record)
+    for number, records in by_number.items():
+        if len(records) > 1:
+            for record in records:
+                record[3] = "duplicate"
+                record[4] = f"媒体库中 {number} 出现 {len(records)} 次（同号或多个视频），为避免写错位置不处理"
+    entries = []
+    for index, (item, directory, number, state, note) in enumerate(raw):
+        existing = {}
+        if state == "organized":
+            paths = _artifact_paths(directory, number, policy)
+            existing = {role: _exists(path) for role, path in paths.items() if role != "extrafanart"}
+            existing["extrafanart"] = _nonempty_dir(paths["extrafanart"])
+        entries.append(LibraryEntry(index, item.source_path, directory, number, state, existing, note))
+    return LibraryScan(os.path.abspath(root), tuple(entries), len(discovery.issues))
+
+
+def needs_work(entry: LibraryEntry, mode: str) -> bool:
+    if entry.state != "organized":
+        return False
+    if mode == "refresh":
+        return True
+    return bool(set(entry.missing) & _MODE_ROLES[mode])
+
+
+_TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+
+
+def _field_changes(old_nfo: str | None, new_nfo: str) -> list[str]:
+    if old_nfo is None:
+        return ["现有 NFO 不存在"]
+    changes = []
+    for tag in ("title", "studio", "premiered", "plot"):
+        pattern = re.compile(rf"<{tag}>(.*?)</{tag}>", re.S)
+        old = pattern.search(old_nfo)
+        new = pattern.search(new_nfo)
+        old_value = old.group(1).strip() if old else ""
+        new_value = new.group(1).strip() if new else ""
+        if old_value != new_value:
+            changes.append(f"{tag}：{old_value[:40] or '（空）'} → {new_value[:40] or '（空）'}")
+    return changes or ["与现有 NFO 的标题 / 片商 / 日期 / 简介相同"]
+
+
+def _read_text(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read(1_000_000)
+    except OSError:
+        return None
+
+
+def _write_candidate(path: str, content: bytes) -> str:
+    """在 ``<番号>.nfo.ffcc-candidate`` 处写候选稿；已存在则依次尝试 ``-2`` ``-3`` …（从不覆盖）。"""
+    for attempt in range(1, 100):
+        target = path + CANDIDATE_SUFFIX + ("" if attempt == 1 else f"-{attempt}")
+        try:
+            materialize_artifact(ArtifactWriteRequest(ArtifactKind.NFO, target, content))
+            return target
+        except TargetExistsError:
+            continue
+    raise RescrapeError("更新候选稿文件名已用尽")
+
+
+def _media_item(entry: LibraryEntry) -> DiscoveredMediaItem:
+    name = os.path.basename(entry.media_path)
+    try:
+        size = os.path.getsize(entry.media_path)
+    except OSError:
+        size = 0
+    return DiscoveredMediaItem(index=entry.index, source_path=entry.media_path, relative_path=name,
+                               extension=os.path.splitext(name)[1].lower(), size=size)
+
+
+def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisitionResult | None,
+           policy: OutputPolicy, image_error: bool = False) -> RescrapeOutcome:
+    """规划 → 发布 → NFO → 产物清单 → 只写缺失文件（同步，工作线程中执行）。"""
+    outcome = RescrapeOutcome(entry, "SUCCESS")
+    plan = plan_stage(_media_item(entry), entry.number, aggregation,
+                      os.path.dirname(entry.directory), policy)
+    if type(plan) is ItemIssue:
+        outcome.status_code, outcome.reason = "FAILED", "无法生成计划（元数据不满足要求）"
+        return outcome
+    if os.path.normcase(plan.target_directory.absolute_path) != os.path.normcase(entry.directory):
+        outcome.status_code, outcome.reason = "BLOCKED", "计划目录与现有目录不一致，未写入"
+        return outcome
+    record = publication_stage(plan, aggregation)
+    if type(record) is ItemIssue:
+        outcome.status_code, outcome.reason = "FAILED", "元数据不满足发布要求（可能是番号不符的错误作品数据）"
+        return outcome
+    nfo_text = nfo_stage(record)
+    if type(nfo_text) is ItemIssue:
+        outcome.status_code, outcome.reason = "FAILED", "NFO 生成失败"
+        return outcome
+    requests = manifest_stage(plan, nfo_text, images if images is not None else ImageAcquisitionResult())
+    if type(requests) is ItemIssue:
+        outcome.status_code, outcome.reason = "FAILED", "产物清单校验失败"
+        return outcome
+    wanted = set(entry.missing) & _MODE_ROLES[mode]
+    offered = {_KIND_ROLE[r.kind] for r in requests}
+    nfo_request = next(r for r in requests if r.kind is ArtifactKind.NFO)
+    if mode == "refresh":
+        if entry.existing.get("nfo"):
+            old = _read_text(nfo_request.target_path)
+            outcome.changes = _field_changes(old, nfo_text)
+            outcome.candidate = _write_candidate(nfo_request.target_path, nfo_request.content)
+            outcome.written.append(outcome.candidate)
+            return outcome
+        wanted = {"nfo"}
+    extrafanart_dir = plan.extrafanart_directory.absolute_path
+    if "extrafanart" in wanted and "extrafanart" in offered and not _exists(extrafanart_dir):
+        try:
+            os.mkdir(extrafanart_dir)
+        except FileExistsError:
+            wanted.discard("extrafanart")
+            outcome.kept.append(extrafanart_dir)
+        except OSError as exc:
+            wanted.discard("extrafanart")
+            outcome.gaps.append(f"extrafanart 目录无法创建（{exc.strerror or type(exc).__name__}）")
+    elif "extrafanart" in wanted and _exists(extrafanart_dir):
+        wanted.discard("extrafanart")      # 已有（空）目录：不往用户的目录里混入文件
+        outcome.kept.append(extrafanart_dir)
+    failures = 0
+    for request in requests:
+        role = _KIND_ROLE[request.kind]
+        if role not in wanted:
+            continue
+        try:
+            materialize_artifact(request)
+            outcome.written.append(request.target_path)
+        except TargetExistsError:
+            outcome.kept.append(request.target_path)      # 在扫描之后出现：保留，不覆盖
+        except Exception as exc:  # noqa: BLE001 - 单个文件失败不影响其它文件 / 条目
+            failures += 1
+            outcome.gaps.append(f"{os.path.basename(request.target_path)} 写入失败（{type(exc).__name__}）")
+    failed_roles = {f.role.value for f in (images.failures if images is not None else ())}
+    not_offered = wanted - offered
+    download_failed = {role for role in not_offered if role in failed_roles or (image_error and role != "nfo")}
+    for role in sorted(not_offered):
+        outcome.gaps.append(f"{role} 下载失败" if role in download_failed else f"来源未提供 {role}")
+    if outcome.written:
+        outcome.status_code = "PARTIAL" if failures or not_offered else "SUCCESS"
+    elif failures or download_failed:
+        outcome.status_code, outcome.reason = "FAILED", "没有写入任何文件（写入或下载失败）"
+    elif not_offered:
+        outcome.status_code, outcome.reason = "NOT_STARTED", "来源没有提供所缺的资料，没有可补的文件"
+    elif outcome.kept:
+        outcome.status_code, outcome.reason = "NOT_STARTED", "需要补的文件在扫描之后已经出现，未覆盖"
+    else:
+        outcome.status_code, outcome.reason = "NOT_STARTED", "无需处理"
+    return outcome
+
+
+async def rescrape(scan_entries, *, engine, image_client, mode: str = "missing",
+                   selected: set[int] | None = None, max_in_flight: int = 4,
+                   stop: threading.Event | None = None,
+                   progress: Callable[[int, int], None] | None = None,
+                   policy: OutputPolicy | None = None, library_root: str | None = None) -> list[RescrapeOutcome]:
+    """按 ``mode`` 处理条目（``selected`` = 只处理这些 ``LibraryEntry.index``）。返回每个条目的结果（同输入顺序）。"""
+    if mode not in MODES:
+        raise RescrapeError("未知的重刮模式")
+    policy = policy or OutputPolicy()
+    stop = stop or threading.Event()
+    entries = [e for e in scan_entries if selected is None or e.index in selected]
+    results: dict[int, RescrapeOutcome] = {}
+    work: list[LibraryEntry] = []
+    for entry in entries:
+        if entry.state != "organized":
+            results[entry.index] = RescrapeOutcome(entry, "BLOCKED", reason=entry.note)
+        elif not needs_work(entry, mode):
+            results[entry.index] = RescrapeOutcome(entry, "NOT_STARTED", reason="已完整，无需处理（未联网）")
+        else:
+            work.append(entry)
+    root = library_root or (os.path.commonpath([e.directory for e in work]) if work else None)
+    if work:
+        try:
+            lock = directory_lock(root, purpose="写入")
+            lock.__enter__()
+        except BusyError as exc:
+            raise RescrapeError(str(exc)) from None
+        try:
+            scheduler = BatchScheduler(engine, BatchConfig(max_in_flight_items=max_in_flight))
+            image_policy = ImageAcquisitionPolicy()
+            done = 0
+            for start in range(0, len(work), CHUNK):
+                chunk = work[start:start + CHUNK]
+                if stop.is_set():
+                    for entry in work[start:]:
+                        results[entry.index] = RescrapeOutcome(entry, "CANCELLED", reason="用户停止（未处理）")
+                    break
+                batch = await scheduler.run(tuple(e.number for e in chunk))
+                for entry, metadata in zip(chunk, batch.items):
+                    aggregation = metadata_outcome(metadata)
+                    if type(aggregation) is ItemIssue:
+                        results[entry.index] = RescrapeOutcome(entry, "FAILED", reason="所有来源都未取得元数据（可稍后重试）")
+                        continue
+                    images = None
+                    image_error = False
+                    needs_images = mode in ("missing", "images") and bool(
+                        set(entry.missing) & {"poster", "fanart", "thumb", "extrafanart"})
+                    if needs_images:
+                        plan = plan_stage(_media_item(entry), entry.number, aggregation,
+                                          os.path.dirname(entry.directory), policy)
+                        record = publication_stage(plan, aggregation) if type(plan) is not ItemIssue else plan
+                        if type(record) is not ItemIssue:
+                            try:
+                                images = await acquire_images(record, image_client, policy=image_policy)
+                            except Exception:  # noqa: BLE001 - 图片失败只影响本条的图片（_apply 中报告缺口）
+                                images, image_error = None, True
+                    results[entry.index] = await asyncio.to_thread(_apply, entry, aggregation, mode, images, policy,
+                                                                    image_error)
+                done += len(chunk)
+                if progress is not None:
+                    progress(done, len(work))
+        finally:
+            lock.__exit__(None, None, None)
+    return [results[e.index] for e in entries]
+
+
+def summarize(outcomes: list[RescrapeOutcome]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for outcome in outcomes:
+        counts[outcome.status_code] = counts.get(outcome.status_code, 0) + 1
+    return counts
+
+
+def stamp() -> str:
+    return time.strftime("%Y%m%d-%H%M%S")

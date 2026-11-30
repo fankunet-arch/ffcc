@@ -3,7 +3,10 @@
 归属规则（只在能唯一确定时归属，绝不猜测）：
 * 只看视频源文件**所在目录**（不递归）中的、扩展名属于 ``SUBTITLE_EXTENSIONS`` 的常规文件（链接 / 特殊文件被 P4 ``snapshot`` 拒绝）；
 * 字幕文件名必须是 ``<视频主名><后缀>``，后缀是 ``.<ext>`` 或 ``.<语言等标记>.<ext>``（大小写不敏感比较主名）；
+  rc3：标记必须由白名单内的记号组成（语言代码 ``zh`` / ``chs`` / ``zh-CN``、``forced`` / ``sdh`` 等、两位以内的数字、
+  “简体 / 繁体 / 中字 / 双语”等中文标记，最多 4 段）；不符合者不归属，报告“标记无法识别”；
 * 同一字幕能匹配多个视频时取**主名最长**者；主名最长者不唯一（例如 ``a.mp4`` 与 ``a.mkv``）⇒ **不归属**，报告为歧义；
+  rc3：竞争者是目录中**全部**常见视频文件（不只是本批条目）；最长者是不在本批的视频 ⇒ 不归属并报告原因；
 * 目标名 = 目标媒体文件的主名 + 原后缀（保留 ``.zh.srt`` 这类语言标记）。
 
 执行（只在该影片 P4 执行结果为 SUCCESS 之后）：
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import PurePath
@@ -35,6 +39,8 @@ __all__ = [
     "CompanionStatus",
     "CompanionPlan",
     "CompanionOutcome",
+    "CompanionScan",
+    "scan_companions",
     "find_companions",
     "plan_companions",
     "move_companion",
@@ -86,43 +92,114 @@ def _split_name(name: str) -> tuple[str, str]:
     return stem, ext
 
 
-def find_companions(video_paths: list[str]) -> tuple[dict[str, list[tuple[str, str]]], list[str]]:
-    """返回 ``({视频路径: [(字幕路径, 后缀)]}, [歧义字幕路径])``。只读：只列目录、不打开文件。"""
+# rc3（EL-029）：归属竞争者 = 目录中所有常见视频文件（不只是本批条目），这样失败子集重试、未被扫描的同名视频都不会让
+# 原本有歧义的字幕变成“唯一归属”。范围宽于扫描默认扩展名：宁可多一个竞争者而不归属，也不错判。
+COMPETING_VIDEO_EXTENSIONS = frozenset({
+    ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".m4v", ".ts", ".rmvb", ".rm", ".flv", ".webm", ".mpg", ".mpeg",
+    ".m2ts", ".mts", ".3gp", ".f4v", ".vob", ".divx", ".asf", ".ogv", ".m2v", ".mpe", ".iso"})
+MAX_TAG_TOKENS = 4
+# rc3（EL-030）：字幕名中视频主名与扩展名之间的部分只接受这些简单、可验证的标记；其它一律不归属并报告原因。
+_LANGUAGE_TOKEN = re.compile(r"[a-z]{2,3}(?:[-_][a-z0-9]{2,8}){0,2}", re.IGNORECASE)
+_FLAG_TOKENS = frozenset({"forced", "sdh", "cc", "hi", "default", "full", "signs", "songs", "commentary"})
+_CJK_TOKENS = frozenset({
+    "简体", "繁体", "简中", "繁中", "简繁", "中文", "中字", "中英", "中日", "双语", "简日", "繁日", "简英", "繁英", "日文", "日语",
+    "英文", "英语", "简体中文", "繁体中文", "中日双语", "中英双语", "简日双语", "繁日双语", "简繁双语"})
+
+UNATTRIBUTED_TAG = "字幕名中的标记无法识别为语言 / 字幕标记，未自动移动"
+UNATTRIBUTED_OUTSIDE = "目录中还有同名的其它视频（未参与本批整理），无法确定归属，未自动移动"
+
+
+def _tag_ok(middle: str) -> bool:
+    """``middle`` 是字幕名去掉视频主名与扩展名后剩下的部分（空，或以 ``.`` 开头）。"""
+    if middle == "":
+        return True
+    if len(middle) > MAX_MIDDLE_LENGTH or not middle.startswith(".") or any(ch in middle for ch in "\\/"):
+        return False
+    tokens = middle[1:].split(".")
+    if not 1 <= len(tokens) <= MAX_TAG_TOKENS:
+        return False
+    for token in tokens:
+        if token.lower() in _FLAG_TOKENS or token in _CJK_TOKENS or (token.isdigit() and len(token) <= 2):
+            continue
+        if not _LANGUAGE_TOKEN.fullmatch(token):
+            return False
+    return True
+
+
+@dataclass(frozen=True, slots=True)
+class CompanionScan:
+    found: dict[str, list[tuple[str, str]]]
+    ambiguous: list[str]
+    unattributed: list[tuple[str, str]]      # (字幕路径, 原因)：以某个本批视频主名开头但不能归属
+
+
+def scan_companions(video_paths: list[str]) -> CompanionScan:
+    """只读：只列目录、不打开文件。归属规则见模块说明；rc3 起竞争者包含目录中的全部视频文件，标记须通过白名单。"""
     by_dir: dict[str, list[str]] = {}
     for video in video_paths:
         by_dir.setdefault(os.path.dirname(video), []).append(video)
     found: dict[str, list[tuple[str, str]]] = {v: [] for v in video_paths}
     ambiguous: list[str] = []
+    unattributed: list[tuple[str, str]] = []
     for directory, videos in sorted(by_dir.items()):
         names = _fs.list_names(directory)
         if isinstance(names, OSError):
             continue
-        stems = [(_split_name(os.path.basename(v))[0], v) for v in videos]
+        batch = {os.path.normcase(os.path.join(directory, os.path.basename(v))): v for v in videos}
+        # 主名（小写）→ 目录中该主名的全部视频（含不在本批的）
+        stems: dict[str, list[tuple[str, str]]] = {}
+        for name in names:
+            stem, ext = _split_name(name)
+            if ext.lower() in COMPETING_VIDEO_EXTENSIONS:
+                stems.setdefault(stem.lower(), []).append((stem, os.path.join(directory, name)))
+        for video in videos:   # 本批视频总在竞争者中（即使目录列表与扫描时不同）
+            stem = _split_name(os.path.basename(video))[0]
+            entries = stems.setdefault(stem.lower(), [])
+            if not any(os.path.normcase(p) == os.path.normcase(video) for _s, p in entries):
+                entries.append((stem, video))
+        batch_stems = {_split_name(os.path.basename(v))[0].lower() for v in videos}
         for name in sorted(names):
             stem_ext = _split_name(name)
             if stem_ext[1].lower() not in SUBTITLE_EXTENSIONS:
                 continue
-            lowered = name.lower()
             matches = []
-            for stem, video in stems:
-                prefix = stem.lower()
-                if not lowered.startswith(prefix + "."):
+            prefixed_by_batch = False
+            for prefix, entries in stems.items():
+                original = entries[0][0]
+                size = len(original)
+                # 按原始主名长度切分（lower() 可能改变个别非 ASCII 字符的长度）
+                if len(name) <= size or name[size] != "." or name[:size].lower() != prefix:
                     continue
-                suffix = name[len(stem):]
-                middle = suffix[: -len(stem_ext[1])]
-                if len(middle) > MAX_MIDDLE_LENGTH or any(ch in middle for ch in "\\/"):
+                prefixed_by_batch = prefixed_by_batch or prefix in batch_stems
+                suffix = name[size:]
+                if not _tag_ok(suffix[: -len(stem_ext[1])]):
                     continue
-                matches.append((len(stem), video, suffix))
+                matches.append((len(prefix), entries, suffix))
+            path = os.path.join(directory, name)
             if not matches:
+                if prefixed_by_batch:
+                    unattributed.append((path, UNATTRIBUTED_TAG))
                 continue
             longest = max(m[0] for m in matches)
             winners = [m for m in matches if m[0] == longest]
-            path = os.path.join(directory, name)
-            if len(winners) != 1:
-                ambiguous.append(path)
+            owners = [p for m in winners for _s, p in m[1]]
+            if len(owners) != 1:
+                if any(os.path.normcase(p) in batch for p in owners):
+                    ambiguous.append(path)
                 continue
-            found[winners[0][1]].append((path, winners[0][2]))
-    return found, ambiguous
+            owner = batch.get(os.path.normcase(owners[0]))
+            if owner is None:
+                if prefixed_by_batch:
+                    unattributed.append((path, UNATTRIBUTED_OUTSIDE))
+                continue
+            found[owner].append((path, winners[0][2]))
+    return CompanionScan(found, ambiguous, unattributed)
+
+
+def find_companions(video_paths: list[str]) -> tuple[dict[str, list[tuple[str, str]]], list[str]]:
+    """兼容接口：返回 ``({视频路径: [(字幕路径, 后缀)]}, [歧义字幕路径])``。"""
+    scan = scan_companions(video_paths)
+    return scan.found, scan.ambiguous
 
 
 def plan_companions(item_index: int, target_media_path: str, companions: list[tuple[str, str]]) -> tuple[list[CompanionPlan], list[str]]:

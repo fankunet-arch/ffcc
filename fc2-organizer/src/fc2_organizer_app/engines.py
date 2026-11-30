@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import os
+import time
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -18,7 +21,9 @@ from fc2_metadata_core.sources.adapters import build_default_registry
 
 from fc2_organizer_app.settings import AppSettings, SettingsError, read_token
 
-__all__ = ["EngineError", "ProgressEngine", "EngineBundle", "build_engine"]
+__all__ = ["EngineError", "ProgressEngine", "EngineBundle", "build_engine", "SourceTestResult", "classify_source_result",
+           "run_source_test", "load_source_tests", "record_source_test", "seconds_until_retest", "default_source_url",
+           "SOURCE_TEST_NUMBER", "SOURCE_TEST_MIN_INTERVAL", "VERDICT_TEXT"]
 
 
 class EngineError(RuntimeError):
@@ -123,3 +128,125 @@ def build_engine(settings: AppSettings, home: Path | None = None) -> EngineBundl
     if settings.metadata_mode == "amane":
         return _amane(settings, home)
     return _builtin(settings)
+
+
+# ---------------------------------------------------------------- rc3 D01 / D02：来源可用性测试（单来源、低频）
+
+SOURCE_TEST_NUMBER = "FC2-1042815"     # Phase 2 冻结探针集 / 50-ID 回归集中的第一个番号
+SOURCE_TEST_MIN_INTERVAL = 60.0        # 同一来源两次测试之间的最短间隔（秒）：不做高频无意义探测
+SOURCE_TESTS_FILE = "source_tests.json"
+
+VERDICT_TEXT = {
+    "ok": "可正常访问",
+    "incomplete": "可访问，但返回数据不完整（缺标题或图片）",
+    "not_found": "可访问，但没有该测试作品",
+    "restricted": "访问受限（被拦截 / 限流 / 熔断）",
+    "timeout": "超时",
+    "network": "无法连接（网络 / DNS / TLS / 服务器错误）",
+    "parse": "解析失败（网站结构可能已变化）",
+    "invalid": "返回数据不符合要求",
+    "error": "测试未能完成",
+}
+
+
+@dataclass(frozen=True)
+class SourceTestResult:
+    source_id: str
+    verdict: str            # VERDICT_TEXT 的键
+    detail: str             # 结构化原因（状态 / 错误类别），不含响应正文
+    tested_at: float
+    elapsed_ms: float
+
+    @property
+    def text(self) -> str:
+        return VERDICT_TEXT.get(self.verdict, self.verdict)
+
+
+def classify_source_result(source_result) -> tuple[str, str]:
+    """把一个 ``SourceResult`` 归入用户可读的类别。只看结构化的状态 / 错误类别，不看任何文本。"""
+    status = source_result.status.value
+    kind = source_result.error_kind.value if source_result.error_kind is not None else ""
+    detail = status + (f"/{kind}" if kind else "")
+    if status == "success":
+        meta = source_result.metadata
+        complete = bool(getattr(meta, "title", None)) and bool(getattr(meta, "poster_urls", ()) or
+                                                               getattr(meta, "fanart_urls", ()))
+        return ("ok" if complete else "incomplete"), detail
+    if status == "not_found":
+        return "not_found", detail
+    if status in ("blocked", "rate_limited") or kind == "circuit_open":
+        return "restricted", detail
+    if kind in ("timeout", "source_deadline"):
+        return "timeout", detail
+    if status == "network_error":
+        return "network", detail
+    if status == "parse_error" or kind == "decode_error":
+        return "parse", detail
+    return "invalid", detail
+
+
+def default_source_url(source_id: str) -> str:
+    try:
+        adapter = build_default_registry().create(source_id)
+        return str(getattr(adapter, "default_base_url", "") or getattr(adapter, "base_url", "") or "")
+    except Exception:  # noqa: BLE001 - 只用于界面显示
+        return ""
+
+
+async def run_source_test(settings: AppSettings, source_id: str, *, number: str = SOURCE_TEST_NUMBER,
+                          engine_factory=None) -> SourceTestResult:
+    """只启用 ``source_id`` 一个来源，用现有 Core 引擎（含资源控制 / 熔断 / 超时）查询一个已知番号。"""
+    started = time.monotonic()
+    by_id = {s.source_id: s for s in settings.sources}
+    if source_id not in by_id:
+        return SourceTestResult(source_id, "error", "unknown_source", time.time(), 0.0)
+    config = AggregationConfig.create(
+        sources=[SourceConfig(source_id=s.source_id, enabled=(s.source_id == source_id), base_url=s.base_url,
+                              deadline_seconds=settings.source_deadline_seconds) for s in settings.sources],
+        max_concurrency=DEFAULT_MAX_CONCURRENCY)
+    transport = None
+    try:
+        if engine_factory is not None:
+            engine = engine_factory(config)
+        else:
+            transport = HttpxTransport()
+            engine = MultiSourceEngine(config, build_default_registry(), transport, governor=SourceResourceGovernor())
+        result = await engine.aggregate(number)
+        match = next((r for r in result.source_results if r.source_id == source_id), None)
+        if match is None:
+            verdict, detail = "error", "no_source_result"
+        else:
+            verdict, detail = classify_source_result(match)
+    except Exception as exc:  # noqa: BLE001 - 测试失败只影响本次测试，只记录类名
+        verdict, detail = "error", type(exc).__name__
+    finally:
+        if transport is not None:
+            await transport.aclose()
+    return SourceTestResult(source_id, verdict, detail, time.time(), (time.monotonic() - started) * 1000)
+
+
+def load_source_tests(home: Path) -> dict[str, SourceTestResult]:
+    try:
+        data = json.loads((home / SOURCE_TESTS_FILE).read_text(encoding="utf-8"))
+        return {k: SourceTestResult(**v) for k, v in data.items() if isinstance(v, dict)}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def record_source_test(home: Path, result: SourceTestResult) -> None:
+    tests = load_source_tests(home)
+    tests[result.source_id] = result
+    home.mkdir(parents=True, exist_ok=True)
+    path = home / SOURCE_TESTS_FILE
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps({k: asdict(v) for k, v in tests.items()}, ensure_ascii=False, indent=1),
+                         encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def seconds_until_retest(home: Path, source_id: str, now: float | None = None) -> float:
+    last = load_source_tests(home).get(source_id)
+    if last is None:
+        return 0.0
+    remaining = SOURCE_TEST_MIN_INTERVAL - ((now if now is not None else time.time()) - last.tested_at)
+    return max(0.0, remaining)
