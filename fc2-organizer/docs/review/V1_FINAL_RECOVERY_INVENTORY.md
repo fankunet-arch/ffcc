@@ -41,6 +41,6 @@
 依赖     : httpx 0.27.2 / httpcore 1.0.9 / anyio 4.16.0 / h11 0.16.0 / sniffio 1.3.1 / pytest 9.2.0
 命令     : python -m pytest -q -p no:cacheprovider --ignore=tests/amane_compat --continue-on-collection-errors
 结果     : 11 failed, 8387 passed, 41 skipped, 1 error in 386.41s
-红项根因 : EL-003（10 + 1）、EL-004（1）、EL-005（1）——均为测试 / 环境问题，生产行为评估见台账
+红项根因 : EL-003（9 FAIL + 1 收集错误；初版误记 10 + 1，G0-13 更正）、EL-004（1）、EL-005（1）——均为测试 / 环境问题，生产行为评估见台账
 未运行   : tests/amane_compat（需要真实宿主；在 B3 中执行）
 ```

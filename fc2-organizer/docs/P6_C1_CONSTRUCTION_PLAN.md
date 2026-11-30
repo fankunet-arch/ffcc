@@ -1,5 +1,9 @@
 # P6-C1 施工计划 —— Amane 真实批量集成与批量收尾（Real Amane Batch Integration & Closure）
 
+> **V1.0 最终合同状态指针（2026-11-30，FFCC-FINAL-20261130；G0-12 / R5-R5-04）**：本文件下方的状态块与“唯一规范”表述是 R5-R5 时点的**历史文本**。
+> 现行设计 = 本文件 + `docs/specifications/PHASE6_C1_DESIGN_R6_REVISION.md`（Design-R6）+ `docs/specifications/PHASE6_C1_DESIGN_R6_1_DELTA.md`（Design-R6.1，逐条列出被改写条款）；
+> G0 复核记录：`docs/review/G0_R6_INDEPENDENT_REVIEW.md`（R6：FAIL）及其后的 delta 复核。Design Accepted Head、S1 授权等实时状态只以 `docs/review/` 下的 G0 / HANDOFF 记录为准。
+
 ```text
 Governance Mode                    : ACCELERATED v2
 Governance Authority               : docs/PROJECT_GOVERNANCE_ACCELERATION.md @ 3b9d39e9adbcc8a009707486eebbb8736a5b1c4d
