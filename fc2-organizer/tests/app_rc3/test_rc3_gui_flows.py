@@ -244,3 +244,17 @@ def test_d01_source_test_respects_min_interval_and_records_result(tmp_path, monk
         dialog.top.destroy()
     finally:
         close(root, app)
+
+
+def test_f04_gui_can_clear_the_saved_token_like_the_cli(tmp_path, monkeypatch):
+    from fc2_organizer_app.settings import read_token, write_token
+    lab = Lab(tmp_path, [success_film("a", "FC2-PPV-1300091.mp4", "FC2-1300091")])
+    write_token("gui-token-1", lab.home)
+    gui, root, app, _dialogs = make_app(monkeypatch, lab)
+    try:
+        dialog = gui.SettingsDialog(app)
+        dialog.clear_token()
+        assert read_token(lab.home) is None
+        dialog.top.destroy()
+    finally:
+        close(root, app)

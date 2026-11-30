@@ -54,6 +54,7 @@ from fc2_organizer_app.settings import (
     METADATA_MODES,
     SettingsError,
     SourceSetting,
+    clear_token,
     load_settings,
     read_token,
     save_settings,
@@ -1004,7 +1005,10 @@ class SettingsDialog:
         ttk.Entry(frame, textvariable=self.url, width=40).grid(row=2, column=1, sticky="w")
         ttk.Label(frame, text="Amane token").grid(row=3, column=0, sticky="w")
         ttk.Entry(frame, textvariable=self.token, show="•", width=40).grid(row=3, column=1, sticky="w")
-        ttk.Label(frame, text="（留空 = 不修改已保存的 token）", style="Muted.TLabel").grid(row=3, column=2, sticky="w")
+        token_box = ttk.Frame(frame)
+        token_box.grid(row=3, column=2, sticky="w")
+        ttk.Label(token_box, text="（留空 = 不修改已保存的 token）", style="Muted.TLabel").pack(side="left")
+        ttk.Button(token_box, text="清除已保存的 token", command=self.clear_token).pack(side="left", padx=6)
         ttk.Checkbutton(frame, text="我知道：经 Amane 刮削会把结果写入 Amane 的元数据库", variable=self.ack).grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 10))
 
@@ -1055,6 +1059,19 @@ class SettingsDialog:
                        max_in_flight_items=int(self.concurrency.get()),
                        source_deadline_seconds=float(self.deadline.get()),
                        preview_batch_size=int(self.batch.get())).validated()
+
+    def clear_token(self) -> None:
+        """F04：与命令行 ``ffcc config --clear-token`` 相同：删除本机保存的 Amane token（加密或旧版明文）。"""
+        if not messagebox.askyesno("设置", "删除本机保存的 Amane token？", parent=self.top):
+            return
+        try:
+            clear_token(self.app.home)
+        except OSError as exc:
+            messagebox.showerror("设置", f"无法删除（{exc.strerror or type(exc).__name__}）", parent=self.top)
+            return
+        self.token.set("")
+        self.app._refresh_mode()
+        messagebox.showinfo("设置", "已删除保存的 Amane token。", parent=self.top)
 
     def test_enabled(self) -> None:
         self.test([sid for sid, (enabled, _u, _r) in self.source_rows.items() if enabled.get()])
