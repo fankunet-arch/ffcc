@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -63,10 +64,15 @@ def test_translated_message_is_bounded_and_secret_free():
 
 
 def _run(script: str) -> subprocess.CompletedProcess[str]:
+    # EL-021② / FFCC-RC3 F01（Owner 合同授权的 test-only 修复）：子进程输出编码原来取决于外部环境
+    # （继承 PYTHONIOENCODING=utf-8 时子进程写 UTF-8，父进程却按区域设置 cp936 解码 → UnicodeDecodeError）。
+    # 固定子进程写 UTF-8、父进程按 UTF-8 解码；断言内容不变。
     return subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         cwd=str(ADAPTERS_ROOT),
         timeout=60,
     )

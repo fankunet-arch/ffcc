@@ -38,6 +38,32 @@
 | EL-023 | 程序（中断语义）/ 需求面遗漏 | G2 独立审核 | G2 FAIL：中断后核验把未完成报告为完成；取消令牌从未交给 P4；标记已核验无效等 | FIXED（G2 delta：G2-01/03/05/08/09/10 CLOSED；其余见 EL-025） |
 | EL-024 | 部署（安装所有权）/ 发布物 | G3 独立审核 | G3 FAIL：安装 / 卸载可删除自定义目录中的用户文件；不可复现构建；许可证缺失等 | FIXED（G3 delta PASS WITH CONDITIONS：G3-01 CLOSED；条件项见 EL-025） |
 | EL-025 | 程序（我方修复引入）/ 部署 | G2 / G3 delta | 我方修复引入的新问题：clean_incomplete 按名称删除用户文件（P1）；PARTIAL 时移动字幕阻断续传（P2）；关窗在字幕阶段不等待；卸载遇空临时目录出错 | FIXED-UNVERIFIED（审核者原脚本复跑通过；待第二轮 delta） |
+| EL-026 | 审核轮次 | G1 / G2 / G3 delta | 第二轮 delta（G1 delta PASS WITH CONDITIONS；G2 delta2 PASS WITH CONDITIONS；G3 delta2 PASS） | 见正文（rc2 已登记） |
+| EL-027 | 工具缺陷 | rc2 发布后核对 | 发布构建器静默遗漏证据目录 | FIXED（rc2）；rc3 F02 加强为“必需证据非空且与仓库字节一致”（EL-050），待 rc3 独立复核 |
+| EL-028 | 程序（集成：预览对象生命周期） | RC3 A 复查 | 预览与界面目录 / 配置不绑定：改目录后仍按旧预览整理到旧库；新预览失败后旧预览仍可执行（P1） | FIXED-UNVERIFIED |
+| EL-029 | 程序（字幕归属范围） | RC3 A 复查 | 字幕归属只与本批视频竞争，目录中未参与本批的同名视频被忽略（P2） | FIXED-UNVERIFIED |
+| EL-030 | 需求理解（标记规则过宽） | RC3 A 复查 | 任意 ≤32 字符中间段被当作语言标记，其它作品的字幕可被移动（P2） | FIXED-UNVERIFIED |
+| EL-031 | 程序（文件身份） | RC3 A 复查 | 中断核验只比对大小，同大小替换报告为已完成（P2） | FIXED-UNVERIFIED |
+| EL-032 | 程序（会话归属判断） | RC3 A 复查 | 本进程放弃的未完成记录在本次运行中无法核验（与界面提示矛盾）（P2） | FIXED-UNVERIFIED |
+| EL-033 | 程序（恢复动作守卫） | RC3 A 复查 | mark_reviewed 可标记另一个运行中窗口可续传的记录（P2） | FIXED-UNVERIFIED |
+| EL-034 | 程序（路径别名） | RC3 A 复查 | 清理沿 junction 删除其它位置的本软件临时文件（P2） | FIXED-UNVERIFIED |
+| EL-035 | 需求遗漏（多实例） | RC3 A 复查 | 没有多实例互斥（P2） | FIXED-UNVERIFIED |
+| EL-036 | 程序（输入校验） | RC3 A 复查 | 形状非法的执行记录使列表 / 核验崩溃（P2） | FIXED-UNVERIFIED |
+| EL-037 | 需求遗漏（统计口径） | RC3 A 复查 | 状态不统一；来源提供的图片下载失败仍报成功；缺口不可读（P2） | FIXED-UNVERIFIED |
+| EL-038 | 需求遗漏（重试路径） | RC3 A 复查 | 第一轮没有可整理条目时没有重试入口（P2） | FIXED-UNVERIFIED |
+| EL-039 | 需求遗漏（规格书 P0） | RC3 A 复查 | 已入库作品批量重刮 / 资料补全不存在（P1） | FIXED-UNVERIFIED（新功能） |
+| EL-040 | 需求遗漏 | RC3 A 复查 | GUI 来源管理只有启用 / 停用（P2） | FIXED-UNVERIFIED |
+| EL-041 | 程序（线程模型） / 需求遗漏 | RC3 A 复查 | GUI 同步扫描冻结窗口；扫描 / 元数据阶段不能停止（P2） | FIXED-UNVERIFIED |
+| EL-042 | 程序（报告） | RC3 A 复查 | 同秒导出覆盖；CSV 公式注入；报告保存失败显示为未预期错误（P3） | FIXED-UNVERIFIED |
+| EL-043 | 集成（规模上限） | RC3 G02 | 超过 2000 个媒体文件时预览整批失败（P1） | FIXED-UNVERIFIED |
+| EL-044 | 需求理解（番号歧义） | RC3 F03 | 文件名含两个不同番号时按第一个整理（P3） | FIXED-UNVERIFIED |
+| EL-045 | 流程（我方） | RC3 基线 | 第一次基线全量回归与我方改动并行，工作区不干净，3 个范围门测试失败；结果作废并在干净分离检出上重跑 | CLOSED（重跑结果 9175 / 41 / 1） |
+| EL-046 | 测试方法（我方，红孪生检出） | RC3 红孪生 | 3 个新测试是假绿：M02（目录绑定掩盖丢弃旧预览）、M09（只补缺失时覆盖不可区分）、M11（固定列号落到空列） | FIXED（测试改为针对真实机制；13/13 红孪生有效） |
+| EL-047 | 测试设计 / 程序（我方修复中的错误） | RC3 开发自测 | 修复过程中的我方错误：重刮状态判定首稿混乱；来源测试把只提供 thumb 的来源判为“不完整”；两个测试场景设计错误（预建目标目录、未记录提示语）；截图脚本改变 DPI 感知 | FIXED |
+| EL-048 | 程序（界面） | RC3 实际截图 | 整理结果表下方仍显示预览阶段的选中详情（P3） | FIXED-UNVERIFIED |
+| EL-049 | 环境（复现条件） | RC3 F01 | EL-021② 只在继承 PYTHONIOENCODING=utf-8 且未开 UTF-8 模式时复现 | FIXED（test-only，三种环境均通过） |
+| EL-050 | 工具缺陷 | RC3 F02 | 构建器必需证据只检查存在，空目录 / 部分复制不失败（P3） | FIXED-UNVERIFIED |
+| EL-051 | 安全改进（非缺陷） | RC3 F04 | Amane token 磁盘明文 → DPAPI 加密 + 迁移；GUI 增加清除 | FIXED-UNVERIFIED（OD-1 / OD-10 不因此改变） |
 
 ---
 
@@ -329,3 +355,133 @@
 * **修复**：344dc2d——证据目录整体随包；必需证据清单缺任何一项即构建失败。删除了有缺陷的构建输出（本软件自己的构建目录）后重建；重建结果 SHA256SUMS 50/50、安装循环 20/20。
 * **教训**：发布物的“必需内容”必须由构建器断言，而不是靠人工阅读清单发现；“静默跳过”的分支本身就是缺陷。
 * **状态**：FIXED（构建后验证通过；未经独立复核）。
+
+
+## EL-021 更新（rc3 F01，2026-12-01）
+
+* **[事实] ①**：`test_r5_handoff_has_no_stale_or_overclaiming_statement[TECHNICALLY ACCEPTED]` 的断言写于 R5 对账（P5-C2 验收之前）；
+  P5-C2 Final Closure（4189b95）在 Final Reviewed Head 1ef23247 之后把真实状态记为 `TECHNICALLY ACCEPTED @ 1ef23247…`，断言未同步。
+  合同授权的 test-only 修复：只豁免“HANDOFF 头部声明 P5-C2 CLOSED 且绑定不可变 Final Reviewed Head”的这一种形式；新增 3 个红孪生
+  （未绑定 / 绑定其它提交 / 未声明 CLOSED）证明原断言对其它形式照常失败。HANDOFF 文本不改（保留真实历史验收状态）。修复前 1 failed，修复后通过。
+* **[事实] ②**：在干净 rc2 检出上，不开 `PYTHONUTF8`、也不设 `PYTHONIOENCODING` 时全量回归**不复现**（9175 / 41 / 1，唯一失败为①）；
+  设 `PYTHONIOENCODING=utf-8`（不开 UTF-8 模式）时复现 1 个失败：`test_amane_missing_core.py::test_core_gate_loads_without_core_and_translates_the_real_failure_of_a_pure_module`
+  （`UnicodeDecodeError: 'gbk' codec can't decode byte 0xaa`）。[推断] rc2 时记录的失败出现在继承了该变量的终端中。
+  根因：测试辅助函数 `subprocess.run(text=True)` 未指定编码，子进程写什么编码取决于外部环境。test-only 修复：子进程固定写 UTF-8、父进程按 UTF-8 解码；
+  断言不变；UTF-8 模式 / `PYTHONIOENCODING=utf-8` / 普通 cp936 三种环境均 22 passed。
+* **状态**：FIXED（test-only；待 rc3 独立复核）。OD-8 由本合同的授权覆盖（未改 HANDOFF 措辞）。
+
+## EL-027 更新（rc3 F02）
+
+构建器的证据复制抽成 `copy_review_and_evidence()`（返回每个源文件的 SHA-256），`verify_release_extras()` 断言：必需证据存在、证据目录非空、
+每个复制的文件在发布物中存在且字节一致；否则构建失败。测试：嵌套目录随包；删除嵌套文件 / 篡改 / 缺必需项 / 必需目录为空 4 个红孪生均使构建失败。
+
+## EL-028 预览与执行不一致（P1）
+
+* **类别**：程序（模块之间的集成：预览对象的生命周期）。**发现**：RC3 工作包 A 代码复查 → 复现测试。
+* **[事实] 复现**：① 预览后把“目标媒体库”改为另一个目录（不重新预览），「③」仍可用，执行把文件移入**旧**媒体库（确认框显示的是会话的旧库，
+  但界面输入框显示新库）。② 改目录后新一轮预览在来源前置检查失败：`self.round` 仍是旧预览，`self.session` 已换成新库的会话，「③」可用；
+  确认框写“移动到 library2”，P4 因预览与编排器的库不一致抛 `OrchestrationInputError` 拒绝执行（没有移动文件），但留下 `started` 的执行日志
+  （之后被当作崩溃记录）与“未预期错误”。③ 同目录重新预览失败时，旧预览同样仍可执行（红孪生 M02 揭示）。
+* **影响**：用户看到的目录与实际操作的目录可能不同（①会实际移动到旧库）。
+* **根因**：`on_preview` 在新一轮开始时只清 `self.run` 不清 `self.round`；预览对象不记录它针对的源 / 库 / 配置；目录输入框随时可改。
+* **为什么历史测试没发现**：rc2 的 GUI 业务逻辑没有任何自动化测试（只有损坏配置的启动测试）；P4 的“不一致即拒绝”掩盖了②的后果。
+* **修复**：`PreviewRound` 记录 `source_dir / library_root / settings_key`；`preview_valid()` 在每次刷新按钮、执行前都核对；目录或配置变化即丢弃预览；
+  新一轮开始前 `_discard()`；任务进行中锁定目录输入与“选择…”；确认框同时显示源与库。
+* **复测**：`test_b01_*`（4 个）、`test_rc3_gui_flows.py`；红孪生 M01 / M02 有效。
+
+## EL-029 / EL-030 字幕归属（P2）
+
+* **[事实]**：EL-029：同目录 `X.mp4`（本批）+ `X.rmvb`（默认扩展名之外，未扫描）+ `X.srt`：字幕被判给 `X.mp4`；重试子集只含 `abc.mkv` 时，
+  原本与 `abc.mp4` 歧义的 `abc.srt` 变成唯一归属。EL-030：`<主名>.Some Other Film.srt` 被当作带语言标记的字幕移动。
+* **根因**：竞争者集合取自“本批条目”而不是“目录中的视频”；中间段只限长度。
+* **修复**：竞争者 = 目录中全部常见视频扩展名的文件 + 本批视频；最长主名不唯一 ⇒ 歧义；最长者不在本批 ⇒ 不归属并报告原因；
+  标记白名单（语言代码、forced / sdh 等、两位数字、常见中文标记，最多 4 段）；以批内视频主名开头但不能归属的字幕列入预览“未归属”并给出原因。
+* **复测**：`test_b02_*`；红孪生 M03 / M04。既有 `test_ambiguous_and_prefix_subtitles_are_attributed_conservatively` 等仍通过。
+
+## EL-031..EL-036 中断恢复与身份（P2）
+
+* **EL-031**：执行日志 schema 5 记录 `source_identity`（dev / ino / size / mtime_ns）、`target_real`、字幕 `identity`，结束时记录目标媒体 `target_identity`；
+  核验时目标大小一致但身份不同 ⇒ `TARGET_REPLACED`（不做任何处理）；同卷改名时用源身份核对；没有可比对身份（旧日志 / 跨盘中断）⇒ 照旧按大小，
+  并在指引中注明“只能按大小核对”。清理与补字幕用身份核对源文件。复测 `test_b03_same_size_replacement_*`；红孪生 M05。
+* **EL-032**：本进程只有仍登记为“可续传”（`_ACTIVE`）的记录才算本会话；会话放弃（重新扫描 / 预览）时 `OrganizerSession.abandon()` 释放；
+  无结果的完成记录自动释放。复测 `test_b03_a_journal_of_this_process_*`。
+* **EL-033**：`mark_reviewed` 对 `run_is_active()` 为真的记录返回 False 不标记；GUI / CLI 显示未标记原因。红孪生 M07。
+* **EL-034**：清理前要求目标目录是普通目录（非重解析点）且 `realpath` 等于日志记录的实际位置；只删除普通文件形式的本软件临时文件。红孪生 M06。
+* **EL-035**：`locks.py`：每个目录一个锁文件（用户临时目录下，按规范化路径哈希命名），`msvcrt.locking` 非阻塞字节锁，进程退出由系统释放；
+  整理、字幕重试、批量重刮写入加锁；只读操作不加锁。红孪生 M08。
+* **EL-036**：`load_run` 严格校验形状（对象、条目字段类型），不符 ⇒ `JournalFormatError(ValueError)`，列表中显示为“无法读取”，标记时改名保留。
+* **为什么历史测试没发现**：rc2 的测试都在“本软件自己写出的正常日志”上运行；没有替换文件、junction、并发实例、损坏形状的场景。
+
+## EL-037 统计口径（P2）
+
+* **[事实]**：影片移动成功但来源提供的 poster 下载失败时，结果为“成功”；缺口只以 `poster_absent,image_candidate_failures` 原始值出现；
+  GUI / CLI / CSV / JSON 各自拼状态文字，执行日志只有 P4 计数。
+* **修复**：`ReportRow.status_code` + `gaps`：SUCCESS / PARTIAL / FAILED / CANCELLED / BLOCKED / NOT_STARTED（预览 READY / BLOCKED / FAILED）；
+  图片：来源未提供 = 缺口说明（不算失败），来源提供但下载失败 = PARTIAL；字幕未完成 = PARTIAL；日志摘要写入同源的 `status_counts`。
+* **复测**：`test_rc3_status.py`（5 个）；红孪生 M13。
+
+## EL-038 失败重试入口（P2）
+
+* **修复**：预览阶段用空选择执行（不改动文件、不写日志）取得结果 → `preview_retry`：只重新获取元数据失败 / 重新检查阻塞的条目，
+  已就绪条目保留已准备的材料（DEFERRED）；重试轮作为新预览显示，确认后执行并与基准结果合并。CLI 同样提供。
+* **复测**：`test_b05_*`（GUI 2 个、CLI 1 个）。
+
+## EL-039 批量重刮（P1，新功能）
+
+* `rescrape.py`：只读扫描（布局 `<番号>\<番号>.<ext>`，识别缺失、无法识别、不在布局、同号）；处理复用 Phase 3 BatchScheduler 与 P4 规划 /
+  发布 / NFO / 图片 / 产物清单，只用 `materialize_artifact`（O_EXCL + 不可替换发布）创建缺失文件；refresh 只写 `.nfo.ffcc-candidate[-N]`；
+  已有（即使为空）的 extrafanart 目录不写入；已完整条目不联网；每 20 个条目一个小批，停止在小批之间生效；写入期间持有媒体库锁。
+* **复测**：`test_rc3_rescrape.py`（11 个）、CLI 1 个、GUI 1 个；红孪生 M09 / M10。
+* **未做（独立安全边界，未授权）**：覆盖已有 NFO / 图片。
+
+## EL-040 / EL-041 / EL-042 来源管理、后台扫描、报告
+
+* EL-040：设置中可改地址（经原有 `validate_base_url`）、恢复默认、单来源 / 全部测试（只启用被测来源，用现有引擎与熔断），60 秒最短间隔，
+  结果持久化在 `source_tests.json`；CLI `ffcc sources [--test]`。
+* EL-041：扫描在工作线程；所有阶段的“停止”：扫描 / 元数据 / 预览立即停止，整理当前条目完成后停止；整理进度 = 已移出源位置的文件数（只读 lstat）。
+* EL-042：报告文件名唯一（同秒加序号，JSON 独占创建）；CSV 以 `= + - @` 制表符 / 回车开头的单元格前加单引号；自动报告保存失败时明确提示。红孪生 M11。
+
+## EL-043 超过 2000 个文件整批失败（P1）
+
+* **[事实]**：2001 个合成文件 → `OrchestrationResourceLimitError: batch resource limit reached: batch_item_limit (MAX_BATCH_ITEMS=2000)`。
+* **根因**：P4 冻结的单批上限；应用层把整个扫描结果一次交给预览。**为什么历史测试没发现**：规模测试最大 500 项。
+* **修复**：`preview_batch_size`（默认 1000，1..2000）分批；GUI 询问“预览下一批 / 从头重新预览”，已预览的源文件不进入后续批次；CLI 逐批处理；
+  P4 资源上限错误转为可读提示（建议调小批大小）。**复测**：`test_rc3_windows.py`（2050 个文件 3 批全部整理；失败的前一批不阻塞后续）。
+
+## EL-044 文件名含多个不同番号（P3）
+
+* 冻结的 Phase 1 语法“取第一个匹配”不变；应用层把含两个以上不同番号的条目排除出执行（BLOCKED，说明原因）。红孪生 M12。
+
+## EL-045 我方流程错误：在不干净的工作区上跑基线
+
+* **[事实]**：第一次全量回归在后台运行期间，我方新建 `tests/app_rc3/` 并修改 `companions.py`；3 个“工作区改动限于 allow-list”的范围门测试失败，
+  结果 9172 passed / 4 failed，不能作为基线。改为在 `f4b1524` 的干净分离检出上重跑：9175 / 41 / 1。
+* **教训**：合同 11.2“测试运行期间禁止修改工作区”对基线同样适用；基线一律在独立检出上跑。
+
+## EL-046 我方测试方法错误：3 个假绿（红孪生检出）
+
+* M02：第一个 B01 探针同时改了目录，目录绑定使“新一轮前丢弃旧预览”即使被删除也不变红 → 新增同目录重新预览失败的测试。
+* M09：只补“扫描时缺失”的文件时，用覆盖写入替换不可替换写入不会改变结果 → 新增“扫描之后出现同名文件”的测试。
+* M11：CSV 测试按固定列号取标题；新增两列后断言落到空列，永远通过 → 按表头定位，并先断言内容存在。
+* **教训**：每个安全门禁都要有“正确实现绿 / 植错实现红”的对照；测试数量与通过率不能说明门禁有效。
+
+## EL-047 我方修复过程中的其它错误
+
+* 重刮 `_apply` 的状态判定首稿含无意义分支（`if True else`、两个分支同值）——自查重写，规则改为：写入了 = SUCCESS / PARTIAL；没写入且有失败 = FAILED；
+  来源没提供 / 文件已出现 = NOT_STARTED；图片获取异常单独标记为下载失败而不是“来源未提供”。
+* 来源测试把“只有 thumb”判为“不完整”——而当前真实来源都只提供 thumb；改为 poster / thumb / fanart 任一即可。
+* 测试场景设计错误：为制造字幕失败预先建立目标目录，导致 P4 正确地拒绝整条（FAILED）；CLI 测试未记录提示语。均为测试问题，产品行为正确。
+* 截图脚本调用 `SetThreadDpiAwarenessContext` 使 Tk 按 200% 绘制，表格列被截断——与安装后的实际显示（DPI 不感知，由系统缩放）不同；去掉后重截。
+
+## EL-048 结果表下的详情过期（P3）
+
+真实窗口截图发现：整理结束后，下方详情仍是预览阶段选中行的内容（“可整理（READY）”）。`_fill()` 清空详情。
+
+## EL-049 见 EL-021 更新②。
+
+## EL-050 见 EL-027 更新。
+
+## EL-051 Amane token 磁盘保护（改进）
+
+* Windows：`ffcc-dpapi-v1:` + DPAPI（CurrentUser，本软件熵）；旧明文第一次读取时迁移；解密失败给出“请重新保存”；GUI 增加“清除已保存的 token”。
+* **只保护磁盘文件**：运行时凭据窗口（OD-1 / L6-31）与事件循环调度器帧（OD-10 / L6-40）不因此改变，仍为待 Owner 签署事项。
