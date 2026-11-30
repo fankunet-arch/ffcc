@@ -1,11 +1,16 @@
 """用户配置：读取、校验、保存（JSON）。凭据（Amane token）单独存放，永不写入配置文件、日志或报告。
 
+rc3 F04：Windows 上 token 文件用 DPAPI（CurrentUser 范围 + 本软件专用熵）加密保存，内容为 ``ffcc-dpapi-v1:<base64>``；
+只有同一 Windows 账户能解密。旧版本的明文 token 文件仍可读取，并在第一次读取时自动改写为加密形式（迁移失败不影响使用）。
+这只保护**磁盘上的凭据**；运行时进程内存 / traceback 中的凭据窗口（OD-1 / OD-10）不因此改变。
+
 配置目录：``FFCC_HOME`` 环境变量（便携安装）或 ``%APPDATA%\\FFCC``（Windows）/ ``~/.config/ffcc``。
 文件：``settings.json``（普通配置）、``amane_token``（仅 token 一行，可缺省）、``journal/``（执行日志）、``reports/``。
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import os
@@ -174,6 +179,45 @@ def save_settings(settings: AppSettings, home: Path | None = None) -> Path:
     return path
 
 
+DPAPI_PREFIX = "ffcc-dpapi-v1:"
+_DPAPI_ENTROPY = b"FFCC-Amane-Token-v1"
+
+
+def _dpapi(data: bytes, *, protect: bool) -> bytes:
+    """Windows CryptProtectData / CryptUnprotectData（CurrentUser，禁止 UI）。失败 → ``OSError``。"""
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    source = ctypes.create_string_buffer(data, len(data))
+    entropy_buffer = ctypes.create_string_buffer(_DPAPI_ENTROPY, len(_DPAPI_ENTROPY))
+    blob_in = Blob(len(data), ctypes.cast(source, ctypes.POINTER(ctypes.c_char)))
+    entropy = Blob(len(_DPAPI_ENTROPY), ctypes.cast(entropy_buffer, ctypes.POINTER(ctypes.c_char)))
+    blob_out = Blob()
+    function = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    if protect:
+        ok = function(ctypes.byref(blob_in), "FFCC Amane token", ctypes.byref(entropy), None, None, 0x1,
+                      ctypes.byref(blob_out))
+    else:
+        ok = function(ctypes.byref(blob_in), None, ctypes.byref(entropy), None, None, 0x1, ctypes.byref(blob_out))
+    if not ok:
+        raise OSError(ctypes.get_last_error(), "DPAPI failed")
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        kernel32.LocalFree(blob_out.pbData)
+
+
+def _protected_text(token: str) -> str:
+    if os.name != "nt":
+        return token
+    return DPAPI_PREFIX + base64.b64encode(_dpapi(token.encode("ascii"), protect=True)).decode("ascii")
+
+
 def _token_ok(token: str) -> bool:
     return 0 < len(token) <= MAX_TOKEN_LENGTH and all(0x21 <= ord(c) <= 0x7E for c in token)
 
@@ -182,16 +226,42 @@ def read_token(home: Path | None = None) -> str | None:
     """返回 token 或 ``None``（未配置 / 宿主关闭认证）。格式非法时抛 ``SettingsError``（不回显 token）。"""
     path = (home or app_home()) / TOKEN_FILE
     try:
-        token = path.read_text(encoding="ascii").strip()
+        stored = path.read_text(encoding="ascii").strip()
     except FileNotFoundError:
         return None
     except (OSError, UnicodeError):
         raise SettingsError("无法读取 Amane token 文件（应为单行可打印 ASCII）") from None
-    if not token:
+    if not stored:
         return None
-    if not _token_ok(token):
+    if stored.startswith(DPAPI_PREFIX):
+        decrypted = None
+        try:
+            decrypted = _dpapi(base64.b64decode(stored[len(DPAPI_PREFIX):], validate=True), protect=False)
+        except (OSError, ValueError):
+            pass
+        if decrypted is None:
+            raise SettingsError("Amane token 无法解密（可能来自其它 Windows 账户或电脑），请在设置中重新保存 token")
+        try:
+            token = decrypted.decode("ascii")
+        except UnicodeError:
+            raise SettingsError("Amane token 格式非法（应为 1..512 个可打印 ASCII 字符，无空白）") from None
+        if not _token_ok(token):
+            raise SettingsError("Amane token 格式非法（应为 1..512 个可打印 ASCII 字符，无空白）")
+        return token
+    if not _token_ok(stored):
         raise SettingsError("Amane token 格式非法（应为 1..512 个可打印 ASCII 字符，无空白）")
-    return token
+    if os.name == "nt":   # rc3 F04：旧版明文 token → 迁移为 DPAPI 加密（失败时保留原文件，照常使用）
+        try:
+            _write_token_text(_protected_text(stored), path)
+        except OSError:
+            pass
+    return stored
+
+
+def _write_token_text(text: str, path: Path) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="ascii")
+    os.replace(temporary, path)
 
 
 def write_token(token: str, home: Path | None = None) -> None:
@@ -199,10 +269,11 @@ def write_token(token: str, home: Path | None = None) -> None:
         raise SettingsError("Amane token 格式非法（应为 1..512 个可打印 ASCII 字符，无空白）")
     home = home or app_home()
     home.mkdir(parents=True, exist_ok=True)
-    path = home / TOKEN_FILE
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(token, encoding="ascii")
-    os.replace(temporary, path)
+    try:
+        text = _protected_text(token)
+    except OSError:
+        raise SettingsError("无法用 Windows 数据保护（DPAPI）加密 token，未保存") from None
+    _write_token_text(text, home / TOKEN_FILE)
 
 
 def clear_token(home: Path | None = None) -> None:

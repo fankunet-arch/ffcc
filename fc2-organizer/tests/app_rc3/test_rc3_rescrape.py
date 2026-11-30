@@ -199,3 +199,17 @@ def test_c_rescrape_is_mutually_exclusive_with_another_writer(tmp_path):
     with directory_lock(str(lab.library)):
         with pytest.raises(RescrapeError, match="另一个"):
             _run(lab, scan, library_root=str(lab.library))
+
+
+def test_c03_a_file_created_after_the_scan_is_never_overwritten(tmp_path):
+    # 红孪生 M09 揭示：只补“扫描时缺失”的文件时，覆盖与否只在“扫描之后、写入之前出现同名文件”时可区分。
+    lab = Lab(tmp_path, _films())
+    _organize(lab)
+    poster = lab.library / "FC2-1200000" / "poster.jpg"
+    poster.unlink()
+    scan = scan_library(str(lab.library))
+    poster.write_bytes(b"USER-PUT-THIS-HERE")            # 用户 / 其它刮削器在扫描之后放入
+    outcomes, _ = _run(lab, scan)
+    [outcome] = [o for o in outcomes if o.entry.missing]
+    assert poster.read_bytes() == b"USER-PUT-THIS-HERE"
+    assert str(poster) in outcome.kept and outcome.status_code == "NOT_STARTED"

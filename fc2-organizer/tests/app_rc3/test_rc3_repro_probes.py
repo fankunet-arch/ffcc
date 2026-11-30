@@ -47,6 +47,23 @@ def test_b01_failed_new_preview_must_not_leave_the_old_preview_executable(tmp_pa
         close(root, app)
 
 
+def test_b01_failed_re_preview_of_the_same_directories_drops_the_old_preview(tmp_path, monkeypatch):
+    # 红孪生 M02 揭示：上一个探针同时改了目录，目录绑定掩盖了“新一轮开始前丢弃旧预览”。这里目录与配置都不变。
+    lab = Lab(tmp_path, [success_film("a", "FC2-PPV-1000001.mp4", "FC2-1000001")])
+    gui, root, app, _dialogs = make_app(monkeypatch, lab)
+    flags = install_lab_session(monkeypatch, gui, lab)
+    try:
+        app.on_preview()
+        pump(root, app)
+        assert enabled(app, "organize")
+        flags["on"] = True
+        app.on_preview()
+        pump(root, app)
+        assert app.round is None and not enabled(app, "organize"), "同目录重新预览失败后，旧预览仍可执行"
+    finally:
+        close(root, app)
+
+
 def test_b01_changing_the_library_after_preview_invalidates_it(tmp_path, monkeypatch):
     lab = Lab(tmp_path, [success_film("a", "FC2-PPV-1000001.mp4", "FC2-1000001")])
     other = tmp_path / "library2"
@@ -255,4 +272,6 @@ def test_e04_csv_cells_from_sources_cannot_become_formulas(tmp_path):
     _json, csv_path = export_report([_row('=HYPERLINK("http://x","y")')], tmp_path, label="r")
     with open(csv_path, encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.reader(handle))
-    assert not rows[1][6].startswith("="), "来自外部来源的标题以 = 开头写入 CSV，Excel 会当作公式"
+    title = rows[1][rows[0].index("标题")]          # 按表头定位（列顺序变化不会让断言落到空列上而“假绿”）
+    assert title.endswith('HYPERLINK("http://x","y")'), title
+    assert not title.startswith("="), "来自外部来源的标题以 = 开头写入 CSV，Excel 会当作公式"

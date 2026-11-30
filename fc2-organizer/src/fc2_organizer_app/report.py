@@ -123,6 +123,7 @@ def _image_gaps(item) -> tuple[list[str], bool]:
     return gaps, download_failed
 
 
+NUMBER_CONFLICT_TEXT = "文件名中含多个不同的 FC2 番号（{numbers}），无法确定是哪部作品：本条不会被整理，请改正文件名"
 PATH_TOO_LONG_TEXT = "目标路径过长（{n} 字符，超过 Windows 260 字符限制）：请缩短目标媒体库路径或启用 Windows 长路径支持；本条不会被整理"
 
 
@@ -134,15 +135,22 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         title, sources = _field_sources(item.metadata)
         subs = round_.companions.get(item.index, [])
         too_long = round_.path_too_long.get(item.index)
+        conflict = round_.number_conflicts.get(item.index)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
+        if conflict:
+            reason = NUMBER_CONFLICT_TEXT.format(numbers=conflict)
+        elif too_long:
+            reason = PATH_TOO_LONG_TEXT.format(n=too_long)
+        else:
+            reason = _reason(item.issue)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status="阻塞" if too_long else state_text[item.state],
-            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _reason(item.issue),
+            status="阻塞" if too_long or conflict else state_text[item.state],
+            reason=reason,
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
             warnings=",".join(w.value for w in item.warnings), retryable="",
-            status_code="BLOCKED" if too_long else state_code[item.state], gaps="；".join(gaps)))
+            status_code="BLOCKED" if too_long or conflict else state_code[item.state], gaps="；".join(gaps)))
     return rows
 
 
@@ -213,14 +221,16 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         companions = by_item.get(item.index, [])
         kind = item.retry_kind.value
         too_long = run.path_too_long.get(item.index)
-        code, gaps = _result_code(item, companions, bool(too_long))
-        status = "阻塞" if too_long else _result_status(item, companions)
+        conflict = run.number_conflicts.get(item.index)
+        code, gaps = _result_code(item, companions, bool(too_long or conflict))
+        status = "阻塞" if too_long or conflict else _result_status(item, companions)
         if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
             status = "部分成功（来源提供的图片下载失败，可用“批量重刮 · 仅补图片”补齐）"
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=status,
-            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _source_aware(_reason(item.issue), item),
+            reason=(NUMBER_CONFLICT_TEXT.format(numbers=conflict) if conflict else
+                    PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _source_aware(_reason(item.issue), item)),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}" for c in companions),
             warnings=",".join(w.value for w in item.warnings),

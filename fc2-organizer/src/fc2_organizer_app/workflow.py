@@ -80,6 +80,17 @@ def settings_key(settings: AppSettings) -> tuple:
             tuple((s.source_id, s.enabled, s.base_url) for s in settings.sources))
 
 
+def distinct_numbers(name: str) -> list[str]:
+    """文件名中出现的全部不同 FC2 番号（按 Core 冻结语法逐个匹配；rc3 F03 只用于识别“多个番号、无法确定”的文件）。"""
+    from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
+    seen: list[str] = []
+    for match in _FC2_TOKEN_RE.finditer(name):
+        number = f"FC2-{match.group(1)}"
+        if number not in seen:
+            seen.append(number)
+    return seen
+
+
 def _wlen(path: str) -> int:
     return len(path.encode("utf-16-le", "surrogatepass")) // 2
 
@@ -108,6 +119,7 @@ class PreviewRound:
     source_dir: str | None = None        # rc3 B01：这一轮预览所针对的源目录 / 媒体库 / 配置
     library_root: str | None = None
     settings_key: tuple | None = None
+    number_conflicts: dict[int, str] = field(default_factory=dict)  # rc3 F03：文件名含多个不同番号 → 不执行
 
 
 @dataclass
@@ -117,6 +129,7 @@ class RunResult:
     journal_path: str | None = None
     path_too_long: dict[int, int] = field(default_factory=dict)
     source_dir: str | None = None
+    number_conflicts: dict[int, str] = field(default_factory=dict)
 
 
 class OrganizerSession:
@@ -214,7 +227,8 @@ class OrganizerSession:
         """rc3 B05：不执行任何条目（空选择），只取得一个执行结果，使失败项可以经 ``preview_retry`` 重试。
         不改动任何文件、不写执行日志；可整理的条目在结果中为“未选择”（DEFERRED，保留已准备的材料，不重新获取）。"""
         result = await asyncio.to_thread(self._orchestrator.execute, round_.preview, selection=())
-        return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir)
+        return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir,
+                         dict(round_.number_conflicts))
 
     def abandon(self) -> None:
         """会话放弃之前的执行结果（重新扫描 / 预览）：它们的执行记录从此可在“核验中断的整理”中处理（rc3 EL-032）。"""
@@ -249,19 +263,27 @@ class OrganizerSession:
                 lengths.extend(_wlen(plan.target_path) for plan in plans)
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
+        conflicts = {}
+        for item in preview.items:
+            if item.state is PreviewState.READY:
+                numbers = distinct_numbers(os.path.basename(item.source_path))
+                if len(numbers) > 1:
+                    conflicts[item.index] = "、".join(numbers)
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
-                            None, self.library_root, settings_key(self.settings))
+                            None, self.library_root, settings_key(self.settings), conflicts)
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
         preview = round_.preview
-        if round_.path_too_long:
-            # EL-011：目标路径超过 Windows 限制的条目不交给执行器（否则 P4 会以不准确的原因失败），在报告中给出明确原因
+        excluded = set(round_.path_too_long) | set(round_.number_conflicts)
+        if excluded:
+            # EL-011：目标路径超过 Windows 限制的条目不交给执行器（否则 P4 会以不准确的原因失败），在报告中给出明确原因；
+            # rc3 F03：文件名含多个不同番号的条目同样不执行（无法确定是哪部作品）
             allowed = set(selection) if selection is not None else {i.index for i in preview.items if i.executable}
-            selection = tuple(sorted(allowed - set(round_.path_too_long)))
+            selection = tuple(sorted(allowed - excluded))
             if not selection:
-                raise WorkflowError("所有可整理条目的目标路径都超过 Windows 260 字符限制：请缩短目标媒体库路径，"
-                                    "或在 Windows 中启用长路径支持后重试")
+                raise WorkflowError("没有可以执行的条目：目标路径超过 Windows 260 字符限制，或文件名中含多个不同番号。"
+                                    "请缩短目标媒体库路径 / 启用长路径支持，或改正文件名后重试")
         entries = []
         for item in preview.items:
             if not item.executable or (selection is not None and item.index not in selection):
@@ -301,7 +323,8 @@ class OrganizerSession:
             finally:
                 self._cancel = None
                 self._stop_requested = False
-            run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir)
+            run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
+                            dict(round_.number_conflicts))
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
@@ -371,7 +394,8 @@ class OrganizerSession:
         retried = {item.index for item in retry.result.items}
         outcomes = [o for o in previous.companion_outcomes if o.plan.item_index not in retried] + retry.companion_outcomes
         return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long},
-                         previous.source_dir or retry.source_dir)
+                         previous.source_dir or retry.source_dir,
+                         {**previous.number_conflicts, **retry.number_conflicts})
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):
@@ -431,7 +455,8 @@ def _has_residue(run: RunResult) -> bool:
 
 def executable_count(round_: PreviewRound) -> int:
     """实际会交给执行器的条目数：可整理且未被长路径排除（确认框与报告使用；G2-10）。"""
-    return sum(1 for item in round_.preview.items if item.executable and item.index not in round_.path_too_long)
+    return sum(1 for item in round_.preview.items if item.executable and item.index not in round_.path_too_long
+               and item.index not in round_.number_conflicts)
 
 
 def retryable_companions(run: RunResult) -> int:
@@ -456,6 +481,8 @@ def _summary_dict(run: RunResult) -> dict:
         "total", "ready", "blocked", "unprepared", "executed", "success", "partial", "failed", "not_selected",
         "cancelled", "rejected", "aborted", "retryable", "deferred", "non_retryable")}
     counts["outcome"] = run.result.outcome.value
+    from fc2_organizer_app.report import result_rows, status_counts   # rc3 B04：与界面 / 报告同源的业务状态统计
+    counts["status_counts"] = status_counts(result_rows(run))
     counts["companions"] = {status.value: sum(1 for o in run.companion_outcomes if o.status is status)
                             for status in CompanionStatus}
     return counts

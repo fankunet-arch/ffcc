@@ -503,7 +503,8 @@ class OrganizerApp:
             return
         session, base = self.session, self.base_run
         sources = [item.source_path for item in round_.preview.items
-                   if item.executable and item.index not in round_.path_too_long]
+                   if item.executable and item.index not in round_.path_too_long
+                   and item.index not in round_.number_conflicts]
 
         async def work():
             run = await session.execute(round_)

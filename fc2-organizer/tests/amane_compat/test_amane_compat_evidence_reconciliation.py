@@ -402,7 +402,33 @@ def test_r5_handoff_records_the_governance_history_and_the_frozen_amendment_fact
     ["U2-1..U2-12 均未触发", "Authority Escalation     : NONE", "无法由传输层诱发的成员", "real-host symlink PASS", "LEVEL 1 PASS", "TECHNICALLY ACCEPTED", "S3 follow-up（docs-only）"],
 )
 def test_r5_handoff_has_no_stale_or_overclaiming_statement(stale):
-    assert stale not in HANDOFF.read_text(encoding="utf-8")
+    assert stale not in _without_closure_bound_acceptance(HANDOFF.read_text(encoding="utf-8"))
+
+
+_CLOSED_HEADER = "P5-C2                                 : CLOSED"
+
+
+def _without_closure_bound_acceptance(text: str) -> str:
+    """EL-021 / FFCC-RC3 F01（Owner 合同授权的 docs/test-only 修复）：本参数化断言写于 R5 对账时，用来禁止在验收前
+    宣称“TECHNICALLY ACCEPTED”。P5-C2 Final Closure（4189b95，在 Final Reviewed Head 1ef23247 之后）把真实的历史验收状态
+    记为 ``TECHNICALLY ACCEPTED @ <Final Reviewed Head>``，断言没有随之更新，导致冻结基线起即失败。
+    修复只豁免这一种形式：头部声明 P5-C2 CLOSED 的 HANDOFF 中、绑定到不可变 Final Reviewed Head 的验收状态。
+    未绑定、绑定到其它提交、或文档未声明 CLOSED 时，原断言照常生效（见下方红孪生）。HANDOFF 文本本身不修改。"""
+    if _CLOSED_HEADER not in text:
+        return text
+    return text.replace(f"TECHNICALLY ACCEPTED @ {P5_C2_REVIEWED_HEAD}", "")
+
+
+@pytest.mark.parametrize("mutation", ["unbound", "other_head", "not_closed"])
+def test_el021_only_the_closure_bound_acceptance_is_exempt(mutation):
+    text = HANDOFF.read_text(encoding="utf-8")
+    assert "TECHNICALLY ACCEPTED" not in _without_closure_bound_acceptance(text)      # 真实文本：通过
+    mutated = {
+        "unbound": text + "\nImplementation : TECHNICALLY ACCEPTED\n",
+        "other_head": text.replace(f"TECHNICALLY ACCEPTED @ {P5_C2_REVIEWED_HEAD}", "TECHNICALLY ACCEPTED @ " + "0" * 40),
+        "not_closed": text.replace(_CLOSED_HEADER, "P5-C2                                 : OPEN"),
+    }[mutation]
+    assert "TECHNICALLY ACCEPTED" in _without_closure_bound_acceptance(mutated)      # 红孪生：原断言仍会失败
 
 
 def test_the_reconciliation_does_not_change_the_l0_core_wheel_or_the_l1_plugin_zip_input_bytes():

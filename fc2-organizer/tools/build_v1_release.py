@@ -174,7 +174,42 @@ DOC_FILES = {
 REVIEW_GLOBS = ("docs/review/G0_*.md", "docs/review/G1_*.md", "docs/review/G2_*.md", "docs/review/G3_*.md",
                 "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md")
 EVIDENCE_GLOBS = ("docs/acceptance/evidence/P6_C1_*", "docs/acceptance/evidence/PHASE7_*",
-                  "docs/acceptance/evidence/PHASE8_*", "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json")
+                  "docs/acceptance/evidence/PHASE8_*", "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json",
+                  "docs/acceptance/evidence/RC3_*")
+REQUIRED_EVIDENCE = ("evidence/PHASE8_RC1_50ID", "evidence/P6_C1_V_FATAL_K1.json", "evidence/P6_C1_HOST_MATRIX.json",
+                     "evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl",
+                     "evidence/PHASE7_FS_SAFETY_EVIDENCE_RC2_20261130.jsonl",
+                     "evidence/RC3_EVIDENCE")
+
+
+def copy_review_and_evidence(root: Path, release: Path) -> dict[str, str]:
+    """复制审核报告与证据（文件与整个目录，含嵌套目录；EL-027）。返回 {发布物相对路径: 源文件 SHA-256}。"""
+    copied: dict[str, str] = {}
+    for pattern, folder in [(g, "review") for g in REVIEW_GLOBS] + [(g, "evidence") for g in EVIDENCE_GLOBS]:
+        for path in sorted(root.glob(pattern)):
+            (release / folder).mkdir(exist_ok=True)
+            if path.is_file():
+                shutil.copyfile(path, release / folder / path.name)
+                copied[f"{folder}/{path.name}"] = sha256(path)
+            elif path.is_dir():   # 例如 PHASE8_RC1_50ID/（primary 50-ID 证据）：整个目录随包，不得静默跳过
+                copy_tree(path, release / folder / path.name)
+                for item in sorted(path.rglob("*")):
+                    rel = item.relative_to(path).as_posix()
+                    if item.is_file() and "__pycache__" not in rel.split("/"):
+                        copied[f"{folder}/{path.name}/{rel}"] = sha256(item)
+    return copied
+
+
+def verify_release_extras(release: Path, copied: dict[str, str], required) -> None:
+    """rc3 F02：必需证据必须存在且（目录）非空；每个复制的源文件在发布物中都存在且字节一致——否则构建失败。"""
+    absent = [r for r in required if not (release / r).exists()
+              or ((release / r).is_dir() and not any(p.is_file() for p in (release / r).rglob("*")))]
+    if absent:
+        raise SystemExit(f"发布物缺少必需证据（或证据目录为空）：{absent}")
+    damaged = [rel for rel, digest in copied.items()
+               if not (release / rel).is_file() or sha256(release / rel) != digest]
+    if damaged:
+        raise SystemExit(f"发布物中的证据 / 审核文件与仓库不一致或缺失：{damaged[:10]}")
 
 
 def main() -> int:
@@ -254,18 +289,8 @@ def main() -> int:
         for source, target in DOC_FILES.items():
             (release / target).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / source, release / target)
-        for pattern, folder in [(g, "review") for g in REVIEW_GLOBS] + [(g, "evidence") for g in EVIDENCE_GLOBS]:
-            for path in sorted(ROOT.glob(pattern)):
-                (release / folder).mkdir(exist_ok=True)
-                if path.is_file():
-                    shutil.copyfile(path, release / folder / path.name)
-                elif path.is_dir():   # 例如 PHASE8_RC1_50ID/（primary 50-ID 证据）：整个目录随包，不得静默跳过
-                    copy_tree(path, release / folder / path.name)
-        required = ["evidence/PHASE8_RC1_50ID", "evidence/P6_C1_V_FATAL_K1.json", "evidence/P6_C1_HOST_MATRIX.json",
-                    "evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl", "evidence/PHASE7_FS_SAFETY_EVIDENCE_RC2_20261130.jsonl"]
-        absent = [r for r in required if not (release / r).exists()]
-        if absent:
-            raise SystemExit(f"发布物缺少必需证据：{absent}")
+        copied = copy_review_and_evidence(ROOT, release)
+        verify_release_extras(release, copied, REQUIRED_EVIDENCE)
 
     files = sorted(p for p in release.rglob("*") if p.is_file())
     info = {**version_info, "artifacts": {p.relative_to(release).as_posix(): sha256(p) for p in files}}
