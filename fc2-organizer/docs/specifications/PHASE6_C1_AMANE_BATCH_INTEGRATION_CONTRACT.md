@@ -1783,12 +1783,38 @@ except (KeyboardInterrupt, SystemExit, GeneratorExit) as e:
      ② `RuntimeError: Attempted to exit cancel scope in a different task than it was entered in`（`Exception ignored in <coroutine Response.aclose>`；栈 `httpx _models.aclose → _client.aclose → httpcore default.aclose → connection_pool.aclose → _synchronization.__exit__ → anyio _asyncio.__exit__`）——被放弃的 `Response.aclose` 协程由垃圾回收器在**另一个任务**里终结，anyio 的取消作用域退出报错：**依赖库（httpx / httpcore / anyio）**；
      ③ `RuntimeError: coroutine ignored GeneratorExit`（栈经 harness 的 `counting_send` 包装、`httpx _client.send → httpcore connection.handle_async_request`）——致命异常落在 `await self._http.send(...)` 挂起点，被放弃的协程链被关闭时 httpcore 在 `GeneratorExit` 处理中又 `await`：**依赖库**（harness 的计数包装只是透传，不参与释放）；
      ④ `ConnectionResetError [WinError 10054]`（`proactor_events._call_connection_lost`）——测试宿主关闭已被放弃的连接时 Windows proactor 的连接丢失回调：**平台 / 测试宿主**，1 个目标出现一次。
-   * **连接池在致命异常到达调用方、harness 关闭 client 之前的状态（本轮新增的观察，答复“敏感 Request / Response 是否被继续持有”）**（607 个目标）：102 个目标（16.8%）的连接池里仍有 **1 个忙连接和 1 个带 `Authorization` 的待处理请求**（被放弃的在途请求）；另 21 个目标有忙连接但无待处理请求；435 个只有空闲连接；49 个没有连接。harness 关闭 client 之后这些全部消失（上面的运行后扫描为 0）。含义：**库的连接池把被放弃的在途请求和连接保留到 client 被关闭或被放弃的协程被终结**；这是依赖库的状态，**不经过致命异常对象**（敏感可达性审计 0 失败），且持有者是 `Client` 自己的池（`Client` 本来就持有令牌），但它是“致命异常之后残留的连接池连接 / 带令牌的请求”。
+   * **连接池在致命异常到达调用方、harness 关闭 client 之前的状态（本轮新增的观察，答复“敏感 Request / Response 是否被继续持有”）**（607 个目标）：102 个目标（16.8%）的连接池里仍有 **1 个忙连接和 1 个带 `Authorization` 的待处理请求**（被放弃的在途请求）；另 21 个目标有忙连接但无待处理请求；435 个只有空闲连接；49 个没有连接。旧扫描在关闭 client、关闭事件循环并丢弃 harness 引用之后为 0；这不证明单独 aclose 清空 Request（当前正式边界见 GOV-P6C1-RL-01）。含义：**库的连接池把被放弃的在途请求和连接保留到 client 被关闭或被放弃的协程被终结**；这是依赖库的状态，**不经过致命异常对象**（敏感可达性审计 0 失败），且持有者是 `Client` 自己的池（`Client` 本来就持有令牌），但它是“致命异常之后残留的连接池连接 / 带令牌的请求”。
    * **分类**：
      ① 致命异常自身（同一性、账本、敏感可达性、额外 HTTP、遗留 P6 task）——**VERIFIED SAFE WITH EVIDENCE**（823 个目标 0 违例）；
      ② 在“harness 关闭 client、事件循环关闭”的边界上的释放——**VERIFIED SAFE WITH EVIDENCE**（0 个开放套接字、0 个未关闭响应、0 个未结束异步生成器、0 个带令牌对象、0 个遗留 P6 task）；
-     ③ **致命异常到达调用方之后、client 关闭之前**的池状态（及时释放 / 不继续持有带令牌请求）——**NOT_VERIFIED**：上面测得残留，但冻结合同对致命路径只规定异常对象的引用与所有权（F3 / P2），“长期残留资源”检查（C3-7）只定义于普通场景，致命路径没有明确要求，所以**不判 PROPERTY FAILURE，也不能判安全**。这是一个需要 Governance 裁决的**权威缺口**：选项是（a）合同写明致命异常之后调用方必须 `aclose()` 该 client（P6 本身不能在无检查点的 F3 处理体里释放）；（b）在不引入检查点的前提下由其它机制释放（与 F3 “处理体无检查点”冲突，不建议）；设计者不自行豁免。
+     ③ **致命异常到达调用方之后、client 关闭之前**的池状态（及时释放 / 不继续持有带令牌请求）——**NOT_VERIFIED**：上面测得残留，但冻结合同对致命路径只规定异常对象的引用与所有权（F3 / P2），“长期残留资源”检查（C3-7）只定义于普通场景，致命路径没有明确要求，所以**不判 PROPERTY FAILURE，也不能判安全**。这是当时提交 Governance 的权威缺口；现由下文 **GOV-P6C1-RL-01 — OPTION A** 授权明确所有者生命周期责任。旧合并边界扫描不替代新正式释放门；P2 与 C3-7 不降低。
      本轮没有发现 PROPERTY FAILURE。
+#### RC-R55 定向安全修复与 GOV-P6C1-RL-01 — OPTION A
+
+本段落实 Governance 的定向修复命令，不重开 P4/P5、两个严格 reader、Reviewer G 的编号或 DR-71/M6-73 Authority。`GOV-R5R3-CRED = BLOCKED — SECURITY AUTHORITY`、`Design Accepted Head = NOT ESTABLISHED`、`HG-1 = ACCEPTED — NOT EXECUTED`、`S1 = NOT AUTHORIZED` 保持；M5 = **NOT SATISFIED — PENDING INDEPENDENT REVIEW**。Designer 自检不能满足 M5。
+
+**RC-R55-01 / `[M]` 封闭分类。** `entry_gate_r55.py` 保留原 34 项生产入口清单、模板和 [A]/[B]/[R] 要求，不扩展入口白名单。被测模块必须是精确 `types.ModuleType`；模块对象、命名空间、加载器、源路径及导入对象来源须在执行被测模块之前由测试加载器捕获，执行后核对。`sys.modules` 登记或非空 `__spec__` 单独均不是可信模块证明。公开导入命名空间须与执行前解析的实际导入对象身份及公开绑定一致；自建/伪装命名空间、模块 `__class__` 动态入口、未知导出对象均拒绝。模块函数及本模块类方法/属性访问器的函数 `__dict__` 同属导出面，只接受封闭的普通数据；经函数属性挂载 callable、模块、类或未知对象必须 RED。`__all__` 只能含精确字符串且导出对象必须实际存在并接受同一分类。原型专用 CT/测试接缝的既有冻结表仍只适用于设计原型，不是生产例外；S1 的生产代码必须无这些接缝。
+
+Reviewer C 原始 NY1～NY3、生成器、泄漏探针和旧门输出已纳入独立输入包；旧 R5 门在三个指定解释器上的假绿是历史反例，不作安全 Authority。修复门须在 3.11.0 / 3.12.10 / 3.14.7 对正常原型、合法常量孪生 GREEN，对全部既有 N/NX 与 NY 反例 RED；崩溃、空测或无 finding 的非零退出均不得算检出。新门更名时审计器仅识别其自身证据宿主文件，不得把 P6 被测源码加入审计排除范围。
+
+**RC-R55-02 / G15。** 采用经 150/150 内部哈希核验的 `P6-C1_R5-R5_ReviewerC_Independent_Audit.zip`（SHA-256 `6ab07bf7f0a223e8faf4192091c5a1fad0bf1427e6a33349bbe6cd84661b8b6d`）更正版分类：OUT-OF-SCOPE WITH PROOF 25（CONFIG 24，须在 S1 由 M6-50 证明生产无开关；NOT_CKPT 1），k≥2 5，IN-SCOPE k=1 **15**（K1_DYN 4、K1_JUMPEQ 10、K1_STRUCT 1）。原静态分母 729 与每点旧身份记录保留；不把范围分类称为全部动态通过。`Client._transport@354+2396` 是默认 `response.aclose()` 的 CLEANUP_THROW 回跳；先前将它归为配置分支的 Designer 处置撤回，不再采用 G14/31 项范围分类。
+
+四个动态义务仍是 `_transport +2074/+2442/+2460/+2482`。十个跳转义务为 `_transport +1902/+1908/+2396`、`_cleanup +1446/+1492/+1496`、`_run +1776/+1918/+2064/+2126`：证明必须逐点列源/目标指令、值栈/局部/账本/所有权前后状态、实际 eval-breaker 投递时的异常表查找位置与已验证目标的对应，并以机器可核对前提约束；不得把 cold 回跳执行前的任意 trace 注入直接等同真实投递。`_run +1326` 的结构义务须由 precheck 的精确 int≥1 细化、固定 metadata 字面量、封闭路径表、无 await/别名写入的支配区证明所讨论的 KeyError/TypeError 不发生；不能证明的条件必须 NOT_VERIFIED。动态 `+2482` 的普通 close 异常尚未在合法宿主故障下观测到时必须保留 NOT_VERIFIED，不能用取消分支的通过替代。
+
+**RC-R55-03 / H26。** 12 个 `RESUME oparg=0` 为真实入口义务；14 个 `oparg=3` 按固定版本 CPython 普通 eval-breaker 源码分别核对（3.11.0 / 3.12.10：`oparg < 2`；3.13.9 / 3.14.7：位置掩码后的值 `< 2`），不把 instrumentation 回调混作普通信号语义。Reviewer C 原始 H9 记录与 Designer 补证分开归档，不重跑来伪装独立证据；余下 `_init` 两项及 `_expire` 必须验证实际 call 事件、原生 RESUME0 偏移、同一异常、P2、账本与资源。`_expire` 属循环 callback；在首个循环出口与所有者清理后分别观察，不能冒称 fatal 到达 aggregate 的调用方。保留原异常审计器的既有所有权/Task/loop 裁剪边界，不扩大保护面例外，也不声称审计任意进程内对象图。
+
+**RC-R55-04 / 唯一生命周期规范：GOV-P6C1-RL-01 — OPTION A。** Governance 已选择方案 A；以下是所有者生命周期责任，不是 F3 内的新清理机制，不新增 fatal 内异步关闭，不改变公共 API，不降低 P2、C3-7 或凭据保护要求。
+
+1. Fatal 后 Client、使用它的 Engine 及其所属 Facade 必须弃用，禁止继续业务调用、重试或把它们重新放入工作池。所有者仍可使用既有 `aclose()` 完成关闭，并在释放前取只读审计快照。Engine 不关闭调用方传入的 Client；创建 Client 的调用方负责关闭和释放。Facade 只拥有并关闭自己创建的 Client；其创建者负责 Facade 的关闭/释放，不取得调用方 image_client 等外部对象的所有权。
+2. `aclose()` 返回不表示立刻清空所有凭据派生对象。仍被持有的关闭 Client 可能保留带 Authorization 的 `httpcore.Request`，即使连接列表已空；不得将关闭后仍持有对象的阶段写成“资源已全部释放”。这种披露不把 Request 加入 P2 异常图的豁免，也不允许业务复用已弃用对象。
+3. 现有 Facade `async with` 的 Fatal 退出必须经既有 `__aexit__` / `aclose()` 履行所有者关闭责任，随后不吞掉原 Fatal；没有第二个 Fatal 时，传给外层的仍为原异常实例。普通关闭错误不得被宣传为释放成功，也不得替换正在传播的原 Fatal；关闭本身遇到新的 Fatal 时，遵守既有 F3 的新 Fatal 传播规则。这里的 owner exit 是正常调用关闭入口，不是在 F3 致命处理体内增加 await。若未来实现不能同时满足这些条件，须报告 AUTHORITY CONFLICT，不得改公共 API 来规避。
+4. 未使用 `async with` 的创建者必须在包围业务调用的外层所有者 `finally` 中 await 既有关闭入口；不能把责任转移给 Engine 的 fatal 处理体。发生 Fatal 后，调用方负责停止使用并释放 Client/Engine/Facade 的所有强引用，包括自己保存的容器、Task 结果、闭包及可能经保留异常 traceback 间接持有的所有权对象。允许的 owner 引用尚被保留时，测量仍属“所有者持有”阶段，不得冒充释放边界。不得靠修改原 Fatal 的身份、payload 或额外净化帧来制造释放结果。
+5. 正式释放测量边界是：所有者已经履行关闭责任、释放上述所有强引用，**事件循环仍运行**，经 GC 与正常循环调度使所有权对象/终结动作可回收后采样。关闭事件循环或全局 `shutdown_asyncgens()` 不得作为绿色结果的前置条件；生产代码仍不得依赖 gc、帧枚举/清理或新增 task/线程。若无法达到该边界，结果是 NOT_VERIFIED。
+6. 资源验收门必须分别记录：关闭前；关闭后但仍持有 Client；所有者释放引用后。至少在 3.11.0 / 3.12.10 / 3.13.9 / 3.14.7 运行。检查 `httpx.Request`、`httpcore.Request`（任何 Authorization 值，不能仅识别 canary）、Response、Stream、当前凭据的 Authorization 字符串/字节副本、Pool connections、P6 tasks、Deadline timers、相对基线新增线程。释放边界上指定资源必须归零、无 P6 task/timer/新增线程；既有普通场景 C3-7 要求继续成立。扫描器必须覆盖 GC 不跟踪的标量和普通容器，不得只数 httpx.Request。
+7. 门必须有默认关闭的隐藏 Request RED 控制：把实际在途 `httpcore.Request` 藏在宿主容器中，Client/Engine 引用释放后扫描仍须检出；这个红控制不能被关闭成功或空连接列表掩盖。证据宿主可使用独立 GC/weakref 观察，但不得把这些机制写入生产资源清理。
+8. `resource_release_gate.py` 的设计期证据须区分外层 finally 与标准 `async with` Fatal exit 的所有者政策模型。模型通过只证明合同可同时满足，不替代 S1 真实 Facade/Client/Engine 的实现验收；未授权 S1 的状态不变。未完成的 G15 点、独立 M5 复核与其它原有 NOT_VERIFIED 继续单列，不因 OPTION A 获准而自动关闭。
+
+
 11. **九解释器最小验证表（按新结构门的跨版本敏感性；在方法仍可能假绿时不批量重跑全套）**：
 
    | 组件 | 版本敏感性 | 已做 | 最小要求（尚未做的列为 `NOT_RUN`） |

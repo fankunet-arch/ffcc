@@ -260,3 +260,12 @@ DR-10  不执行文件系统 / Phase 7 隔离（S6-1..S6-5 三层机检）
 ```
 
 HG-1（F-3）实质裁决已被三份独立 Design Review 一致 ACCEPTED；它仍是 FUTURE S1 TEST-ONLY COMPATIBILITY REPAIR，本候选**不执行**（`Tests Modified = NO`）；精确化后的条款若不能在 60 行内完成，则 `AUTHORITY ESCALATION REQUIRED`。
+
+
+### R5-R5 / RC-R55 定向安全修复约束
+
+GOV-P6C1-RL-01 已采用 OPTION A，唯一生命周期规范在合同 §10.5 的 RC-R55-04：Fatal 后弃用 Client/Engine/Facade；创建者在既有 async with 或外层 finally 中关闭并释放所有强引用；aclose 后保留 Client 仍可能保留 httpcore.Request。正式绿色边界为所有者释放引用、循环仍运行、GC 后，而不是关闭循环后。P2、普通 C3-7、凭据保护、F3 处理体与公共 API 均不降低或改变。未来 S1 必须对真实实现验证，当前 S1 = NOT AUTHORIZED。
+
+[M] 修复候选采用模块真实类型、执行前对象来源及函数属性封闭分类；NY1～NY3 原件与旧 N/NX 必须红，正常原型绿。M5 = NOT SATISFIED — PENDING INDEPENDENT REVIEW。G45 采用 Reviewer C 更正版 25 / 5 / 15 分类，+2396 是默认 close 路径，须纳入第10个跳转等价证明；不得沿用 G14。H9 原始独立记录与 Designer 的其余3项补证分别归档。所有未验证位置与正式所需的未运行解释器证据按合同逐项列出，不以范围缩小取得通过。
+
+GOV-R5R3-CRED = BLOCKED — SECURITY AUTHORITY；Design Accepted Head = NOT ESTABLISHED；HG-1 = ACCEPTED — NOT EXECUTED；不是 Design Accepted。

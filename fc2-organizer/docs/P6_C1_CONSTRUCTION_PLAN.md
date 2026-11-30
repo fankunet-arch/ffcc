@@ -312,3 +312,14 @@ Next                          : 由 Governance Coordinator 指派独立 Design R
 ```
 
 唯一 authority 转换：独立 Design Review PASS → 该 Design Candidate SHA 成为 Design Accepted Head（Frozen Contract / Plan Head、Implementation Input）→ 才允许进入 S1。
+
+
+### R5-R5 / RC-R55 定向施工门禁（未授权开始 S1）
+
+1. 入口门须保留冻结34项入口及模板，不扩展白名单；运行 Reviewer C 原始 NY1～NY3 旧假绿/新 RED、旧 N/NX 回归与正常原型 GREEN，版本为3.11.0 / 3.12.10 / 3.14.7。M5 只能由 Reviewer C 独立确认，Designer 自检不满足它。
+2. G 类按更正版15个 k=1义务验收：4动态、10逐点跳转等价（包含 Client._transport +2396）、1结构证明；另25项条件性范围证明和5项 k≥2保留原条件，不重启无关矩阵。H 类12个真实入口用独立 H9原始记录加 `_init` 两项及 `_expire` 补证；14个 RESUME3另按CPython逐版本源码核验。
+3. 资源释放按合同 §10.5 GOV-P6C1-RL-01 — OPTION A，既有 Facade async with Fatal exit 和外层所有者 finally 都须关闭、弃用并释放自己拥有的对象；不得往 F3 内加入异步关闭。关闭后仍持有 Client 的 Request 保留状态必须披露。
+4. 正式资源门在3.11.0 / 3.12.10 / 3.13.9 / 3.14.7分别测关闭前、关闭后仍持有、引用释放+循环运行+GC后三态，检查httpx/httpcore Request、Response/Stream、Authorization字符串/字节、连接、P6 tasks、Deadline timers和新增线程，并有隐藏Request RED。设计期所有者模型不替代真实Facade实现验收。
+5. 保留Gate E全部既有检查及历史/WIP/正式候选各自坐标；缺口、崩溃、未触发、未运行不得计PASS。未经Governance授权，不形成正式候选、不提交推送、不开始S1。
+
+GOV-R5R3-CRED = BLOCKED — SECURITY AUTHORITY；Design Accepted Head = NOT ESTABLISHED；HG-1 = ACCEPTED — NOT EXECUTED；S1 = NOT AUTHORIZED。
