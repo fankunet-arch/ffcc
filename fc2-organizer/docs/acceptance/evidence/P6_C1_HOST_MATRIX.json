@@ -1,4 +1,8 @@
 {
+ "code_head": "90375cbf1f168dbe5b90f2f4dece1f138743fc71",
+ "package_last_commit": "2eba64274053f60e890237b9bec7609ce0733d68",
+ "package_dirty": false,
+ "bound_by": "tools run output wrapped at copy time (G1-08); content unchanged",
  "kind": "P6-C1 V-HOST real host gate",
  "python": "3.14.10",
  "hosts": [
@@ -190,7 +194,7 @@
    "status": "PASS",
    "observed": {
     "ready": 14,
-    "elapsed_s": 8.8
+    "elapsed_s": 8.7
    }
   },
   {
@@ -350,7 +354,7 @@
    "status": "PASS",
    "observed": {
     "ready": 14,
-    "elapsed_s": 8.7
+    "elapsed_s": 8.8
    }
   },
   {

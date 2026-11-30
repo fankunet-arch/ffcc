@@ -1,21 +1,305 @@
 {
  "kind": "P6-C1 V-FATAL (k=1, checkpoint model, real implementation)",
  "mutant": "no-scrub",
+ "code_head": "90375cbf1f168dbe5b90f2f4dece1f138743fc71",
+ "package_dirty": false,
  "python": "3.14.10",
  "selfcheck_wrong_target_fired": false,
- "denominator_points": 818,
- "reached_points": 336,
- "unreached_points": 476,
- "injection_runs": 951,
- "fired": 941,
- "unfired": 10,
- "violations": 105,
+ "scenarios": [
+  "S1-success",
+  "S2-observation-failure-cleanup",
+  "S3-submit-failure",
+  "S4-deadline-cleanup",
+  "S5-done-precheck-failure",
+  "S6-caller-cancel",
+  "S7-metadata-failure",
+  "S8-cancel-post-failure",
+  "S9-task-vanished",
+  "S10-request-deadline",
+  "S11-facade-preview"
+ ],
+ "denominator_points": 830,
+ "reached_points": 539,
+ "unreached_points": 283,
+ "delegated_points": 4,
+ "delegated_to": {
+  "AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/expire_probe.py (G1-04)"
+ },
+ "injection_runs": 3394,
+ "fired": 3346,
+ "unfired": 48,
+ "violations": 342,
+ "known_limitation_hits": 11,
+ "known_limitations": {
+  "AmaneHostCredential.__init__@0": "L6-31 / GOV-R5R3-CRED (OD-1 pending)"
+ },
+ "known_limitation_details": [
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S9-task-vanished",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S10-request-deadline",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  }
+ ],
+ "denominator_by_mode": {
+  "py-start": 155,
+  "py-resume": 15,
+  "at": 84,
+  "after-call": 566,
+  "pre-call-substitute": 10
+ },
+ "reached_by_mode": {
+  "py-start": 95,
+  "py-resume": 9,
+  "at": 43,
+  "after-call": 391,
+  "pre-call-substitute": 5
+ },
+ "fired_by_mode": {
+  "py-start": 650,
+  "py-resume": 33,
+  "at": 233,
+  "after-call": 2385,
+  "pre-call-substitute": 45
+ },
+ "positive_control_failures": [],
  "modes": {
-  "at": 81,
-  "after-call": 870,
-  "pre-call-substitute": 0
+  "py-start": 674,
+  "py-resume": 33,
+  "at": 233,
+  "after-call": 2409,
+  "pre-call-substitute": 45
  },
  "violation_details": [
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
@@ -47,7 +331,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 262,
+   "offset": 214,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -61,7 +345,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 312,
+   "offset": 306,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -75,7 +359,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 450,
+   "offset": 356,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -89,7 +373,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 460,
+   "offset": 494,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -103,7 +387,21 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 544,
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -117,7 +415,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 600,
+   "offset": 644,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -131,64 +429,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 694,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 4,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S1-success",
-   "code": "AmaneHostClient._transport",
-   "offset": 714,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 4,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S1-success",
-   "code": "AmaneHostClient._transport",
-   "offset": 746,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 4,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S1-success",
-   "code": "AmaneHostClient._transport",
-   "offset": 804,
+   "offset": 738,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -207,7 +448,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 890,
+   "offset": 758,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -226,7 +467,64 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 910,
+   "offset": 790,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient._transport",
+   "offset": 850,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient._transport",
+   "offset": 936,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient._transport",
+   "offset": 956,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -245,83 +543,83 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 992,
+   "offset": 1038,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 4,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 1042,
+   "offset": 1088,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 4,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 1140,
+   "offset": 1186,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 4,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 1314,
+   "offset": 1360,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 4,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 1366,
+   "offset": 1412,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -336,7 +634,7 @@
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient._transport",
-   "offset": 1508,
+   "offset": 1554,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -351,11 +649,136 @@
   {
    "scenario": "S1-success",
    "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "_BearerAuth.auth_flow",
    "offset": 50,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 4,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S1-success",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 4,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 6,
    "fired": true,
    "problems": [
     "token text",
@@ -393,7 +816,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 262,
+   "offset": 214,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -407,7 +830,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 312,
+   "offset": 306,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -421,7 +844,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 450,
+   "offset": 356,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -435,7 +858,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 460,
+   "offset": 494,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -449,7 +872,21 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 544,
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -463,7 +900,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 600,
+   "offset": 644,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -477,64 +914,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 694,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 6,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S2-observation-failure-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 714,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 6,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S2-observation-failure-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 746,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 6,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S2-observation-failure-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 804,
+   "offset": 738,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -553,7 +933,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 890,
+   "offset": 758,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -572,7 +952,64 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 910,
+   "offset": 790,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 850,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 936,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 956,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -591,83 +1028,83 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 992,
+   "offset": 1038,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 6,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1042,
+   "offset": 1088,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 6,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1140,
+   "offset": 1186,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 6,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1314,
+   "offset": 1360,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 6,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1366,
+   "offset": 1412,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -682,7 +1119,7 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1508,
+   "offset": 1554,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -697,11 +1134,136 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "_BearerAuth.auth_flow",
    "offset": 50,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 6,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 6,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
    "fired": true,
    "problems": [
     "token text",
@@ -739,7 +1301,7 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 262,
+   "offset": 214,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -753,7 +1315,7 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 312,
+   "offset": 306,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -767,7 +1329,7 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 450,
+   "offset": 356,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -781,7 +1343,7 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 460,
+   "offset": 494,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -795,7 +1357,21 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 544,
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -809,7 +1385,7 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 600,
+   "offset": 644,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -823,64 +1399,64 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 694,
+   "offset": 738,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 714,
+   "offset": 758,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 746,
+   "offset": 790,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 804,
+   "offset": 850,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -894,14 +1470,13 @@
     "httpx.Request with Authorization",
     "token text",
     "token text",
-    "token text",
-    "canary bytes"
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 890,
+   "offset": 936,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -915,14 +1490,13 @@
     "httpx.Request with Authorization",
     "token text",
     "token text",
-    "token text",
-    "canary bytes"
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 910,
+   "offset": 956,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -936,116 +1510,129 @@
     "httpx.Request with Authorization",
     "token text",
     "token text",
-    "token text",
-    "canary bytes"
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 992,
+   "offset": 1038,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "canary bytes",
     "httpcore.Request with Authorization",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1042,
+   "offset": 1088,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "canary bytes",
     "httpcore.Request with Authorization",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1140,
+   "offset": 1186,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "canary bytes",
     "httpcore.Request with Authorization",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1314,
+   "offset": 1360,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "canary bytes",
     "httpcore.Request with Authorization",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1366,
+   "offset": 1412,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
+    "canary bytes",
     "token text",
     "token text",
-    "token text",
-    "canary bytes"
+    "token text"
    ]
   },
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1508,
+   "offset": 1554,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
    "fired": true,
    "problems": [
+    "canary bytes",
     "token text",
     "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
     "token text",
-    "canary bytes"
+    "token text"
    ]
   },
   {
@@ -1056,6 +1643,117 @@
    "mode": "after-call",
    "occurrence": 1,
    "of": 1,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 19,
    "fired": true,
    "problems": [
     "token text",
@@ -1093,7 +1791,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 262,
+   "offset": 214,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1107,7 +1805,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 312,
+   "offset": 306,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1121,7 +1819,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 450,
+   "offset": 356,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1135,7 +1833,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 460,
+   "offset": 494,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1149,7 +1847,21 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 544,
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -1163,7 +1875,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 600,
+   "offset": 644,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1177,64 +1889,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 694,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 19,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S4-deadline-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 714,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 19,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S4-deadline-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 746,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 19,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S4-deadline-cleanup",
-   "code": "AmaneHostClient._transport",
-   "offset": 804,
+   "offset": 738,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1253,7 +1908,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 890,
+   "offset": 758,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1272,7 +1927,64 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 910,
+   "offset": 790,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 850,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 936,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient._transport",
+   "offset": 956,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -1291,83 +2003,83 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 992,
+   "offset": 1038,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 19,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1042,
+   "offset": 1088,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 19,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1140,
+   "offset": 1186,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 19,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1314,
+   "offset": 1360,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 19,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1366,
+   "offset": 1412,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1382,7 +2094,7 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 1508,
+   "offset": 1554,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1397,11 +2109,136 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "_BearerAuth.auth_flow",
    "offset": 50,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 19,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 19,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 2,
    "fired": true,
    "problems": [
     "token text",
@@ -1439,7 +2276,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 262,
+   "offset": 214,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1453,7 +2290,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 312,
+   "offset": 306,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1467,7 +2304,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 450,
+   "offset": 356,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1481,7 +2318,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 460,
+   "offset": 494,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1495,7 +2332,21 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 544,
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -1509,7 +2360,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 600,
+   "offset": 644,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1523,64 +2374,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 694,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 2,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient._transport",
-   "offset": 714,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 2,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient._transport",
-   "offset": 746,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 2,
-   "fired": true,
-   "problems": [
-    "token text",
-    "token text",
-    "token text",
-    "httpcore.Request with Authorization",
-    "canary bytes",
-    "canary bytes",
-    "httpx.Request with Authorization"
-   ]
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient._transport",
-   "offset": 804,
+   "offset": 738,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1599,7 +2393,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 890,
+   "offset": 758,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1618,7 +2412,64 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 910,
+   "offset": 790,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 850,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 936,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 956,
    "kind": "JUMP_BACKWARD",
    "mode": "at",
    "occurrence": 1,
@@ -1637,83 +2488,83 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 992,
+   "offset": 1038,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 2,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1042,
+   "offset": 1088,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 2,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1140,
+   "offset": 1186,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 2,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1314,
+   "offset": 1360,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
    "of": 2,
    "fired": true,
    "problems": [
-    "token text",
-    "token text",
-    "token text",
     "httpcore.Request with Authorization",
     "canary bytes",
     "canary bytes",
-    "httpx.Request with Authorization"
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
    ]
   },
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1366,
+   "offset": 1412,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1728,7 +2579,7 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient._transport",
-   "offset": 1508,
+   "offset": 1554,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 1,
@@ -1736,6 +2587,20 @@
    "fired": true,
    "problems": [
     "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
     "token text",
     "token text"
    ]
@@ -1753,15 +2618,729 @@
     "token text",
     "token text"
    ]
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 2,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 118,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 150,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 214,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 306,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 356,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 494,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 588,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 16,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 644,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 738,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 758,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 790,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 850,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 936,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 956,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1038,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1088,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1186,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1360,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "httpx.Request with Authorization",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1412,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._transport",
+   "offset": 1554,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 50,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "_BearerAuth.auth_flow",
+   "offset": 102,
+   "kind": "RESUME",
+   "mode": "py-resume",
+   "occurrence": 1,
+   "of": 8,
+   "fired": true,
+   "problems": [
+    "httpx.Request with Authorization",
+    "httpcore.Request with Authorization",
+    "canary bytes",
+    "canary bytes",
+    "token text",
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "pre-call-substitute",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 14,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 66,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 162,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._init",
+   "offset": 196,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 1,
+   "of": 37,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostCredential._bearer",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 118,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 150,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 214,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 306,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 356,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 494,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._transport",
+   "offset": 504,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 3,
+   "fired": true,
+   "problems": [
+    "token text",
+    "token text"
+   ]
   }
  ],
  "unfired_details": [
   {
    "scenario": "S1-success",
    "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient.aclose",
    "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S1-success",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
    "occurrence": 1,
    "of": 1,
    "fired": false
@@ -1779,9 +3358,29 @@
   {
    "scenario": "S2-observation-failure-cleanup",
    "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient.aclose",
    "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S2-observation-failure-cleanup",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
    "occurrence": 1,
    "of": 1,
    "fired": false
@@ -1799,9 +3398,29 @@
   {
    "scenario": "S3-submit-failure",
    "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostClient.aclose",
    "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S3-submit-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
    "occurrence": 1,
    "of": 1,
    "fired": false
@@ -1819,9 +3438,29 @@
   {
    "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient.aclose",
    "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S4-deadline-cleanup",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
    "occurrence": 1,
    "of": 1,
    "fired": false
@@ -1839,6 +3478,16 @@
   {
    "scenario": "S5-done-precheck-failure",
    "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient.aclose",
    "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
@@ -1848,6 +3497,296 @@
   },
   {
    "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S9-task-vanished",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S9-task-vanished",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S9-task-vanished",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S9-task-vanished",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S10-request-deadline",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S10-request-deadline",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S10-request-deadline",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S10-request-deadline",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 62,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S11-facade-preview",
    "code": "AmaneHostClient._aclose",
    "offset": 102,
    "kind": "CALL",
@@ -1859,32 +3798,8 @@
  ],
  "unreached": [
   {
-   "code": "AmaneAggregationEngine.__init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneAggregationEngine.__init__",
-   "offset": 28
-  },
-  {
-   "code": "AmaneAggregationEngine._aggregate",
-   "offset": 4
-  },
-  {
    "code": "AmaneAggregationEngine._aggregate",
    "offset": 54
-  },
-  {
-   "code": "AmaneAggregationEngine._aggregate",
-   "offset": 418
-  },
-  {
-   "code": "AmaneAggregationEngine._aggregate",
-   "offset": 546
-  },
-  {
-   "code": "AmaneAggregationEngine._aggregate",
-   "offset": 588
   },
   {
    "code": "AmaneAggregationEngine._aggregate",
@@ -1916,27 +3831,7 @@
   },
   {
    "code": "AmaneAggregationEngine._init",
-   "offset": 0
-  },
-  {
-   "code": "AmaneAggregationEngine._init",
-   "offset": 14
-  },
-  {
-   "code": "AmaneAggregationEngine._init",
    "offset": 52
-  },
-  {
-   "code": "AmaneAggregationEngine._init",
-   "offset": 138
-  },
-  {
-   "code": "AmaneAggregationEngine._init",
-   "offset": 146
-  },
-  {
-   "code": "AmaneAggregationEngine.aggregate",
-   "offset": 4
   },
   {
    "code": "AmaneAggregationEngine.audit_snapshot",
@@ -1961,22 +3856,6 @@
   {
    "code": "AmaneBatchIntegration.__aexit__",
    "offset": 34
-  },
-  {
-   "code": "AmaneBatchIntegration.__init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneBatchIntegration.__init__",
-   "offset": 34
-  },
-  {
-   "code": "AmaneBatchIntegration._aclose",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._aclose",
-   "offset": 62
   },
   {
    "code": "AmaneBatchIntegration._aenter",
@@ -2052,27 +3931,11 @@
   },
   {
    "code": "AmaneBatchIntegration._check_open",
-   "offset": 0
-  },
-  {
-   "code": "AmaneBatchIntegration._check_open",
    "offset": 50
   },
   {
    "code": "AmaneBatchIntegration._init",
-   "offset": 0
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
-   "offset": 14
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
    "offset": 52
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
-   "offset": 80
   },
   {
    "code": "AmaneBatchIntegration._init",
@@ -2089,26 +3952,6 @@
   {
    "code": "AmaneBatchIntegration._init",
    "offset": 216
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
-   "offset": 238
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
-   "offset": 260
-  },
-  {
-   "code": "AmaneBatchIntegration._init",
-   "offset": 288
-  },
-  {
-   "code": "AmaneBatchIntegration._preflight",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._preflight",
-   "offset": 58
   },
   {
    "code": "AmaneBatchIntegration._preflight",
@@ -2164,14 +4007,6 @@
   },
   {
    "code": "AmaneBatchIntegration._preview_root",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 28
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
    "offset": 58
   },
   {
@@ -2180,55 +4015,7 @@
   },
   {
    "code": "AmaneBatchIntegration._preview_root",
-   "offset": 118
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
    "offset": 172
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 204
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 242
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 284
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 348
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 356
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 426
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 478
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 486
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 494
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 504
-  },
-  {
-   "code": "AmaneBatchIntegration._preview_root",
-   "offset": 514
   },
   {
    "code": "AmaneBatchIntegration._retry_failed",
@@ -2275,14 +4062,6 @@
    "offset": 928
   },
   {
-   "code": "AmaneBatchIntegration.aclose",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.aclose",
-   "offset": 30
-  },
-  {
    "code": "AmaneBatchIntegration.audit_snapshot",
    "offset": 0
   },
@@ -2299,14 +4078,6 @@
    "offset": 32
   },
   {
-   "code": "AmaneBatchIntegration.preview_root",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.preview_root",
-   "offset": 32
-  },
-  {
    "code": "AmaneBatchIntegration.retry_failed",
    "offset": 4
   },
@@ -2317,14 +4088,6 @@
   {
    "code": "AmaneBatchPreview.__annotate__",
    "offset": 2
-  },
-  {
-   "code": "AmaneBatchPreview.__post_init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneBatchPreview.__post_init__",
-   "offset": 14
   },
   {
    "code": "AmaneBatchPreview.__post_init__",
@@ -2403,32 +4166,8 @@
    "offset": 2
   },
   {
-   "code": "AmaneHostCallError.__init__",
-   "offset": 2
-  },
-  {
-   "code": "AmaneHostClient.__init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostClient.__init__",
-   "offset": 28
-  },
-  {
-   "code": "AmaneHostClient._aclose",
-   "offset": 4
-  },
-  {
-   "code": "AmaneHostClient._call",
-   "offset": 4
-  },
-  {
    "code": "AmaneHostClient._call",
    "offset": 478
-  },
-  {
-   "code": "AmaneHostClient._cancel_task",
-   "offset": 4
   },
   {
    "code": "AmaneHostClient._cancel_task",
@@ -2436,23 +4175,11 @@
   },
   {
    "code": "AmaneHostClient._check_open",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostClient._check_open",
    "offset": 50
   },
   {
    "code": "AmaneHostClient._fetch_metadata",
-   "offset": 4
-  },
-  {
-   "code": "AmaneHostClient._fetch_metadata",
    "offset": 102
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 0
   },
   {
    "code": "AmaneHostClient._init",
@@ -2460,95 +4187,23 @@
   },
   {
    "code": "AmaneHostClient._init",
-   "offset": 92
-  },
-  {
-   "code": "AmaneHostClient._init",
    "offset": 130
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 204
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 404
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 414
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 476
-  },
-  {
-   "code": "AmaneHostClient._init",
-   "offset": 486
-  },
-  {
-   "code": "AmaneHostClient._observe_task",
-   "offset": 4
   },
   {
    "code": "AmaneHostClient._observe_task",
    "offset": 102
   },
   {
-   "code": "AmaneHostClient._probe_worker",
-   "offset": 4
-  },
-  {
-   "code": "AmaneHostClient._probe_worker",
-   "offset": 28
-  },
-  {
-   "code": "AmaneHostClient._probe_worker",
-   "offset": 128
-  },
-  {
-   "code": "AmaneHostClient._probe_worker",
-   "offset": 140
-  },
-  {
-   "code": "AmaneHostClient._submit_scrape",
-   "offset": 4
-  },
-  {
-   "code": "AmaneHostClient._timeout",
-   "offset": 0
+   "code": "AmaneHostClient._transport",
+   "offset": 558
   },
   {
    "code": "AmaneHostClient._transport",
-   "offset": 10
+   "offset": 1918
   },
   {
    "code": "AmaneHostClient._transport",
-   "offset": 514
-  },
-  {
-   "code": "AmaneHostClient._transport",
-   "offset": 1108
-  },
-  {
-   "code": "AmaneHostClient._transport",
-   "offset": 1872
-  },
-  {
-   "code": "AmaneHostClient._transport",
-   "offset": 1934
-  },
-  {
-   "code": "AmaneHostClient._transport.<locals>._expire",
-   "offset": 2
-  },
-  {
-   "code": "AmaneHostClient._transport.<locals>._expire",
-   "offset": 66
-  },
-  {
-   "code": "AmaneHostClient.aclose",
-   "offset": 4
+   "offset": 1980
   },
   {
    "code": "AmaneHostClient.cancel_task",
@@ -2595,32 +4250,8 @@
    "offset": 2
   },
   {
-   "code": "AmaneHostConfig.__post_init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostConfig.__post_init__",
-   "offset": 26
-  },
-  {
-   "code": "AmaneHostConfig._validate",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostConfig._validate",
-   "offset": 14
-  },
-  {
    "code": "AmaneHostConfig._validate",
    "offset": 52
-  },
-  {
-   "code": "AmaneHostConfig._validate",
-   "offset": 110
-  },
-  {
-   "code": "AmaneHostConfig._validate",
-   "offset": 178
   },
   {
    "code": "AmaneHostCredential.__copy__",
@@ -2663,14 +4294,6 @@
    "offset": 14
   },
   {
-   "code": "AmaneHostCredential.__init__",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostCredential.__init__",
-   "offset": 28
-  },
-  {
    "code": "AmaneHostCredential.__reduce__",
    "offset": 0
   },
@@ -2695,34 +4318,6 @@
    "offset": 0
   },
   {
-   "code": "AmaneHostCredential._bearer",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostCredential._init",
-   "offset": 0
-  },
-  {
-   "code": "AmaneHostCredential._init",
-   "offset": 14
-  },
-  {
-   "code": "AmaneHostCredential._init",
-   "offset": 66
-  },
-  {
-   "code": "AmaneHostCredential._init",
-   "offset": 162
-  },
-  {
-   "code": "AmaneHostCredential._init",
-   "offset": 196
-  },
-  {
-   "code": "AmaneHostCredential._usable",
-   "offset": 0
-  },
-  {
    "code": "AmaneHostPreflightError.__init__",
    "offset": 2
   },
@@ -2737,10 +4332,6 @@
   {
    "code": "HostAttemptRecord.__annotate__",
    "offset": 2
-  },
-  {
-   "code": "HostAttemptRecord.__post_init__",
-   "offset": 0
   },
   {
    "code": "HostAttemptRecord.__post_init__",
@@ -2763,36 +4354,8 @@
    "offset": 2
   },
   {
-   "code": "_Attempt.__init__",
-   "offset": 0
-  },
-  {
-   "code": "_AuditLedger.__init__",
-   "offset": 0
-  },
-  {
-   "code": "_AuditLedger.attempted",
-   "offset": 0
-  },
-  {
-   "code": "_AuditLedger.begin",
-   "offset": 0
-  },
-  {
-   "code": "_AuditLedger.complete",
-   "offset": 0
-  },
-  {
    "code": "_AuditLedger.complete",
    "offset": 1048
-  },
-  {
-   "code": "_AuditLedger.confirmed",
-   "offset": 0
-  },
-  {
-   "code": "_AuditLedger.event",
-   "offset": 0
   },
   {
    "code": "_AuditLedger.snapshot",
@@ -2887,32 +4450,12 @@
    "offset": 138
   },
   {
-   "code": "_BearerAuth.__init__",
-   "offset": 0
-  },
-  {
-   "code": "_BearerAuth.auth_flow",
-   "offset": 4
-  },
-  {
-   "code": "_BearerAuth.auth_flow",
-   "offset": 102
-  },
-  {
-   "code": "_abandon",
-   "offset": 4
-  },
-  {
    "code": "_abandon",
    "offset": 140
   },
   {
    "code": "_abandon",
    "offset": 182
-  },
-  {
-   "code": "_cancel_flow",
-   "offset": 4
   },
   {
    "code": "_cancel_flow",
@@ -2931,42 +4474,6 @@
    "offset": 1338
   },
   {
-   "code": "_done_failure",
-   "offset": 0
-  },
-  {
-   "code": "_elapsed_ms",
-   "offset": 0
-  },
-  {
-   "code": "_is_json_type",
-   "offset": 0
-  },
-  {
-   "code": "_is_loopback",
-   "offset": 0
-  },
-  {
-   "code": "_is_loopback",
-   "offset": 64
-  },
-  {
-   "code": "_is_number",
-   "offset": 0
-  },
-  {
-   "code": "_is_number",
-   "offset": 14
-  },
-  {
-   "code": "_is_number",
-   "offset": 100
-  },
-  {
-   "code": "_parse_timestamp",
-   "offset": 0
-  },
-  {
    "code": "_parse_timestamp",
    "offset": 184
   },
@@ -2983,72 +4490,8 @@
    "offset": 314
   },
   {
-   "code": "_positive_int",
-   "offset": 0
-  },
-  {
    "code": "_preflight_reason",
    "offset": 0
-  },
-  {
-   "code": "_problem",
-   "offset": 0
-  },
-  {
-   "code": "_problem",
-   "offset": 34
-  },
-  {
-   "code": "_problem",
-   "offset": 138
-  },
-  {
-   "code": "_problem",
-   "offset": 200
-  },
-  {
-   "code": "_problem",
-   "offset": 434
-  },
-  {
-   "code": "_problem",
-   "offset": 514
-  },
-  {
-   "code": "_problem",
-   "offset": 620
-  },
-  {
-   "code": "_problem",
-   "offset": 688
-  },
-  {
-   "code": "_problem",
-   "offset": 828
-  },
-  {
-   "code": "_problem",
-   "offset": 868
-  },
-  {
-   "code": "_problem",
-   "offset": 930
-  },
-  {
-   "code": "_problem",
-   "offset": 946
-  },
-  {
-   "code": "_problem",
-   "offset": 992
-  },
-  {
-   "code": "_read",
-   "offset": 0
-  },
-  {
-   "code": "_read",
-   "offset": 302
   },
   {
    "code": "_reject_constant",
@@ -3093,10 +4536,6 @@
   {
    "code": "_retryable",
    "offset": 308
-  },
-  {
-   "code": "_status_kind",
-   "offset": 0
   },
   {
    "code": "_summary",
@@ -3236,123 +4675,31 @@
   },
   {
    "code": "_valid",
-   "offset": 0
+   "offset": 342
   },
   {
    "code": "_valid",
-   "offset": 34
+   "offset": 1022
   },
   {
    "code": "_valid",
-   "offset": 92
+   "offset": 1072
   },
   {
    "code": "_valid",
-   "offset": 150
+   "offset": 1082
   },
   {
    "code": "_valid",
-   "offset": 328
+   "offset": 1144
   },
   {
    "code": "_valid",
-   "offset": 336
+   "offset": 1174
   },
   {
    "code": "_valid",
-   "offset": 344
-  },
-  {
-   "code": "_valid",
-   "offset": 406
-  },
-  {
-   "code": "_valid",
-   "offset": 460
-  },
-  {
-   "code": "_valid",
-   "offset": 494
-  },
-  {
-   "code": "_valid",
-   "offset": 586
-  },
-  {
-   "code": "_valid",
-   "offset": 654
-  },
-  {
-   "code": "_valid",
-   "offset": 692
-  },
-  {
-   "code": "_valid",
-   "offset": 752
-  },
-  {
-   "code": "_valid",
-   "offset": 830
-  },
-  {
-   "code": "_valid",
-   "offset": 840
-  },
-  {
-   "code": "_valid",
-   "offset": 866
-  },
-  {
-   "code": "_valid",
-   "offset": 916
-  },
-  {
-   "code": "_valid",
-   "offset": 926
-  },
-  {
-   "code": "_valid",
-   "offset": 934
-  },
-  {
-   "code": "_valid",
-   "offset": 988
-  },
-  {
-   "code": "_valid",
-   "offset": 1018
-  },
-  {
-   "code": "_valid",
-   "offset": 1026
-  },
-  {
-   "code": "_valid",
-   "offset": 1062
-  },
-  {
-   "code": "_valid",
-   "offset": 1132
-  },
-  {
-   "code": "_valid",
-   "offset": 1376
-  },
-  {
-   "code": "_valid",
-   "offset": 1396
-  },
-  {
-   "code": "_valid",
-   "offset": 1408
-  },
-  {
-   "code": "_valid.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
-   "code": "_valid.<locals>.<genexpr>",
-   "offset": 26
+   "offset": 1182
   },
   {
    "code": "_valid.<locals>.<genexpr>",
@@ -3416,23 +4763,7 @@
   },
   {
    "code": "build_metadata",
-   "offset": 0
-  },
-  {
-   "code": "build_metadata",
    "offset": 84
-  },
-  {
-   "code": "cleanup",
-   "offset": 4
-  },
-  {
-   "code": "decode",
-   "offset": 0
-  },
-  {
-   "code": "done_result_precheck",
-   "offset": 0
   },
   {
    "code": "done_result_precheck",
@@ -3451,52 +4782,8 @@
    "offset": 858
   },
   {
-   "code": "done_result_precheck.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
-   "code": "done_result_precheck.<locals>.<genexpr>",
-   "offset": 30
-  },
-  {
-   "code": "done_result_precheck.<locals>.<genexpr>",
-   "offset": 98
-  },
-  {
-   "code": "failed_result",
-   "offset": 0
-  },
-  {
-   "code": "failure_pair",
-   "offset": 0
-  },
-  {
-   "code": "finish",
-   "offset": 0
-  },
-  {
-   "code": "is_clean_http_url",
-   "offset": 0
-  },
-  {
    "code": "is_clean_http_url",
    "offset": 192
-  },
-  {
-   "code": "is_clean_http_url.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
-   "code": "is_clean_http_url.<locals>.<genexpr>",
-   "offset": 86
-  },
-  {
-   "code": "kind_by_name",
-   "offset": 0
-  },
-  {
-   "code": "map_host_result",
-   "offset": 0
   },
   {
    "code": "map_host_result",
@@ -3579,27 +4866,7 @@
    "offset": 2856
   },
   {
-   "code": "map_host_result.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
-   "code": "map_host_result.<locals>.<genexpr>",
-   "offset": 30
-  },
-  {
-   "code": "map_host_result.<locals>.<genexpr>",
-   "offset": 98
-  },
-  {
    "code": "map_host_result.<locals>.fail",
-   "offset": 0
-  },
-  {
-   "code": "map_host_result.<locals>.is_int",
-   "offset": 0
-  },
-  {
-   "code": "map_host_result.<locals>.is_str_list",
    "offset": 0
   },
   {
@@ -3609,26 +4876,6 @@
   {
    "code": "map_host_result.<locals>.is_str_list",
    "offset": 144
-  },
-  {
-   "code": "map_host_result.<locals>.is_str_list.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
-   "code": "map_host_result.<locals>.is_str_list.<locals>.<genexpr>",
-   "offset": 46
-  },
-  {
-   "code": "metadata_path",
-   "offset": 0
-  },
-  {
-   "code": "normalize_text",
-   "offset": 0
-  },
-  {
-   "code": "prescan",
-   "offset": 0
   },
   {
    "code": "prescan",
@@ -3647,46 +4894,6 @@
    "offset": 1090
   },
   {
-   "code": "read_cancel",
-   "offset": 0
-  },
-  {
-   "code": "read_metadata",
-   "offset": 0
-  },
-  {
-   "code": "read_task",
-   "offset": 0
-  },
-  {
-   "code": "read_worker",
-   "offset": 0
-  },
-  {
-   "code": "read_worker",
-   "offset": 24
-  },
-  {
-   "code": "read_worker",
-   "offset": 86
-  },
-  {
-   "code": "read_worker",
-   "offset": 142
-  },
-  {
-   "code": "record_is_legal",
-   "offset": 4
-  },
-  {
-   "code": "record_is_legal.<locals>.dec",
-   "offset": 0
-  },
-  {
-   "code": "record_is_legal.<locals>.dec.<locals>.<genexpr>",
-   "offset": 4
-  },
-  {
    "code": "record_is_legal.<locals>.dec.<locals>.<genexpr>",
    "offset": 32
   },
@@ -3695,32 +4902,8 @@
    "offset": 36
   },
   {
-   "code": "record_is_legal.<locals>.id_matches",
-   "offset": 2
-  },
-  {
-   "code": "record_is_legal.<locals>.is_int",
-   "offset": 0
-  },
-  {
-   "code": "record_is_legal.<locals>.member",
-   "offset": 0
-  },
-  {
-   "code": "record_is_legal.<locals>.opt_int",
-   "offset": 2
-  },
-  {
-   "code": "run",
-   "offset": 4
-  },
-  {
    "code": "run",
    "offset": 962
-  },
-  {
-   "code": "run",
-   "offset": 1642
   },
   {
    "code": "run",
@@ -3736,10 +4919,6 @@
   },
   {
    "code": "run",
-   "offset": 2634
-  },
-  {
-   "code": "run",
    "offset": 3242
   },
   {
@@ -3749,19 +4928,7 @@
   {
    "code": "run",
    "offset": 3368
-  },
-  {
-   "code": "success_result",
-   "offset": 0
-  },
-  {
-   "code": "task_path",
-   "offset": 0
-  },
-  {
-   "code": "timestamp_relation",
-   "offset": 0
   }
  ],
- "elapsed_s": 142.5
+ "elapsed_s": 474.9
 }
