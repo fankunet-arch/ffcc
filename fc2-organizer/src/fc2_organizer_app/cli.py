@@ -1,0 +1,294 @@
+"""命令行入口：``ffcc <命令>``（或 ``python -m fc2_organizer_app``）。
+
+命令：config / doctor / scan / preview / organize / verify / gui。``organize`` 总是先展示完整预览并要求确认（``--yes``
+仅用于脚本化场景，由用户显式给出）；失败项重试只在用户确认后进行，没有自动重试循环。
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import getpass
+import os
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+from fc2_organizer_app import __version__
+from fc2_organizer_app.engines import EngineError
+from fc2_organizer_app.journal import pending_runs, verify_run
+from fc2_organizer_app.report import export_report, preview_rows, result_rows
+from fc2_organizer_app.settings import (
+    AppSettings,
+    SettingsError,
+    SourceSetting,
+    app_home,
+    clear_token,
+    load_settings,
+    read_token,
+    save_settings,
+    write_token,
+)
+from fc2_organizer_app.workflow import OrganizerSession, WorkflowError
+
+__all__ = ["main"]
+
+
+def _print_rows(rows, *, limit: int | None = None) -> None:
+    for row in rows[:limit] if limit else rows:
+        line = f"[{row.index:>4}] {row.status:<4} {row.number or '-':<12} {Path(row.source_path).name}"
+        if row.target_media_path:
+            line += f"\n        → {row.target_media_path}"
+        if row.title:
+            line += f"\n        标题：{row.title}"
+        if row.reason:
+            line += f"\n        原因：{row.reason}"
+        if row.subtitles:
+            line += f"\n        字幕：{row.subtitles}"
+        if row.field_sources:
+            line += f"\n        字段来源：{row.field_sources}"
+        if getattr(row, "retryable", ""):
+            line += f"\n        可重试：{row.retryable}"
+        print(line)
+
+
+def _confirm(prompt: str) -> bool:
+    try:
+        return input(f"{prompt} [y/N] ").strip().lower() in ("y", "yes", "是")
+    except EOFError:
+        return False
+
+
+def _library(args, settings: AppSettings) -> str:
+    library = args.library or settings.library_root
+    if not library:
+        raise WorkflowError("请用 --library 指定目标媒体库目录，或先执行：ffcc config --library <目录>")
+    return os.path.abspath(library)
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_config(args, home: Path) -> int:
+    settings = load_settings(home)
+    changes = {}
+    if args.library is not None:
+        changes["library_root"] = os.path.abspath(args.library) if args.library else ""
+    if args.mode is not None:
+        changes["metadata_mode"] = args.mode
+    if args.amane_url is not None:
+        changes["amane_base_url"] = args.amane_url
+    if args.ack_metadata_writes is not None:
+        changes["amane_acknowledge_metadata_writes"] = args.ack_metadata_writes == "yes"
+    if args.concurrency is not None:
+        changes["max_in_flight_items"] = args.concurrency
+    if args.source_deadline is not None:
+        changes["source_deadline_seconds"] = args.source_deadline
+    sources = {s.source_id: s for s in settings.sources}
+    for source_id in args.enable or ():
+        sources[source_id] = replace(sources.get(source_id, SourceSetting(source_id)), enabled=True)
+    for source_id in args.disable or ():
+        sources[source_id] = replace(sources.get(source_id, SourceSetting(source_id)), enabled=False)
+    for spec in args.source_url or ():
+        source_id, _, url = spec.partition("=")
+        sources[source_id] = replace(sources.get(source_id, SourceSetting(source_id)), base_url=url or None)
+    if args.enable or args.disable or args.source_url:
+        changes["sources"] = tuple(sources.values())
+    if changes:
+        settings = replace(settings, **changes).validated()
+        path = save_settings(settings, home)
+        print(f"已保存：{path}")
+    if args.token_stdin:
+        token = sys.stdin.readline().strip() if not sys.stdin.isatty() else getpass.getpass("Amane token（不回显）：").strip()
+        write_token(token, home)
+        token = None
+        print("已保存 Amane token（不会显示或写入日志）。")
+    if args.clear_token:
+        clear_token(home)
+        print("已删除 Amane token。")
+    has_token = read_token(home) is not None
+    print(f"配置目录：{home}")
+    print(f"元数据模式：{settings.metadata_mode}（builtin = 内置多来源引擎；amane = 经 Amane 宿主）")
+    print(f"目标媒体库：{settings.library_root or '（未设置）'}")
+    print(f"Amane 地址：{settings.amane_base_url}；token：{'已配置' if has_token else '未配置'}；"
+          f"已同意写入 Amane 元数据库：{'是' if settings.amane_acknowledge_metadata_writes else '否'}")
+    print(f"并发条目数：{settings.max_in_flight_items}；单来源超时：{settings.source_deadline_seconds} 秒")
+    for s in settings.sources:
+        print(f"  来源 {s.source_id:<10} {'启用' if s.enabled else '停用'}  {s.base_url or '（默认地址）'}")
+    return 0
+
+
+async def _doctor(args, home: Path) -> int:
+    settings = load_settings(home)
+    ok = True
+    print(f"FC2 Organizer {__version__}；Python {sys.version.split()[0]}；配置目录 {home}")
+    library = settings.library_root
+    if not library:
+        print("× 未设置目标媒体库（ffcc config --library <目录>）")
+        ok = False
+    elif not os.path.isdir(library):
+        print(f"× 目标媒体库不存在：{library}")
+        ok = False
+    else:
+        print(f"✓ 目标媒体库可访问：{library}")
+    for path in pending_runs(home):
+        print(f"! 发现未正常结束的执行记录：{path.name}（请运行 ffcc verify）")
+    if settings.metadata_mode == "amane":
+        try:
+            async with OrganizerSession(settings, library or str(home), home=home) as session:
+                await session._bundle.preflight()  # noqa: SLF001 - doctor 直接调用宿主前置检查
+            print(f"✓ Amane 宿主可用：{settings.amane_base_url}")
+        except (EngineError, SettingsError) as exc:
+            print(f"× {exc}")
+            ok = False
+    else:
+        enabled = [s.source_id for s in settings.sources if s.enabled]
+        print(f"✓ 内置引擎；启用来源：{', '.join(enabled)}")
+    return 0 if ok else 1
+
+
+def cmd_scan(args, home: Path) -> int:
+    result = OrganizerSession.scan(os.path.abspath(args.source))
+    from fc2_metadata_core.normalize import normalize_fc2_number
+    recognized = 0
+    for item in result.items:
+        verdict = normalize_fc2_number(Path(item.source_path).name)
+        number = verdict.canonical or "（未识别番号）"
+        recognized += verdict.canonical is not None
+        print(f"[{item.index:>4}] {number:<14} {item.relative_path}")
+    for issue in result.issues:
+        print(f"! 扫描问题：{issue.kind.value} {issue.path}")
+    print(f"共 {len(result.items)} 个媒体文件；识别番号 {recognized} 个；扫描问题 {len(result.issues)} 个。")
+    return 0
+
+
+async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
+    settings = load_settings(home)
+    library = _library(args, settings)
+    source = os.path.abspath(args.source)
+    reports = home / "reports"
+    async with OrganizerSession(settings, library, home=home) as session:
+        discovery = session.scan(source)
+        if not discovery.items:
+            print("源目录中没有可整理的媒体文件。")
+            return 0
+        print(f"扫描到 {len(discovery.items)} 个媒体文件，正在获取元数据并生成预览（模式：{session.mode}）……")
+        round_ = await session.preview(discovery.items, discovery=discovery)
+        rows = preview_rows(round_)
+        _print_rows(rows)
+        s = round_.preview.summary
+        print(f"\n预览汇总：共 {s.total}；可整理 {s.ready}；阻塞 {s.blocked}；未就绪 {s.unprepared}；带警告 {s.warned}")
+        if round_.ambiguous_companions:
+            print("以下字幕可能属于多个视频，不会自动移动：")
+            for path in round_.ambiguous_companions:
+                print(f"  {path}")
+        json_path, csv_path = export_report(rows, reports, label="preview", summary={"ready": s.ready, "total": s.total})
+        print(f"预览已导出：{csv_path}")
+        if not execute:
+            return 0
+        if s.ready == 0:
+            print("没有可整理的条目。")
+            return 1
+        if not args.yes and not _confirm(f"确认把 {s.ready} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
+            print("已取消，未做任何改动。")
+            return 0
+        run = await session.execute(round_)
+        while True:
+            rows = result_rows(run)
+            _print_rows(rows)
+            es = run.result.summary
+            print(f"\n结果：{run.result.outcome.value}；成功 {es.success}；部分成功 {es.partial}；失败 {es.failed}；"
+                  f"未就绪 {es.unprepared}；可重试 {es.retryable}")
+            json_path, csv_path = export_report(rows, reports, label="result", summary={"outcome": run.result.outcome.value})
+            print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
+            if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
+                return 0 if run.result.outcome.value == "success" else 2
+            retry_round = await session.preview_retry(run)
+            _print_rows(preview_rows(retry_round))
+            if not _confirm(f"确认执行重试轮中的 {retry_round.preview.summary.ready} 个可整理条目？"):
+                return 2
+            retry_run = await session.execute(retry_round)
+            run = session.merge(run, retry_run)
+
+
+def cmd_verify(args, home: Path) -> int:
+    pending = pending_runs(home)
+    if not pending:
+        print("没有未正常结束的执行记录。")
+        return 0
+    for path in pending:
+        print(f"执行记录：{path}")
+        for entry in verify_run(path):
+            print(f"  [{entry.state.value}] {entry.source_path}\n      → {entry.target_media_path}\n      {entry.guidance}")
+            for leftover in entry.leftover_temporaries:
+                print(f"      残留临时文件（可在确认后手工删除）：{leftover}")
+        if args.mark_reviewed:
+            path.rename(path.with_suffix(".reviewed.json"))
+            print("  已标记为已核验。")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="ffcc", description="FC2 Organizer：批量识别、刮削并安全整理 FC2 媒体。")
+    parser.add_argument("--version", action="version", version=f"FC2 Organizer {__version__}")
+    parser.add_argument("--home", help="配置目录（默认 %%APPDATA%%\\FFCC 或环境变量 FFCC_HOME）")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("config", help="查看或修改配置")
+    p.add_argument("--library", help="目标媒体库目录（空字符串表示清除）")
+    p.add_argument("--mode", choices=("builtin", "amane"))
+    p.add_argument("--amane-url")
+    p.add_argument("--ack-metadata-writes", choices=("yes", "no"), help="同意 Amane 刮削会写入其元数据库")
+    p.add_argument("--token-stdin", action="store_true", help="从标准输入读取 Amane token（不回显）")
+    p.add_argument("--clear-token", action="store_true")
+    p.add_argument("--concurrency", type=int)
+    p.add_argument("--source-deadline", type=float)
+    p.add_argument("--enable", action="append", metavar="SOURCE")
+    p.add_argument("--disable", action="append", metavar="SOURCE")
+    p.add_argument("--source-url", action="append", metavar="SOURCE=URL", help="覆盖来源地址（URL 为空则恢复默认）")
+
+    sub.add_parser("doctor", help="检查配置、媒体库与元数据宿主")
+    p = sub.add_parser("scan", help="只扫描并识别番号（不联网、不改动文件）")
+    p.add_argument("source")
+    for name, text in (("preview", "扫描 + 获取元数据 + 生成整理预览（不改动文件）"),
+                       ("organize", "预览 → 确认 → 整理 → 结果 → 可选重试")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("source")
+        p.add_argument("--library")
+        if name == "organize":
+            p.add_argument("--yes", action="store_true", help="跳过确认（仅用于脚本；不会自动重试）")
+    p = sub.add_parser("verify", help="核验异常退出时未完成的执行（只读）")
+    p.add_argument("--mark-reviewed", action="store_true")
+    sub.add_parser("gui", help="打开图形界面")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    home = Path(args.home) if args.home else app_home()
+    try:
+        if args.command == "config":
+            return cmd_config(args, home)
+        if args.command == "doctor":
+            return asyncio.run(_doctor(args, home))
+        if args.command == "scan":
+            return cmd_scan(args, home)
+        if args.command == "preview":
+            return asyncio.run(_preview_or_organize(args, home, execute=False))
+        if args.command == "organize":
+            return asyncio.run(_preview_or_organize(args, home, execute=True))
+        if args.command == "verify":
+            return cmd_verify(args, home)
+        if args.command == "gui":
+            from fc2_organizer_app.gui import run_gui
+            return run_gui(home)
+    except (SettingsError, EngineError, WorkflowError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("已中断。若中断发生在整理过程中，请运行 ffcc verify 核验实际状态。", file=sys.stderr)
+        return 130
+    return 1
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
