@@ -1,0 +1,3589 @@
+{
+  "schema_version": 1,
+  "run_kind": "diagnostic",
+  "started_at_utc": "2026-11-30T18:12:54+00:00",
+  "finished_at_utc": "2026-11-30T18:16:59+00:00",
+  "code_head": "21a088a2ac5032ba49c765dc1fcefe174dc2a79a",
+  "worktree_clean": false,
+  "set_file": "docs/acceptance/PHASE3_50_ID_SET.json",
+  "set_file_sha256": "dc6f4af58b3af3df0fe84c6e704be38ae048ecb286333df929fbcd484a78c9a8",
+  "set_last_commit": "bb05b46e8ed896843d6f501bac09e892c676d031",
+  "config": {
+    "source_order": [
+      "fc2db_net",
+      "javdb",
+      "av123"
+    ],
+    "max_concurrency": 3,
+    "deadline_seconds": 20.0,
+    "retry_policy": {
+      "max_attempts": 2,
+      "initial_backoff_seconds": 1.0,
+      "backoff_multiplier": 2.0,
+      "max_backoff_seconds": 5.0,
+      "retryable_error_kinds": [
+        "connection_error",
+        "decode_error",
+        "http_server_error",
+        "network_error",
+        "timeout"
+      ]
+    },
+    "delay_between_ids_seconds": 4.0
+  },
+  "summary": {
+    "total": 50,
+    "covered": 49,
+    "not_covered": 1,
+    "coverage_percent": 98.0,
+    "threshold_percent": 90.0,
+    "required_covered_of_50": 45,
+    "numeric_threshold_met": true,
+    "aggregate_status_counts": {
+      "failed": 1,
+      "partial": 44,
+      "success": 5
+    },
+    "covered_but_partial": [
+      "FC2-1692217",
+      "FC2-1713543",
+      "FC2-1737461",
+      "FC2-1782986",
+      "FC2-1817510",
+      "FC2-1841311",
+      "FC2-1858921",
+      "FC2-1879883",
+      "FC2-1940353",
+      "FC2-1977836",
+      "FC2-2050468",
+      "FC2-2086710",
+      "FC2-2172250",
+      "FC2-2278260",
+      "FC2-2570996",
+      "FC2-2629560",
+      "FC2-2733270",
+      "FC2-2807093",
+      "FC2-2865991",
+      "FC2-2909140",
+      "FC2-2954603",
+      "FC2-3078940",
+      "FC2-3084171",
+      "FC2-3119265",
+      "FC2-3178581",
+      "FC2-4070093",
+      "FC2-4134556",
+      "FC2-4174411",
+      "FC2-4266906",
+      "FC2-4336025",
+      "FC2-4385140",
+      "FC2-4499275",
+      "FC2-4547366",
+      "FC2-4548410",
+      "FC2-4655045",
+      "FC2-4699133",
+      "FC2-4791899",
+      "FC2-4824605",
+      "FC2-4825061",
+      "FC2-4835063",
+      "FC2-4972767",
+      "FC2-4976588",
+      "FC2-4978035",
+      "FC2-4979299"
+    ]
+  },
+  "source_statistics": {
+    "av123": {
+      "ids": 50,
+      "final_status_counts": {
+        "success": 44,
+        "not_found": 6,
+        "blocked": 0,
+        "rate_limited": 0,
+        "network_error": 0,
+        "parse_error": 0,
+        "invalid_response": 0
+      },
+      "final_error_kind_counts": {
+        "not_found": 6
+      },
+      "attempts_total": 50,
+      "ids_retried": 0,
+      "engine_elapsed_ms_total": 7039,
+      "deadline_exceeded": 0,
+      "operational_failures": 0,
+      "engine_elapsed_ms_mean": 141
+    },
+    "fc2db_net": {
+      "ids": 50,
+      "final_status_counts": {
+        "success": 28,
+        "not_found": 22,
+        "blocked": 0,
+        "rate_limited": 0,
+        "network_error": 0,
+        "parse_error": 0,
+        "invalid_response": 0
+      },
+      "final_error_kind_counts": {
+        "not_found": 22
+      },
+      "attempts_total": 50,
+      "ids_retried": 0,
+      "engine_elapsed_ms_total": 48467,
+      "deadline_exceeded": 0,
+      "operational_failures": 0,
+      "engine_elapsed_ms_mean": 969
+    },
+    "javdb": {
+      "ids": 50,
+      "final_status_counts": {
+        "success": 5,
+        "not_found": 0,
+        "blocked": 45,
+        "rate_limited": 0,
+        "network_error": 0,
+        "parse_error": 0,
+        "invalid_response": 0
+      },
+      "final_error_kind_counts": {
+        "blocked": 45
+      },
+      "attempts_total": 50,
+      "ids_retried": 0,
+      "engine_elapsed_ms_total": 13344,
+      "deadline_exceeded": 0,
+      "operational_failures": 45,
+      "engine_elapsed_ms_mean": 267
+    }
+  },
+  "retry_statistics": {
+    "live_retries_observed": 0,
+    "events": []
+  },
+  "m1_violations": [],
+  "uncovered": [
+    {
+      "number": "FC2-4493606",
+      "aggregate_status": "failed",
+      "source_final": {
+        "fc2db_net": [
+          "not_found",
+          "not_found",
+          1
+        ],
+        "javdb": [
+          "blocked",
+          "blocked",
+          1
+        ],
+        "av123": [
+          "not_found",
+          "not_found",
+          1
+        ]
+      }
+    }
+  ],
+  "results": [
+    {
+      "number": "FC2-1042815",
+      "aggregate_status": "success",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 2064,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 2064,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 2064,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 364,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 364,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 177,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 177,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1097500",
+      "aggregate_status": "success",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 905,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 905,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 905,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 696,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 696,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 212,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 212,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1261799",
+      "aggregate_status": "success",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 688,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 687,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 687,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 257,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 257,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 295,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 295,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1395953",
+      "aggregate_status": "success",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 993,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 992,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 992,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 247,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 247,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 151,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 151,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1528279",
+      "aggregate_status": "success",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1404,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1404,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1404,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 238,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 238,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 121,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 121,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1692217",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 881,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 881,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 881,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 306,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 306,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 148,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 148,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1713543",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1191,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1191,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1191,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 254,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 254,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 127,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 127,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1737461",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 960,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 959,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 959,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 226,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 226,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 279,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 279,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1782986",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1251,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1250,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1250,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 238,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 238,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 130,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 130,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1817510",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 893,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 893,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 893,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 251,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 251,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 164,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 164,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1841311",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 989,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 989,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 989,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 202,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 202,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 105,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 105,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1858921",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1263,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1263,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1263,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 240,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 240,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 106,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 106,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1879883",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 901,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 901,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 901,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 738,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 738,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 237,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 237,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1940353",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1286,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1285,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1285,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 234,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 234,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 118,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 118,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-1977836",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 669,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 669,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 669,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 262,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 262,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 158,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 158,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2050468",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 681,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 681,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 681,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 217,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 217,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 100,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 100,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2086710",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 679,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 679,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 679,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 239,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 239,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 114,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 114,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2172250",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 790,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 789,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 789,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 208,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 208,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 83,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 83,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2278260",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 968,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 968,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 968,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 201,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 201,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 89,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 89,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2570996",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 750,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 749,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 749,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 207,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 207,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 110,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 110,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2629560",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 782,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 781,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 781,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 237,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 237,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 82,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 82,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2733270",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 678,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 677,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 677,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 224,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 224,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 94,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 94,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2807093",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 780,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 780,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 780,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 199,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 199,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 102,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 102,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2865991",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 989,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 989,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 989,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 219,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 219,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 115,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 115,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2909140",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 764,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 764,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 764,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 207,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 207,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 132,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 132,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-2954603",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 816,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 816,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 816,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 247,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 247,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 88,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 88,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-3078940",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 984,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 983,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 983,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 217,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 217,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 99,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 99,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-3084171",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 789,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 789,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 789,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 208,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 208,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 94,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 94,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-3119265",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 827,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 827,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 827,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 196,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 196,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 93,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 93,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-3178581",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1220,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1219,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1219,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 212,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 212,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 114,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 114,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4070093",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 827,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 827,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 827,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 279,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 279,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 193,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 193,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4134556",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1382,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1382,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1382,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 208,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 208,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 138,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 138,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4174411",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 656,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 655,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 655,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 287,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 287,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 228,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 228,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4266906",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1163,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1163,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1163,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 240,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 240,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 133,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 133,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4336025",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 786,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 786,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 786,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 219,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 219,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 160,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 160,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4385140",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1195,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1195,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1195,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 224,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 224,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 329,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 329,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4493606",
+      "aggregate_status": "failed",
+      "covered": false,
+      "title_present": false,
+      "canonical_number_present": false,
+      "number_matches_request": false,
+      "elapsed_ms": 847,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 847,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 847,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 228,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 228,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 84,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 84,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4499275",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1225,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1224,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1224,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 311,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 311,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 160,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 160,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4547366",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1200,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1200,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1200,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 213,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 213,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 232,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 232,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4548410",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1231,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1230,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1230,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 362,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 362,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 96,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 96,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4655045",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1196,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1196,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1196,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 248,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 248,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 191,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 191,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4699133",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 738,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 738,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 738,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 271,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 271,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 143,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 143,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4791899",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1224,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1224,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1224,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 286,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 286,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 121,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 121,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4824605",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 648,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 648,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 648,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 295,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 295,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 119,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 119,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4825061",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 911,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 910,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 910,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 274,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 274,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 114,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 114,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4835063",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 653,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 652,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 652,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 270,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 270,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 93,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 93,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4972767",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 658,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 658,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 658,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 283,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 283,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 82,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 82,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4976588",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1233,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1232,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1232,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 309,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 309,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "not_found",
+          "error_kind": "not_found",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 135,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "not_found",
+              "error_kind": "not_found",
+              "elapsed_ms": 135,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4978035",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 686,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 685,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 685,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 258,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 258,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 145,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 145,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "FC2-4979299",
+      "aggregate_status": "partial",
+      "covered": true,
+      "title_present": true,
+      "canonical_number_present": true,
+      "number_matches_request": true,
+      "elapsed_ms": 1191,
+      "sources": [
+        {
+          "source_id": "fc2db_net",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 1191,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 1191,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "javdb",
+          "final_status": "blocked",
+          "error_kind": "blocked",
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 288,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "blocked",
+              "error_kind": "blocked",
+              "elapsed_ms": 288,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "source_id": "av123",
+          "final_status": "success",
+          "error_kind": null,
+          "attempt_count": 1,
+          "retried": false,
+          "deadline_exceeded": false,
+          "engine_elapsed_ms": 106,
+          "attempts": [
+            {
+              "sequence": 1,
+              "status": "success",
+              "error_kind": null,
+              "elapsed_ms": 106,
+              "backoff_before_seconds": 0.0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

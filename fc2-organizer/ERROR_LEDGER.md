@@ -19,6 +19,9 @@
 | EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | 测试 FIXED-UNVERIFIED；产品长路径 OPEN（Phase 7） |
 | EL-005 | 测试方法 / 兼容性 | A1 基线回归 | `punycode` 在 `errors="replace"` 下的行为随解释器改变（含一次无效修复尝试） | FIXED-UNVERIFIED |
 | EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | OPEN（R6 裁决） |
+| EL-007 | 需求理解 / 功能缺口 | A1 恢复（Phase 7 预研） | 字幕 / 关联文件整理在 Phase 0–5 全部缺失；P4 执行器只接受“全新目标目录 + 单一媒体 + 生成产物” | OPEN（工作包 C 设计） |
+| EL-008 | 外部环境 / 依赖 | D2 预检（诊断运行） | javdb 来源 45/50 被访问控制拦截（`BLOCKED`），较 2026-09-20 的 40/50 成功显著退化 | OPEN（外部阻塞；如实标注） |
+| EL-009 | 需求理解（待 Owner 业务裁决） | C 开发自测 | 番号语法不接受空格分隔（`fc2ppv 1000002`），此类文件被安全地判为“未识别”且不移动 | ACCEPTED-LIMITATION（候选 Owner 事项） |
 
 ---
 
@@ -100,3 +103,31 @@
 * **[推断] 根因**：Core wheel（运行在 Amane 内）与组织器应用（独立进程）的运行时没有分别定义；设计把“所有可能的解释器”都当作验收对象。
 * **处置**：Design-R6 把 V1.0 组织器应用的**正式支持运行时**定为 CPython 3.14.x / Windows x64（随安装包固定），其它解释器 `UNVERIFIED`；Core wheel 运行在宿主 Amane 内，同样是 3.14。不修改 `pyproject.toml` 的历史声明（兼容矩阵如实标注）。
 * **状态**：OPEN（待 G0 确认 R6 裁决）。
+
+## EL-007 字幕 / 关联文件整理缺失
+
+* **类别**：需求理解错误；功能缺口（尚未解决的问题）。
+* **[事实]**：`src/` 中对 `subtitle` / `.srt` / `.ass` / `sidecar` 的全文检索为 0 处。P4 执行器（`fc2_organizer.execution`）的唯一产出入口 `execute_filesystem(plan, manifest)` 只执行“创建目标目录 → 移动单一媒体 → 物化 NFO / 图片”；预检把已存在的目标目录判为 `TARGET_DIRECTORY_EXISTS`（`execution/models.py:140`）；`OrganizePlan` 的路径字段固定为目录 / 媒体 / NFO / 三张图 / extrafanart（`planning/models.py:113-154`）。`DiscoveryPolicy` 只收集视频扩展名。
+* **要求来源**：Owner 合同 C1（“递归扫描文件与关联字幕”“移动视频及关联字幕”）、C2（“字幕及关联文件正确归属，不串入其他作品”）、F15；Phase 6 Master Plan §1 把 subtitle 明确列入 Phase 7。
+* **[推断] 根因**：Phase 4 的范围被定义为“单片整理链”，关联文件被推迟到 Phase 7，但 P4 的数据模型（计划、清单、预检、检查点、诊断）都按“单一媒体”封闭冻结，没有为关联文件预留扩展点。
+* **为什么之前没有发现**：P4 / P5 的验收只针对视频本体；没有把 Phase 7 的需求反向检查到 P4 的模型设计上。
+* **处置方向（待工作包 C 设计并经 G2 审核）**：不另建执行系统；在“修订 P4 计划 / 执行模型以承载关联文件”和“在 P4 执行成功之后，用同一传输原语（无覆盖发布、跨卷校验后才删源）搬运关联文件”之间择一，记录选择理由与失败语义。
+* **[事实] 选择依据**：`fc2_organizer.execution.transfer.transfer_media` 只读取计划的三个属性（`source_path`、`target_directory.absolute_path`、`target_media_path.absolute_path`；`transfer.py:350-352`），身份来自同一个 `_fs.snapshot`；因此关联文件可以走与视频**完全相同**的 U2 代码路径而不修改任何 CLOSED 代码。已实现于 `src/fc2_organizer_app/companions.py`（保守归属：同目录、`<视频主名>.<标记>.<扩展名>`、最长主名唯一才归属；执行前身份复核；目标必须确认不存在）。
+* **状态**：OPEN（实现完成，待 Phase 7 真实文件测试与 G2）。
+
+## EL-008 javdb 来源被访问控制拦截
+
+* **类别**：环境、依赖及兼容性错误（外部）。
+* **[事实]**：2026-11-30 诊断运行（`tools/run_50id_coverage_gate.py --run-kind diagnostic`，冻结 50-ID 集，代码 `21a088a`）：覆盖 49/50 = 98.0%（阈值 45/50），但 javdb `success 5 / blocked 45`，2026-09-20 主运行为 `success 40 / not_found 10`；av123 44/50、fc2db_net 28/50 与此前基本一致。证据：`docs/acceptance/evidence/PHASE8_50_ID_GATE_DIAGNOSTIC_20261130T181254Z.{json,md}`（原样复制）。
+* **[推断] 根因**：javdb 对自动化访问启用了挑战 / 拦截（Core 将其归类为 `BLOCKED`，一次尝试，不重试）。[未知] 是否与 IP / 地区或时间段有关。
+* **处置**：不绕过访问控制（Owner 合同 D2）；javdb 在兼容 / 来源矩阵中标为 `BLOCKED`（外部阻塞），其历史结果不冒充当前实测；F04“至少两个替代来源实际可用”当前由 av123 与 fc2db_net 满足；正式 F05 以发布候选上的 primary 运行为准。
+* **状态**：OPEN（外部）。
+
+## EL-009 番号语法不接受空格分隔
+
+* **类别**：需求理解（规格边界），不是代码缺陷。
+* **[事实]**：编写应用层测试时，文件名 `fc2ppv 1000002 [HD].mkv` 在预览中为 `NUMBER_NOT_RECOGNIZED`。冻结语法（`src/fc2_metadata_core/normalize/fc2_number.py` 文档第 25–30 行）只允许 `FC2` 与 `PPV`、数字之间以 `-` / `_` 连接或直接相连。这是 Phase 1 的设计决定，冻结回归集（F02）以此为准。
+* **我方错误**：测试夹具最初假设空格分隔会被识别——**测试作者的需求理解错误**，已改用语法内的脏文件名（`[广告] fc2ppv_1000002 [HD].mkv`）。
+* **产品影响**：此类文件在预览中显示“未识别番号”，不会获取元数据，也不会被移动（安全失败，无数据风险）；用户需手工改名。
+* **处置**：不擅自放宽 CLOSED 语法（会改变 F02 回归语义与误识别风险）；在用户说明中写明；作为 Owner 业务事项列出（是否接受空格分隔，需附带误识别风险评估与回归集扩充）。
+* **状态**：ACCEPTED-LIMITATION（候选 Owner 事项）。
