@@ -121,8 +121,8 @@ class AmaneBatchPreview:
 def _valid(preview):
     if type(preview.items) is not tuple or type(preview.discovery_issues) is not tuple or type(preview.rounds) is not tuple:
         return False
-    if not preview.rounds:
-        return False
+    if not preview.rounds or any(type(round_) is not AmaneBatchRound for round_ in preview.rounds):
+        return False   # G1-07：先确认类型再读属性，保证本谓词对任意输入都是全函数
     if preview.rounds[0].origin_indices != tuple(range(len(preview.items))):
         return False
     previous_view = None

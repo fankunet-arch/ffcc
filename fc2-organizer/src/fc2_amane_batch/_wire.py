@@ -125,12 +125,21 @@ def _reject_constant(_name):
 
 def decode(data):
     """``(None, obj)`` 或 ``(HostFailureKind, None)``。结构超限在 ``json.loads`` 之前拒绝。"""
+    # G1-02：json.loads(bytes) 会自动识别 UTF-16 / UTF-32，使按 UTF-8 字节做的结构预扫描失效。先严格按 UTF-8 解码，
+    # 预扫描与解析作用于同一份 UTF-8 内容（字节与其解码文本一一对应）。
+    text = None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = None
+    if text is None:
+        return HostFailureKind.HOST_SCHEMA_INVALID, None
     if not prescan(data):
         return HostFailureKind.HOST_RESPONSE_TOO_COMPLEX, None
     kind = None
     obj = None
     try:
-        obj = json.loads(data, parse_constant=_reject_constant)
+        obj = json.loads(text, parse_constant=_reject_constant)
     except (ValueError, RecursionError, UnicodeError):
         kind = HostFailureKind.HOST_SCHEMA_INVALID
     if kind is not None:

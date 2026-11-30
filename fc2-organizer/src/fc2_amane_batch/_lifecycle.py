@@ -59,6 +59,11 @@ def finish(engine, st, trigger, cancel, terminal, outcome):
     """同步写入终态记录（一次）；返回该 aggregate 的 Core 结果（FAILED / SUCCESS 时）或 ``None``。"""
     if st.submission is SubmissionState.SUBMISSION_ATTEMPTED:
         st.submission = SubmissionState.CREATION_UNKNOWN
+    if trigger is not CleanupTrigger.NONE and cancel not in (CancelOutcome.TERMINAL_DONE_OBSERVED,
+                                                             CancelOutcome.TERMINAL_FAILED_OBSERVED):
+        # G1-01：清理路径的 terminal_status 只表示“取消之后观察到的终态”（原谓词）；正常路径在 metadata 请求前写入的
+        # "done" 不得带入取消 / 致命 / 放弃记录
+        st.terminal_status = None
     elapsed = _elapsed_ms(st)
     engine._ledger.complete(dict(
         seq=st.seq, attempt_id=st.attempt_id, number=st.number, host_task_id=st.host_task_id, outcome=outcome,
