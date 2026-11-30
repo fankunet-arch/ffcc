@@ -32,6 +32,8 @@
 | EL-017 | 架构及设计（合同内部冲突，真实暴露） | S1 V-CANARY 设计 | C4（凭据校验失败不得把令牌留在本包帧）与 T2 跳板模板冲突：任何经 `__init__` 跳板的普通异常都携带调用方原始令牌 | FIXED-UNVERIFIED（R6.3 §6） |
 | EL-018 | 测试方法（审计范围与场景设计） | S1 V-CANARY / V-CANCEL | 审计器首版越界（进入模块全局、调用方帧、静默截断）；deadline 场景被 httpx 每阶段超时（t/4）提前终止，P6 的总 deadline 从未被执行 | FIXED-UNVERIFIED |
 | EL-019 | 环境 / 部署（安装脚本） | D3 安装循环首跑 | 从 PowerShell 7 进程启动 Windows PowerShell 5.1 时继承 PSModulePath，`Get-FileHash` 无法加载，全新安装失败 | FIXED-UNVERIFIED（install.cmd 清除 PSModulePath） |
+| EL-020 | 测试方法（全局状态污染） | 全量回归 | 本包测试模块名 `amane_batch.*` 触发 CLOSED 架构测试的 `startswith("amane")` 前缀检查（顺序相关，单独运行通过） | FIXED-UNVERIFIED |
+| EL-021 | 历史遗留（发现于全量回归） | 全量回归 | 冻结基线 4189b95 本身即失败的 1 个 P5 测试（`TECHNICALLY ACCEPTED`）；GBK 区域设置下部分 CLOSED 测试依赖 UTF-8 模式 | OPEN（不修改 CLOSED 文件；Owner 知悉） |
 
 ---
 
@@ -234,3 +236,20 @@
 * **为什么之前没有发现**：第一次在真实解释器链上运行；这正是“测试真实启动路径”规则要发现的问题。
 * **规则**：安装 / 启动脚本必须在“用户实际调用方式”下测试（双击 .cmd → powershell 5.1），而不是只在开发者的 shell 中测试。
 * **状态**：FIXED-UNVERIFIED（G3 核对）。
+
+## EL-020 P6 测试包名触发 CLOSED 架构测试的前缀检查
+
+* **类别**：测试方法错误（我方测试包污染全局状态）。
+* **[事实]**：全量回归（UTF-8 模式）中 `tests/contract/test_materialization_architecture.py::test_mapping_works_with_transport_nfo_publication_and_amane_blocked` 失败，单独运行 20/20 通过。该测试断言 `sys.modules` 中没有以 `"amane"` 开头的模块，但只清理名为 `amane` / `httpx` / `requests` 的顶层包；本包按冻结合同命名为 `tests/amane_batch`（导入名 `amane_batch.*`），按字母顺序先于 `tests/contract` 运行，于是被前缀误判。
+* **修复**：`tests/amane_batch/conftest.py` 的包级 fixture 在本包测试全部结束后把 `amane_batch*` 移出 `sys.modules`。没有修改 CLOSED 测试，也没有放宽其检查（它守护的是生产代码不加载 Amane 宿主包，`fc2_amane_batch` 不以 `amane` 开头）。修复后 `tests/amane_batch + tests/app_v1 + tests/contract` 一起运行 507 passed。
+* **为什么之前没有发现**：P6 测试一直按目录单独运行；第一次全量回归才暴露。
+* **规则**：新增测试包时必须跑一次全量回归（顺序相关的全局状态问题只会在全量中出现）。
+* **状态**：FIXED-UNVERIFIED（G1 核对）。
+
+## EL-021 全量回归发现的历史遗留（不是本合同引入）
+
+* **[事实] ①**：`tests/amane_compat/test_amane_compat_evidence_reconciliation.py::test_r5_handoff_has_no_stale_or_overclaiming_statement[TECHNICALLY ACCEPTED]` 在冻结基线 `4189b95` 上同样失败（`docs/review/P5_C2_HANDOFF.md` 含 `TECHNICALLY ACCEPTED @ 1ef23247…`）。该基线上同文件另 2 个失败已由授权的 HG-1 rebinding（6b24d3c）修复；这一个未在恢复清单中识别（[推断] Phase A 只核对了已知 R5 问题，没有在基线上跑全量）。
+* **[事实] ②**：本机区域设置为 GBK；不开 UTF-8 模式时，`tests/amane_adapter/test_amane_missing_core.py` 等 CLOSED 测试以 `text=True` 读取子进程输出而解码失败（基线同样失败，开 `PYTHONUTF8=1` 通过）。产品本身不依赖该变量（D3 安装循环在没有任何 `PYTHON*` 变量的情况下通过）。
+* **处置**：两者都位于 CLOSED 文件，按范围规则不修改；正式回归命令记录为 `PYTHONUTF8=1 python -m pytest`，并单独报告非 UTF-8 模式的结果。是否授权修订 P5_C2_HANDOFF / 这些测试由 Owner 决定（OD-8）。
+* **教训**：恢复基线时应在基线提交上跑一次全量回归，记录“基线即失败”的清单，避免后来混淆为新回归。
+* **状态**：OPEN（ACCEPTED-RESIDUAL 待 Owner）。
