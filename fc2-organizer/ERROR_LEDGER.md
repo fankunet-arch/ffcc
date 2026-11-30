@@ -313,3 +313,11 @@
 * **G1D-02 / 03 / 04 / 05（P3）** 交付说明更正（原 476 点解释错误）；正向对照改为“分母中存在的模式必须触发”；OD-9 措辞更正；`expire_probe` 增加 PY_START 注入 RESUME。
 * **G2D2-01（P2）** 只用 PID 判断“仍在运行”，PID 复用会隐藏崩溃。**修复**：同时记录并比对进程创建时间（GetProcessTimes）；无法确认时仍列出记录、但拒绝恢复动作。**G2D2-02（P3）** 会话内的 finished_incomplete 记录可被“补完字幕”误处理而阻断续传 → 本会话的记录只交给会话内重试 / 续传。**G2D2-03（P3）** 令牌建立前的停止请求丢失 → `request_cancel` 先记录请求，`execute` 建立令牌时立即应用。**G2D-04** 的使用约束写入 `OrganizerSession` 文档。CHANGELOG 第 9 行更正。
 * **G3D2-01..03（P3）** 最终报告更正；SQLite / libtommath 声明；卸载逐一列出保留的目录。FC2 Organizer 自身的许可证 / 版权声明 → Owner 事项 OD-11。
+
+## 状态更新（最终，2026-11-30）
+
+* G1 delta2 PASS WITH CONDITIONS（无 P0–P2）；其 P3 G1D2-01（事件循环静态规则可绕过：5 种写法）与 G1D2-02（S12 只断言门面标志）已修复：规则与接收者无关、5 个新红孪生，审核者探针全部检出；S12 同时断言 client / httpx 已关闭，新红孪生 200 次检出。
+* G2 delta3 PASS WITH CONDITIONS（无 P0–P2）；条件 G2-11 已完成；P3 G2D3-01 / 02 已修复。
+* G3 delta2 PASS。
+* 最终全量回归（干净工作区，31b89ae）：9175 passed / 41 skipped / 1 failed（EL-021 基线遗留）。上一次运行中另外 2 个失败是“工作区有未提交文件”时的工作区检查，提交后消失——已核对两条断言的输出，仅列出未提交文件。
+* EL-022 / EL-023 / EL-024 / EL-025 / EL-026：独立复核确认 → **CLOSED**（各条目中登记为 ACCEPTED-LIMITATION 的子项除外）。

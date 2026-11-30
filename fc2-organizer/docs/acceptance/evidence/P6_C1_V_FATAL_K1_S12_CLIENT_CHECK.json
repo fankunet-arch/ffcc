@@ -1,0 +1,1520 @@
+{
+ "kind": "P6-C1 V-FATAL (k=1, checkpoint model, real implementation)",
+ "mutant": null,
+ "code_head": "34d11bc02ec6238afbdef3c2e45a3afaed95a93d",
+ "package_dirty": false,
+ "python": "3.14.10",
+ "selfcheck_wrong_target_fired": false,
+ "scenarios": [
+  "S12-facade-async-with"
+ ],
+ "denominator_points": 830,
+ "reached_points": 479,
+ "unreached_points": 343,
+ "delegated_points": 0,
+ "delegated_to": {
+  "AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/expire_probe.py (G1-04)"
+ },
+ "injection_runs": 760,
+ "fired": 753,
+ "unfired": 7,
+ "violations": 0,
+ "known_limitation_hits": 1,
+ "close_path_fatal_runs": 10,
+ "close_path_rule": "RC-R55-04 item 3: a fatal raised by the close itself propagates under F3; such runs are still checked for identity / reachability / later I/O",
+ "known_limitations": {
+  "AmaneHostCredential.__init__@0": "L6-31 / GOV-R5R3-CRED (OD-1 pending)"
+ },
+ "known_limitation_details": [
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
+  }
+ ],
+ "denominator_by_mode": {
+  "py-start": 155,
+  "py-resume": 15,
+  "at": 84,
+  "after-call": 566,
+  "pre-call-substitute": 10
+ },
+ "reached_by_mode": {
+  "py-start": 88,
+  "py-resume": 9,
+  "at": 39,
+  "after-call": 342,
+  "pre-call-substitute": 5
+ },
+ "fired_by_mode": {
+  "py-start": 135,
+  "py-resume": 18,
+  "at": 90,
+  "after-call": 505,
+  "pre-call-substitute": 5
+ },
+ "positive_control_failures": [],
+ "modes": {
+  "py-start": 139,
+  "py-resume": 18,
+  "at": 90,
+  "after-call": 508,
+  "pre-call-substitute": 5
+ },
+ "violation_details": [],
+ "unfired_details": [
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 62,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  }
+ ],
+ "unreached": [
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 54
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 418
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 546
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 588
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 684
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 856
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 898
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 1006
+  },
+  {
+   "code": "AmaneAggregationEngine._aggregate",
+   "offset": 1028
+  },
+  {
+   "code": "AmaneAggregationEngine._audit_snapshot",
+   "offset": 0
+  },
+  {
+   "code": "AmaneAggregationEngine._audit_snapshot",
+   "offset": 66
+  },
+  {
+   "code": "AmaneAggregationEngine._init",
+   "offset": 52
+  },
+  {
+   "code": "AmaneAggregationEngine.audit_snapshot",
+   "offset": 0
+  },
+  {
+   "code": "AmaneAggregationEngine.audit_snapshot",
+   "offset": 26
+  },
+  {
+   "code": "AmaneBatchIntegration._audit_snapshot",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchIntegration._audit_snapshot",
+   "offset": 44
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 14
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 86
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 112
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 140
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 148
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 182
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items",
+   "offset": 204
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items.<locals>.<genexpr>",
+   "offset": 4
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items.<locals>.<genexpr>",
+   "offset": 26
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items.<locals>.<genexpr>",
+   "offset": 48
+  },
+  {
+   "code": "AmaneBatchIntegration._check_items.<locals>.<genexpr>",
+   "offset": 52
+  },
+  {
+   "code": "AmaneBatchIntegration._check_open",
+   "offset": 50
+  },
+  {
+   "code": "AmaneBatchIntegration._init",
+   "offset": 52
+  },
+  {
+   "code": "AmaneBatchIntegration._init",
+   "offset": 110
+  },
+  {
+   "code": "AmaneBatchIntegration._init",
+   "offset": 148
+  },
+  {
+   "code": "AmaneBatchIntegration._init",
+   "offset": 178
+  },
+  {
+   "code": "AmaneBatchIntegration._init",
+   "offset": 216
+  },
+  {
+   "code": "AmaneBatchIntegration._preflight",
+   "offset": 180
+  },
+  {
+   "code": "AmaneBatchIntegration._preflight",
+   "offset": 252
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 4
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 28
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 62
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 94
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 174
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 182
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 266
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 274
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 282
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 292
+  },
+  {
+   "code": "AmaneBatchIntegration._preview",
+   "offset": 302
+  },
+  {
+   "code": "AmaneBatchIntegration._preview_root",
+   "offset": 58
+  },
+  {
+   "code": "AmaneBatchIntegration._preview_root",
+   "offset": 96
+  },
+  {
+   "code": "AmaneBatchIntegration._preview_root",
+   "offset": 172
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 4
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 28
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 78
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 508
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 602
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 634
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 736
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 748
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 806
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 906
+  },
+  {
+   "code": "AmaneBatchIntegration._retry_failed",
+   "offset": 928
+  },
+  {
+   "code": "AmaneBatchIntegration.audit_snapshot",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchIntegration.audit_snapshot",
+   "offset": 26
+  },
+  {
+   "code": "AmaneBatchIntegration.preview",
+   "offset": 4
+  },
+  {
+   "code": "AmaneBatchIntegration.preview",
+   "offset": 32
+  },
+  {
+   "code": "AmaneBatchIntegration.retry_failed",
+   "offset": 4
+  },
+  {
+   "code": "AmaneBatchIntegration.retry_failed",
+   "offset": 32
+  },
+  {
+   "code": "AmaneBatchPreview.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneBatchPreview.__post_init__",
+   "offset": 48
+  },
+  {
+   "code": "AmaneBatchPreview._latest",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview._latest",
+   "offset": 56
+  },
+  {
+   "code": "AmaneBatchPreview._retryable_indices",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview._retryable_indices",
+   "offset": 66
+  },
+  {
+   "code": "AmaneBatchPreview._retryable_indices",
+   "offset": 88
+  },
+  {
+   "code": "AmaneBatchPreview._summary",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview._summary",
+   "offset": 14
+  },
+  {
+   "code": "AmaneBatchPreview.latest",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview.latest",
+   "offset": 28
+  },
+  {
+   "code": "AmaneBatchPreview.retryable_indices",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview.retryable_indices",
+   "offset": 26
+  },
+  {
+   "code": "AmaneBatchPreview.summary",
+   "offset": 0
+  },
+  {
+   "code": "AmaneBatchPreview.summary",
+   "offset": 26
+  },
+  {
+   "code": "AmaneBatchRetryError.__init__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneBatchRetryError.__init__",
+   "offset": 24
+  },
+  {
+   "code": "AmaneBatchRound.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneBatchSummary.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostAuditSnapshot.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostCallError.__init__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostCallError.__init__",
+   "offset": 24
+  },
+  {
+   "code": "AmaneHostClient._call",
+   "offset": 478
+  },
+  {
+   "code": "AmaneHostClient._call",
+   "offset": 512
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 28
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 72
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 98
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 210
+  },
+  {
+   "code": "AmaneHostClient._cancel_task",
+   "offset": 222
+  },
+  {
+   "code": "AmaneHostClient._check_open",
+   "offset": 50
+  },
+  {
+   "code": "AmaneHostClient._fetch_metadata",
+   "offset": 102
+  },
+  {
+   "code": "AmaneHostClient._init",
+   "offset": 70
+  },
+  {
+   "code": "AmaneHostClient._init",
+   "offset": 130
+  },
+  {
+   "code": "AmaneHostClient._observe_task",
+   "offset": 102
+  },
+  {
+   "code": "AmaneHostClient._transport",
+   "offset": 558
+  },
+  {
+   "code": "AmaneHostClient._transport",
+   "offset": 1154
+  },
+  {
+   "code": "AmaneHostClient._transport",
+   "offset": 1918
+  },
+  {
+   "code": "AmaneHostClient._transport",
+   "offset": 1980
+  },
+  {
+   "code": "AmaneHostClient._transport.<locals>._expire",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostClient._transport.<locals>._expire",
+   "offset": 38
+  },
+  {
+   "code": "AmaneHostClient._transport.<locals>._expire",
+   "offset": 92
+  },
+  {
+   "code": "AmaneHostClient._transport.<locals>._expire",
+   "offset": 120
+  },
+  {
+   "code": "AmaneHostClient.cancel_task",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient.cancel_task",
+   "offset": 32
+  },
+  {
+   "code": "AmaneHostClient.fetch_metadata",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient.fetch_metadata",
+   "offset": 32
+  },
+  {
+   "code": "AmaneHostClient.observe_task",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient.observe_task",
+   "offset": 32
+  },
+  {
+   "code": "AmaneHostClient.probe_worker",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient.probe_worker",
+   "offset": 30
+  },
+  {
+   "code": "AmaneHostClient.submit_scrape",
+   "offset": 4
+  },
+  {
+   "code": "AmaneHostClient.submit_scrape",
+   "offset": 32
+  },
+  {
+   "code": "AmaneHostConfig.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostConfig._validate",
+   "offset": 52
+  },
+  {
+   "code": "AmaneHostCredential.__copy__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__copy__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__deepcopy__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__deepcopy__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__eq__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__format__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__getstate__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__getstate__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__hash__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__hash__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__reduce__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__reduce__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__reduce_ex__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__reduce_ex__",
+   "offset": 14
+  },
+  {
+   "code": "AmaneHostCredential.__repr__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostCredential.__str__",
+   "offset": 0
+  },
+  {
+   "code": "AmaneHostPreflightError.__init__",
+   "offset": 2
+  },
+  {
+   "code": "AmaneHostPreflightError.__init__",
+   "offset": 24
+  },
+  {
+   "code": "AmaneRoundCounts.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "HostAttemptRecord.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "HostAttemptRecord.__post_init__",
+   "offset": 48
+  },
+  {
+   "code": "HostBatchCancelResult.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "HostMetadata.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "HostTask.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "HostWorkerState.__annotate__",
+   "offset": 2
+  },
+  {
+   "code": "_AuditLedger.complete",
+   "offset": 800
+  },
+  {
+   "code": "_AuditLedger.complete",
+   "offset": 1048
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 2
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 36
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 94
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 108
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 144
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 152
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 244
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 252
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 262
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 276
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 346
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 354
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 364
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 372
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 500
+  },
+  {
+   "code": "_AuditLedger.snapshot",
+   "offset": 848
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 4
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 6
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 54
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 58
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 68
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 134
+  },
+  {
+   "code": "_AuditLedger.snapshot.<locals>.<genexpr>",
+   "offset": 138
+  },
+  {
+   "code": "_abandon",
+   "offset": 4
+  },
+  {
+   "code": "_abandon",
+   "offset": 18
+  },
+  {
+   "code": "_abandon",
+   "offset": 140
+  },
+  {
+   "code": "_abandon",
+   "offset": 182
+  },
+  {
+   "code": "_abandon",
+   "offset": 238
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 4
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 86
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 118
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 218
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 426
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 446
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 454
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 462
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 632
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 894
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 902
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 910
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 1198
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 1302
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 1310
+  },
+  {
+   "code": "_cancel_flow",
+   "offset": 1338
+  },
+  {
+   "code": "_done_failure",
+   "offset": 0
+  },
+  {
+   "code": "_done_failure",
+   "offset": 106
+  },
+  {
+   "code": "_parse_timestamp",
+   "offset": 184
+  },
+  {
+   "code": "_parse_timestamp",
+   "offset": 222
+  },
+  {
+   "code": "_parse_timestamp",
+   "offset": 274
+  },
+  {
+   "code": "_parse_timestamp",
+   "offset": 314
+  },
+  {
+   "code": "_preflight_reason",
+   "offset": 0
+  },
+  {
+   "code": "_read",
+   "offset": 192
+  },
+  {
+   "code": "_reject_constant",
+   "offset": 0
+  },
+  {
+   "code": "_reject_constant",
+   "offset": 14
+  },
+  {
+   "code": "_retryable",
+   "offset": 0
+  },
+  {
+   "code": "_retryable",
+   "offset": 18
+  },
+  {
+   "code": "_retryable",
+   "offset": 128
+  },
+  {
+   "code": "_retryable",
+   "offset": 140
+  },
+  {
+   "code": "_retryable",
+   "offset": 204
+  },
+  {
+   "code": "_retryable",
+   "offset": 250
+  },
+  {
+   "code": "_retryable",
+   "offset": 278
+  },
+  {
+   "code": "_retryable",
+   "offset": 288
+  },
+  {
+   "code": "_retryable",
+   "offset": 308
+  },
+  {
+   "code": "_summary",
+   "offset": 4
+  },
+  {
+   "code": "_summary",
+   "offset": 60
+  },
+  {
+   "code": "_summary",
+   "offset": 414
+  },
+  {
+   "code": "_summary",
+   "offset": 446
+  },
+  {
+   "code": "_summary",
+   "offset": 516
+  },
+  {
+   "code": "_summary",
+   "offset": 668
+  },
+  {
+   "code": "_summary",
+   "offset": 738
+  },
+  {
+   "code": "_summary",
+   "offset": 810
+  },
+  {
+   "code": "_summary",
+   "offset": 828
+  },
+  {
+   "code": "_summary",
+   "offset": 926
+  },
+  {
+   "code": "_summary",
+   "offset": 936
+  },
+  {
+   "code": "_summary",
+   "offset": 1164
+  },
+  {
+   "code": "_summary",
+   "offset": 1172
+  },
+  {
+   "code": "_summary",
+   "offset": 1182
+  },
+  {
+   "code": "_summary",
+   "offset": 1212
+  },
+  {
+   "code": "_summary",
+   "offset": 1236
+  },
+  {
+   "code": "_summary",
+   "offset": 1276
+  },
+  {
+   "code": "_summary",
+   "offset": 1316
+  },
+  {
+   "code": "_summary",
+   "offset": 1342
+  },
+  {
+   "code": "_summary",
+   "offset": 1398
+  },
+  {
+   "code": "_summary",
+   "offset": 1412
+  },
+  {
+   "code": "_summary",
+   "offset": 1448
+  },
+  {
+   "code": "_summary",
+   "offset": 1456
+  },
+  {
+   "code": "_summary",
+   "offset": 1512
+  },
+  {
+   "code": "_summary",
+   "offset": 1526
+  },
+  {
+   "code": "_summary",
+   "offset": 1562
+  },
+  {
+   "code": "_summary",
+   "offset": 1570
+  },
+  {
+   "code": "_summary",
+   "offset": 1600
+  },
+  {
+   "code": "_summary",
+   "offset": 1608
+  },
+  {
+   "code": "_summary",
+   "offset": 1618
+  },
+  {
+   "code": "_summary.<locals>.<genexpr>",
+   "offset": 6
+  },
+  {
+   "code": "_summary.<locals>.<genexpr>",
+   "offset": 28
+  },
+  {
+   "code": "_summary.<locals>.<genexpr>",
+   "offset": 54
+  },
+  {
+   "code": "_summary.<locals>.<genexpr>",
+   "offset": 58
+  },
+  {
+   "code": "_valid",
+   "offset": 342
+  },
+  {
+   "code": "_valid",
+   "offset": 1022
+  },
+  {
+   "code": "_valid",
+   "offset": 1072
+  },
+  {
+   "code": "_valid",
+   "offset": 1082
+  },
+  {
+   "code": "_valid",
+   "offset": 1144
+  },
+  {
+   "code": "_valid",
+   "offset": 1174
+  },
+  {
+   "code": "_valid",
+   "offset": 1182
+  },
+  {
+   "code": "_valid.<locals>.<genexpr>",
+   "offset": 30
+  },
+  {
+   "code": "_views",
+   "offset": 0
+  },
+  {
+   "code": "_views",
+   "offset": 22
+  },
+  {
+   "code": "_views",
+   "offset": 86
+  },
+  {
+   "code": "_views",
+   "offset": 192
+  },
+  {
+   "code": "_views",
+   "offset": 234
+  },
+  {
+   "code": "_views",
+   "offset": 242
+  },
+  {
+   "code": "_views",
+   "offset": 252
+  },
+  {
+   "code": "_window_peak",
+   "offset": 0
+  },
+  {
+   "code": "_window_peak",
+   "offset": 64
+  },
+  {
+   "code": "_window_peak",
+   "offset": 122
+  },
+  {
+   "code": "_window_peak",
+   "offset": 132
+  },
+  {
+   "code": "_window_peak",
+   "offset": 162
+  },
+  {
+   "code": "_window_peak",
+   "offset": 222
+  },
+  {
+   "code": "_window_peak",
+   "offset": 230
+  },
+  {
+   "code": "build_metadata",
+   "offset": 84
+  },
+  {
+   "code": "cleanup",
+   "offset": 4
+  },
+  {
+   "code": "cleanup",
+   "offset": 322
+  },
+  {
+   "code": "done_result_precheck",
+   "offset": 550
+  },
+  {
+   "code": "done_result_precheck",
+   "offset": 560
+  },
+  {
+   "code": "done_result_precheck",
+   "offset": 848
+  },
+  {
+   "code": "done_result_precheck",
+   "offset": 858
+  },
+  {
+   "code": "failed_result",
+   "offset": 0
+  },
+  {
+   "code": "failed_result",
+   "offset": 14
+  },
+  {
+   "code": "failed_result",
+   "offset": 94
+  },
+  {
+   "code": "failed_result",
+   "offset": 164
+  },
+  {
+   "code": "failure_pair",
+   "offset": 0
+  },
+  {
+   "code": "failure_pair",
+   "offset": 36
+  },
+  {
+   "code": "finish",
+   "offset": 930
+  },
+  {
+   "code": "is_clean_http_url",
+   "offset": 192
+  },
+  {
+   "code": "kind_by_name",
+   "offset": 0
+  },
+  {
+   "code": "kind_by_name",
+   "offset": 68
+  },
+  {
+   "code": "map_host_result",
+   "offset": 70
+  },
+  {
+   "code": "map_host_result",
+   "offset": 130
+  },
+  {
+   "code": "map_host_result",
+   "offset": 582
+  },
+  {
+   "code": "map_host_result",
+   "offset": 592
+  },
+  {
+   "code": "map_host_result",
+   "offset": 702
+  },
+  {
+   "code": "map_host_result",
+   "offset": 892
+  },
+  {
+   "code": "map_host_result",
+   "offset": 902
+  },
+  {
+   "code": "map_host_result",
+   "offset": 938
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1208
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1312
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1398
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1488
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1610
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1740
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1822
+  },
+  {
+   "code": "map_host_result",
+   "offset": 1924
+  },
+  {
+   "code": "map_host_result",
+   "offset": 2172
+  },
+  {
+   "code": "map_host_result",
+   "offset": 2314
+  },
+  {
+   "code": "map_host_result",
+   "offset": 2406
+  },
+  {
+   "code": "map_host_result",
+   "offset": 2856
+  },
+  {
+   "code": "map_host_result.<locals>.fail",
+   "offset": 0
+  },
+  {
+   "code": "map_host_result.<locals>.is_str_list",
+   "offset": 136
+  },
+  {
+   "code": "map_host_result.<locals>.is_str_list",
+   "offset": 144
+  },
+  {
+   "code": "prescan",
+   "offset": 1030
+  },
+  {
+   "code": "prescan",
+   "offset": 1046
+  },
+  {
+   "code": "prescan",
+   "offset": 1074
+  },
+  {
+   "code": "prescan",
+   "offset": 1090
+  },
+  {
+   "code": "read_cancel",
+   "offset": 0
+  },
+  {
+   "code": "read_cancel",
+   "offset": 24
+  },
+  {
+   "code": "read_cancel",
+   "offset": 100
+  },
+  {
+   "code": "read_cancel",
+   "offset": 126
+  },
+  {
+   "code": "read_cancel",
+   "offset": 196
+  },
+  {
+   "code": "read_cancel",
+   "offset": 206
+  },
+  {
+   "code": "read_cancel",
+   "offset": 272
+  },
+  {
+   "code": "read_task",
+   "offset": 496
+  },
+  {
+   "code": "record_is_legal",
+   "offset": 566
+  },
+  {
+   "code": "record_is_legal",
+   "offset": 4964
+  },
+  {
+   "code": "record_is_legal",
+   "offset": 6122
+  },
+  {
+   "code": "record_is_legal.<locals>.dec.<locals>.<genexpr>",
+   "offset": 32
+  },
+  {
+   "code": "record_is_legal.<locals>.dec.<locals>.<genexpr>",
+   "offset": 36
+  },
+  {
+   "code": "run",
+   "offset": 538
+  },
+  {
+   "code": "run",
+   "offset": 962
+  },
+  {
+   "code": "run",
+   "offset": 1148
+  },
+  {
+   "code": "run",
+   "offset": 1642
+  },
+  {
+   "code": "run",
+   "offset": 1736
+  },
+  {
+   "code": "run",
+   "offset": 1856
+  },
+  {
+   "code": "run",
+   "offset": 1946
+  },
+  {
+   "code": "run",
+   "offset": 1984
+  },
+  {
+   "code": "run",
+   "offset": 2054
+  },
+  {
+   "code": "run",
+   "offset": 2062
+  },
+  {
+   "code": "run",
+   "offset": 2090
+  },
+  {
+   "code": "run",
+   "offset": 2184
+  },
+  {
+   "code": "run",
+   "offset": 2392
+  },
+  {
+   "code": "run",
+   "offset": 2400
+  },
+  {
+   "code": "run",
+   "offset": 2634
+  },
+  {
+   "code": "run",
+   "offset": 3242
+  },
+  {
+   "code": "run",
+   "offset": 3250
+  },
+  {
+   "code": "run",
+   "offset": 3368
+  }
+ ],
+ "elapsed_s": 13.3
+}
