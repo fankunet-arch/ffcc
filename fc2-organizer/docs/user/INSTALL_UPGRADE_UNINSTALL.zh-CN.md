@@ -53,3 +53,10 @@
 
 只在「元数据模式 = amane」时需要。按 `amane-plugin/INSTALL.zh-CN.md`：先把 Core wheel 放入 Amane 数据目录的
 `plugins/_ffcc_core/`，再在 Amane「管理 → 插件」上传插件 zip，然后把 `ffcc.fc2-metadata` 加入 FC2 内容路由。
+
+## rc3 升级说明（1.0.0rc2 → 1.0.0rc3）
+
+* 直接运行 rc3 发布目录中的 `install.cmd` 即可升级；配置（含来源设置）、执行日志与报告保留；rc2 程序目录保留为上一版本，升级失败自动恢复。
+* rc2 保存的明文 Amane token 在 rc3 第一次读取时自动改为 DPAPI 加密保存；回退到 rc2 后，rc2 无法读取加密的 token，需要在 rc2 中重新保存一次。
+* rc3 的执行日志格式为 schema 5（增加文件身份字段）；rc3 能核验 rc2 留下的旧日志（按大小核对并注明）。
+* 新设置项「每轮预览条目数」默认 1000；rc2 的配置文件没有该项，按默认值处理。

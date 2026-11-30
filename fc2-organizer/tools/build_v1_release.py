@@ -170,9 +170,12 @@ DOC_FILES = {
     "LESSONS_LEARNED.md": "docs/LESSONS_LEARNED.md",
     "docs/review/V1_FINAL_ACCEPTANCE_REPORT.md": "docs/V1_FINAL_ACCEPTANCE_REPORT.md",
     "docs/review/V1_OWNER_DECISIONS.md": "docs/V1_OWNER_DECISIONS.md",
+    "docs/review/RC3_ACCEPTANCE_REPORT.md": "docs/RC3_ACCEPTANCE_REPORT.md",
+    "docs/review/RC3_FUNCTIONAL_REVIEW.md": "docs/RC3_FUNCTIONAL_REVIEW.md",
+    "docs/review/RC3_PERFORMANCE_REPORT.md": "docs/RC3_PERFORMANCE_REPORT.md",
 }
 REVIEW_GLOBS = ("docs/review/G0_*.md", "docs/review/G1_*.md", "docs/review/G2_*.md", "docs/review/G3_*.md",
-                "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md")
+                "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md", "docs/review/RC3_INDEPENDENT_REVIEW*.md")
 EVIDENCE_GLOBS = ("docs/acceptance/evidence/P6_C1_*", "docs/acceptance/evidence/PHASE7_*",
                   "docs/acceptance/evidence/PHASE8_*", "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json",
                   "docs/acceptance/evidence/RC3_*")
