@@ -13,6 +13,7 @@ import pytest
 from _compat_support import REPO
 
 BASE = "232ece06c1d166929846bc9c63ffc7314ea3a484"
+P5_C2_REVIEWED_HEAD = "1ef23247c2c65649589e9919c00093901bbcb517"  # HG-1：上界重绑为不可变的 P5-C2 Final Reviewed Technical Head
 PREFIX = "fc2-organizer/"
 
 #: 计划第 4 节「新增 / 修改（允许）」+ 已接受的 P5-C2 设计文档（设计历史）
@@ -50,7 +51,7 @@ def _git(*args: str) -> str:
 
 
 def _changed() -> list[str]:
-    names = [line for line in _git("diff", "--name-only", f"{BASE}..HEAD").splitlines() if line.strip()]
+    names = [line for line in _git("diff", "--name-only", f"{BASE}..{P5_C2_REVIEWED_HEAD}").splitlines() if line.strip()]
     return [name[len(PREFIX):] if name.startswith(PREFIX) else name for name in names]
 
 

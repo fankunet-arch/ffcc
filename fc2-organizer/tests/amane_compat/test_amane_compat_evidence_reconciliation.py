@@ -25,6 +25,7 @@ import pytest
 from _compat_support import HARNESS, REPO, EXPECT, interpreters, load_tool, synthetic_matrix
 
 AUTHORITY_HEAD = "b8480e74ab2b8d7901a0de98ee396f72e204aba7"
+P5_C2_REVIEWED_HEAD = "1ef23247c2c65649589e9919c00093901bbcb517"  # HG-1：上界重绑为不可变的 P5-C2 Final Reviewed Technical Head
 #: 被验收候选 4358b3d 的 L0 / L1：本轮不得改变它们的输入字节，因此这两个哈希必须原样不变（改变 = 越权）。
 L0_CORE_WHEEL_SHA256 = "0b3db80c9ab9160d9c925b0066ae9b3af72bf22cb4bf2e5278c43c9f47f4b42d"
 L1_PLUGIN_ZIP_SHA256 = "2181a12acb9931b4f7cecd4a1ba58b8b01035916979329b3607b4082f4187766"
@@ -452,7 +453,7 @@ def _git(*args: str) -> str:
 
 
 def _changed_since_authority() -> list[str]:
-    committed = [line for line in _git("diff", "--name-only", f"{AUTHORITY_HEAD}..HEAD").splitlines() if line.strip()]
+    committed = [line for line in _git("diff", "--name-only", f"{AUTHORITY_HEAD}..{P5_C2_REVIEWED_HEAD}").splitlines() if line.strip()]
     working = [line[3:].strip().strip('"') for line in _git("status", "--porcelain=v1", "--untracked-files=all").splitlines()]
     return sorted({name[len(PREFIX):] if name.startswith(PREFIX) else name for name in [*committed, *working]})
 
