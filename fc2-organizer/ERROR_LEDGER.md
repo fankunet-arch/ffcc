@@ -15,9 +15,9 @@
 |---|---|---|---|---|
 | EL-001 | 架构及设计 / 流程 / 资源浪费 | A1 恢复 | P6 设计 11 轮 docs-only 不收敛，零生产代码 | OPEN（Design-R6 待 G0） |
 | EL-002 | 环境 / 依赖 | A1 恢复 | 历史 venv 与证据路径绑定 `C:\Users\Ctg`，在当前机器不可用 | FIXED-UNVERIFIED |
-| EL-003 | 测试方法 / 兼容性 | A1 基线回归 | POSIX 绝对路径夹具在 Python ≥ 3.13 / Windows 上失败（10 FAIL + 1 收集错误） | OPEN |
-| EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | OPEN |
-| EL-005 | 测试方法 / 兼容性 | A1 基线回归 | `punycode` 被假设为不可用文本编码，Python 3.14 上不成立 | OPEN |
+| EL-003 | 测试方法 / 兼容性 | A1 基线回归 | POSIX 绝对路径夹具在 Python ≥ 3.13 / Windows 上失败（10 FAIL + 1 收集错误） | FIXED-UNVERIFIED |
+| EL-004 | 测试方法 / 环境 | A1 基线回归 | 深层目录测试超过 MAX_PATH（`LongPathsEnabled = 0`） | 测试 FIXED-UNVERIFIED；产品长路径 OPEN（Phase 7） |
+| EL-005 | 测试方法 / 兼容性 | A1 基线回归 | `punycode` 在 `errors="replace"` 下的行为随解释器改变（含一次无效修复尝试） | FIXED-UNVERIFIED |
 | EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | OPEN（R6 裁决） |
 
 ---
@@ -70,8 +70,9 @@
 * **生产影响评估**：[推断] 生产行为在 3.14 上**更安全**（拒绝盘符不确定的路径）；真实路径来自 `discover_media` / 用户选择的 `C:\...` 绝对路径，不受影响。仍需在 Phase 7 真实流程中确认没有任何生产路径构造出 `\x` 形式。
 * **为什么之前没有发现**：[推断] 历史测试运行的解释器早于 3.13（P6 设计证据使用 3.11.0–3.14.7 多版本，但 P4 单元测试的运行解释器 [未知]）；仓库没有 CI 矩阵。
 * **同类问题**：测试中共有 67 处 POSIX 风格路径字面量、分布于 17 个文件，其中只有上述 4 个文件因经过 `isabs` 校验而失败；其余作为普通字符串或负例使用（已由本次完整回归证明在 3.14 上通过）。
-* **修复计划**：只修改测试夹具，使用当前平台的绝对路径（不修改生产校验）；作为“历史缺陷的针对性修复”记录。
-* **状态**：OPEN。
+* **修复**：只修改测试夹具——三个文件中精确匹配 `"/root…"` / `"/x"` / `"/a…"` / `"/b"` 的 35 个字符串字面量改为 `_abs("…")`（`os.path.abspath`，POSIX 上为恒等映射，Windows 上补当前盘符）；生产校验不变。依据 Owner 合同 §2.1“历史缺陷的针对性修复”；P6 范围门把这三个文件列为带理由的例外。
+* **复测**：五个受影响文件 `184 passed`（Python 3.14.10）。
+* **状态**：FIXED-UNVERIFIED（全量回归与 G1 复核后关闭）。
 
 ## EL-004 深层目录测试超过 MAX_PATH
 
@@ -79,15 +80,18 @@
 * **[事实] 现象**：`tests/unit/discovery/test_discovery_basic.py::test_deep_recursive_tree` 在建立测试目录（第 22 层 `mkdir`）时 `FileNotFoundError: [WinError 206] 文件名或扩展名太长`；本机 `HKLM\...\FileSystem\LongPathsEnabled = 0`，临时目录前缀 `C:\Users\ctgVD\AppData\Local\Temp\pytest-of-ctgVD\pytest-NN\test_deep_recursive_tree0\` 比旧机器长。
 * **[推断] 根因**：测试深度固定为 25 层，没有考虑临时目录前缀长度与长路径策略；失败发生在测试准备阶段，不在扫描器内。
 * **产品影响**：真实用户媒体库可能超过 260 字符；这是 Phase 7 文件安全矩阵必须覆盖的真实环境约束（明确失败、不丢文件）。
-* **状态**：OPEN（测试修复 + Phase 7 长路径用例）。
+* **修复**：每层目录名由 `level{n}` 改为 `d{n}`，深度 25 不变（被测性质不变）；`184 passed`。
+* **状态**：测试部分 FIXED-UNVERIFIED；产品部分（长路径的明确失败 / 不丢文件）转入 Phase 7 文件安全矩阵，OPEN。
 
 ## EL-005 `punycode` 被假设为不可用文本编码
 
 * **类别**：测试方法错误；兼容性错误。
 * **[事实] 现象**：`tests/unit/http/test_httpx_transport_decode_c3.py::...[punycode]`：`charset='punycode' produced a response instead of HttpDecodingError`。Python 3.14.10：`codecs.lookup('punycode')._is_text_encoding == True`，`b'abc-'.decode('punycode') == 'abc'`。
-* **[推断] 根因**：测试把“某解释器上 punycode 解码失败”的观察当作跨版本事实；测试代码自己的注释已预见“如果在该解释器上可解码”的情况，但没有据此参数化。
-* **产品影响**：无——声明 `charset=punycode` 的来源站点会被按 punycode 解码，随后解析失败，属于该来源的正常失败路径。
-* **状态**：OPEN（测试修复：以运行时探测决定该 charset 属于哪一类）。
+* **[事实] 根因（修正后）**：生产传输以 `body.decode(encoding, errors="replace")` 解码（`src/fc2_metadata_core/http/httpx_client.py:70`）。CPython 3.14 的 `punycode` 解码器遵守 `errors="replace"`（`b'\x82\xb1'.decode('punycode', errors='replace') == ''`），旧解释器上同一调用抛 `UnicodeError`。最初的假设“与 `_is_text_encoding` 有关”是**错误的**：按该假设编写的第一版测试修复（只用 strict `decode` 探测）在复测中仍失败，随后改为与生产完全相同的 `errors="replace"` 探测——记录为一次无效修复尝试。
+* **为什么之前没有发现**：测试把“某解释器上 punycode 解码失败”的观察当作跨版本事实；其注释已预见“该解释器上可解码”的情况，但没有据此参数化。
+* **产品影响**：无——声明 `charset=punycode` 的来源站点会得到替换后的文本，随后解析失败，属于该来源的正常失败路径。
+* **修复**：测试以与生产相同的调用在运行时判定该 charset 是否可解码：可解码时断言返回文本**恰好**等于标准库的解码结果，不可解码时仍断言 `HttpDecodingError`（不放宽其它 15 个 charset）；`184 passed`。
+* **状态**：FIXED-UNVERIFIED。
 
 ## EL-006 解释器矩阵与产品运行时不一致
 

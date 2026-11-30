@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import ast
 import dataclasses
 import secrets
@@ -44,6 +46,12 @@ from fc2_organizer.planning import PlannedPath
 
 from ._builders import make_manifest, make_plan, request, scene, tampered
 
+
+def _abs(path: str) -> str:
+    """EL-003: a platform-absolute form of a POSIX test path (identity on POSIX; drive-rooted on Windows,
+    where Python >= 3.13 no longer treats "/x" as absolute)."""
+    return os.path.abspath(path)
+
 SEAL_SRC = Path(__file__).resolve().parents[3] / "src" / "fc2_organizer" / "execution" / "seal.py"
 DIR = EntryIdentity(1, 2, EntryType.DIRECTORY, None, None)
 FILE = EntryIdentity(1, 3, EntryType.FILE, 10, 1_000)
@@ -85,16 +93,16 @@ class _SubPath(PlannedPath):
 
 
 def test_encoding_refuses_unknown_types():
-    for value in (1.5, ["a"], {"a": 1}, object(), bytearray(b"x"), _SubPath("/x")):
+    for value in (1.5, ["a"], {"a": 1}, object(), bytearray(b"x"), _SubPath(_abs("/x"))):
         with pytest.raises(ExecutionModelError):
             encode(value)
 
 
 def test_plan_and_request_value_types_are_encoded_structurally():
     # Closed SEALED_VALUE_TYPES set (P4-C7-S1-R-01): exact types only, field by field.
-    assert encode(PlannedPath("/a")) != encode(PlannedPath("/b"))
-    assert encode(PlannedPath("/a")) != encode("/a") and encode(PlannedPath("/a")) != encode(("/a",))
-    assert encode(request(ArtifactKind.NFO, "/a", b"x")) != encode(request(ArtifactKind.NFO, "/a", b"y"))
+    assert encode(PlannedPath(_abs("/a"))) != encode(PlannedPath(_abs("/b")))
+    assert encode(PlannedPath(_abs("/a"))) != encode(_abs("/a")) and encode(PlannedPath(_abs("/a"))) != encode((_abs("/a"),))
+    assert encode(request(ArtifactKind.NFO, _abs("/a"), b"x")) != encode(request(ArtifactKind.NFO, _abs("/a"), b"y"))
 
 
 # --------------------------------------------------------------------------- fingerprints
@@ -107,9 +115,9 @@ def test_plan_fingerprint_is_deterministic_and_sensitive_to_every_field(tmp_path
     changes = {
         "source_path": plan.source_path + "x", "source_relative_path": "other", "source_extension": ".mkv",
         "source_index": 1, "source_size": 124, "canonical_number": "FC2-1234568", "library_root": "/elsewhere",
-        "target_directory": PlannedPath("/a/b"), "target_media_path": PlannedPath("/a/c"),
-        "nfo_path": PlannedPath("/a/d"), "poster_path": PlannedPath("/a/e"), "fanart_path": PlannedPath("/a/f"),
-        "thumb_path": PlannedPath("/a/g"), "extrafanart_directory": PlannedPath("/a/h"),
+        "target_directory": PlannedPath(_abs("/a/b")), "target_media_path": PlannedPath(_abs("/a/c")),
+        "nfo_path": PlannedPath(_abs("/a/d")), "poster_path": PlannedPath(_abs("/a/e")), "fanart_path": PlannedPath(_abs("/a/f")),
+        "thumb_path": PlannedPath(_abs("/a/g")), "extrafanart_directory": PlannedPath(_abs("/a/h")),
         "operations": plan.operations[:-1],
     }
     assert set(changes) == {f.name for f in dataclasses.fields(plan)}

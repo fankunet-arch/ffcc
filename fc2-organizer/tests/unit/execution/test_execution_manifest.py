@@ -28,6 +28,12 @@ from fc2_organizer.planning import PlannedPath
 
 from ._builders import MAIN_COMBOS, make_manifest, make_plan, request, tampered
 
+
+def _abs(path: str) -> str:
+    """EL-003: a platform-absolute form of a POSIX test path (identity on POSIX; drive-rooted on Windows,
+    where Python >= 3.13 no longer treats "/x" as absolute)."""
+    return os.path.abspath(path)
+
 A = ArtifactKind
 
 
@@ -130,7 +136,7 @@ class _Bytes(bytes):
 
 @pytest.mark.parametrize("changes", [
     dict(content=bytearray(b"x")), dict(content=_Bytes(b"x")), dict(ordinal=1), dict(kind="nfo"),
-    dict(target_path=PlannedPath("/x")), dict(target_path=""), dict(ordinal=True),
+    dict(target_path=PlannedPath(_abs("/x"))), dict(target_path=""), dict(ordinal=True),
 ])
 def test_tampered_requests_are_rejected(plan, changes):
     _reject(plan, (tampered(_nfo(plan), **changes),), M.REQUEST_INVALID)

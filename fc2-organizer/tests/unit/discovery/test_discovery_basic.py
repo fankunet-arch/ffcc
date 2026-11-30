@@ -44,7 +44,9 @@ def test_deep_recursive_tree(tmp_path):
     depth = 25
     current = tmp_path
     for level in range(depth):
-        current = current / f"level{level}"
+        # EL-004: short per-level names keep 25 levels under MAX_PATH (260) when LongPathsEnabled = 0 and the
+        # temp prefix is long; the depth (the property under test) is unchanged.
+        current = current / f"d{level}"
         current.mkdir()
     (current / "deep.mp4").write_text("x")
     result = discover_media(tmp_path)

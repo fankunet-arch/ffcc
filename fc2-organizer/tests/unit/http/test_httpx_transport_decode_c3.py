@@ -14,6 +14,7 @@ single invariant is that the transport boundary is uniform.
 from __future__ import annotations
 
 import asyncio
+import codecs
 
 import httpx
 import pytest
@@ -53,15 +54,33 @@ def transport_get(handler, content_type: str | None, *, body: bytes | None = Non
 # ---- transport boundary ---------------------------------------------------------------------------------------------------------------------
 
 
+def _stdlib_decodes(charset: str) -> bool:
+    """EL-005: whether this interpreter's stdlib decodes the test body with ``charset`` exactly as the production
+    transport does (``errors="replace"``). On CPython 3.14 ``punycode`` honours ``errors="replace"`` and no longer
+    raises ``UnicodeError`` for this body."""
+    try:
+        if not codecs.lookup(charset)._is_text_encoding:
+            return False
+        JAPANESE.encode("shift_jis").decode(charset, errors="replace")
+    except (LookupError, ValueError):
+        return False
+    return True
+
+
 @pytest.mark.parametrize("charset", NON_TEXT_OR_UNUSABLE)
 def test_a_non_text_or_unusable_charset_raises_http_decoding_error_and_nothing_else(charset):
+    decodable = _stdlib_decodes(charset)
     try:
-        transport_get(None, f"text/html; charset={charset}")
+        response = transport_get(None, f"text/html; charset={charset}")
     except HttpDecodingError as exc:
+        assert not decodable, f"charset={charset!r} is decodable by the stdlib yet the transport refused it"
         assert isinstance(exc, HttpTransportError)
         assert isinstance(exc.__cause__, (LookupError, ValueError)), "the stdlib cause is chained, not leaked"
-    else:  # pragma: no cover - would mean the codec turned out to be decodable on this interpreter
-        pytest.fail(f"charset={charset!r} produced a response instead of HttpDecodingError")
+    else:
+        # EL-005: only a codec the stdlib itself decodes on this interpreter may produce a response, and then the
+        # text must be exactly the stdlib decoding (no other outcome is accepted).
+        assert decodable, f"charset={charset!r} produced a response instead of HttpDecodingError"
+        assert response.text == JAPANESE.encode("shift_jis").decode(charset, errors="replace")
 
 
 @pytest.mark.parametrize("charset", NON_TEXT_OR_UNUSABLE)
