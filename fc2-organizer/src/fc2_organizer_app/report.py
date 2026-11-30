@@ -81,15 +81,20 @@ def _reason(issue) -> str:
     return f"{text}（{issue.stage.value}）"
 
 
+PATH_TOO_LONG_TEXT = "目标路径过长（{n} 字符，超过 Windows 260 字符限制）：请缩短目标媒体库路径或启用 Windows 长路径支持；本条不会被整理"
+
+
 def preview_rows(round_: PreviewRound) -> list[ReportRow]:
     rows = []
     state_text = {PreviewState.READY: "可整理", PreviewState.BLOCKED: "阻塞", PreviewState.UNPREPARED: "未就绪"}
     for item in round_.preview.items:
         title, sources = _field_sources(item.metadata)
         subs = round_.companions.get(item.index, [])
+        too_long = round_.path_too_long.get(item.index)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status=state_text[item.state], reason=_reason(item.issue),
+            status="阻塞" if too_long else state_text[item.state],
+            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _reason(item.issue),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
             warnings=",".join(w.value for w in item.warnings), retryable=""))
@@ -103,7 +108,8 @@ def _result_status(item, companions) -> str:
         if status is ExecutionStatus.SUCCESS:
             bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
             return "部分成功" if bad else "成功"
-        return "部分成功" if status is ExecutionStatus.PARTIAL else "失败"
+        # P4 PARTIAL = 部分步骤已完成（例如只建立了目录），不是“部分成功”；源文件仍在，可续传
+        return "未完成（可续传）" if status is ExecutionStatus.PARTIAL else "失败"
     return {ExecutionDisposition.NOT_READY: "未就绪", ExecutionDisposition.NOT_SELECTED: "未选择",
             ExecutionDisposition.CANCELLED: "已取消", ExecutionDisposition.REJECTED: "失败",
             ExecutionDisposition.ABORTED: "失败"}[disposition]
@@ -118,9 +124,11 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         title, sources = _field_sources(item.metadata)
         companions = by_item.get(item.index, [])
         kind = item.retry_kind.value
+        too_long = run.path_too_long.get(item.index)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status=_result_status(item, companions), reason=_reason(item.issue),
+            status=_result_status(item, companions),
+            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _reason(item.issue),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(c.plan.source_path).name}: {COMPANION_TEXT[c.status]}" for c in companions),
             warnings=",".join(w.value for w in item.warnings),

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,6 +45,23 @@ class WorkflowError(RuntimeError):
     """用户可读的流程错误（中文、固定文本）。"""
 
 
+WINDOWS_MAX_PATH = 260
+EXTRAFANART_NAME_ALLOWANCE = 16  # "fanart9999.jpg" 一类文件名的长度余量
+P4_TEMP_NAME_LENGTH = len(".fc2tmp-" + "0" * 32 + ".part")  # P4 执行器在目标目录内建立的临时文件名（45 字符）
+
+
+def long_paths_enabled() -> bool:
+    """Windows 是否启用了长路径（``LongPathsEnabled = 1``；CPython 本身声明 longPathAware）。非 Windows 视为启用。"""
+    if os.name != "nt":
+        return True
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return winreg.QueryValueEx(key, "LongPathsEnabled")[0] == 1
+    except OSError:
+        return False
+
+
 @dataclass
 class PreviewRound:
     preview: BatchPreview
@@ -51,6 +69,7 @@ class PreviewRound:
     ambiguous_companions: list[str] = field(default_factory=list)
     refused_companions: list[str] = field(default_factory=list)
     discovery: DiscoveryResult | None = None
+    path_too_long: dict[int, int] = field(default_factory=dict)  # 原始下标 → 最长计划路径长度（EL-011）
 
 
 @dataclass
@@ -58,6 +77,7 @@ class RunResult:
     result: BatchExecutionResult
     companion_outcomes: list[CompanionOutcome] = field(default_factory=list)
     journal_path: str | None = None
+    path_too_long: dict[int, int] = field(default_factory=dict)
 
 
 class OrganizerSession:
@@ -142,6 +162,8 @@ class OrganizerSession:
         found, ambiguous = find_companions(all_sources)
         companions: dict[int, list[CompanionPlan]] = {}
         refused: list[str] = []
+        too_long: dict[int, int] = {}
+        check_length = not long_paths_enabled()
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
@@ -149,11 +171,29 @@ class OrganizerSession:
             if plans:
                 companions[item.index] = plans
             refused.extend(rejected)
-        return PreviewRound(preview, companions, ambiguous, refused, discovery)
+            if check_length:
+                lengths = [len(p) for p in (item.final_media_path, item.nfo_target, item.poster_target,
+                                            item.fanart_target, item.thumb_target) if p]
+                # 执行器先在目录内写临时文件再发布：临时文件路径往往比最终文件名更长
+                lengths.append(len(item.target_directory) + 1 + P4_TEMP_NAME_LENGTH)
+                if item.extrafanart_directory:
+                    lengths.append(len(item.extrafanart_directory) + 1 + max(EXTRAFANART_NAME_ALLOWANCE,
+                                                                             P4_TEMP_NAME_LENGTH))
+                lengths.extend(len(plan.target_path) for plan in plans)
+                if max(lengths) >= WINDOWS_MAX_PATH:
+                    too_long[item.index] = max(lengths)
+        return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long)
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
         preview = round_.preview
+        if round_.path_too_long:
+            # EL-011：目标路径超过 Windows 限制的条目不交给执行器（否则 P4 会以不准确的原因失败），在报告中给出明确原因
+            allowed = set(selection) if selection is not None else {i.index for i in preview.items if i.executable}
+            selection = tuple(sorted(allowed - set(round_.path_too_long)))
+            if not selection:
+                raise WorkflowError("所有可整理条目的目标路径都超过 Windows 260 字符限制：请缩短目标媒体库路径，"
+                                    "或在 Windows 中启用长路径支持后重试")
         entries = []
         for item in preview.items:
             if not item.executable or (selection is not None and item.index not in selection):
@@ -168,7 +208,7 @@ class OrganizerSession:
                              label=f"generation-{preview.generation}")
         result = await asyncio.to_thread(self._orchestrator.execute, preview, selection=selection, cancel=cancel)
         outcomes = await asyncio.to_thread(self._move_companions, result, round_)
-        run = RunResult(result, outcomes, str(journal.path))
+        run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long))
         journal.finish(_summary_dict(run))
         return run
 
@@ -200,7 +240,8 @@ class OrganizerSession:
 
     def merge(self, previous: RunResult, retry: RunResult) -> RunResult:
         merged = merge_retry(previous.result, retry.result)
-        return RunResult(merged, previous.companion_outcomes + retry.companion_outcomes, retry.journal_path)
+        return RunResult(merged, previous.companion_outcomes + retry.companion_outcomes, retry.journal_path,
+                         {**previous.path_too_long, **retry.path_too_long})
 
 
 def _summary_dict(run: RunResult) -> dict:

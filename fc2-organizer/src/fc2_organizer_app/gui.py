@@ -40,7 +40,7 @@ INK = "#2B2B2B"
 PERSIMMON = "#E0703A"
 MUTED = "#7A7468"
 STATUS_COLOURS = {"可整理": "#2F6F4E", "成功": "#2F6F4E", "阻塞": "#9A5B13", "部分成功": "#9A5B13",
-                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未选择": MUTED, "已取消": MUTED}
+                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未完成（可续传）": "#9A5B13", "未选择": MUTED, "已取消": MUTED}
 
 
 class _LoopThread:
