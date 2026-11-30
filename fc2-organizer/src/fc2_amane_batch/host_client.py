@@ -13,6 +13,7 @@
 import asyncio
 import http.cookiejar
 import sys
+import weakref
 
 import httpx
 
@@ -256,11 +257,16 @@ class AmaneHostClient:
         base = task.cancelling()
         deadline = loop.time() + timeout
         fired = [False]
+        task_ref = weakref.ref(task)
 
         def _expire():
+            # G1-04：定时器回调在所有致命处理体之外运行；闭包只持有任务的弱引用，回调帧不强引用在途请求所在的任务
+            # 解引用的结果只留在求值栈上（异常展开时被弹出），不进入任何局部变量。_transport 挂起期间任务必然存活
+            # （它正等待本请求），因此两次解引用得到同一个任务。
             if active[0]:
-                fired[0] = True
-                task.cancel()
+                fired[0] = task_ref() is not None
+                if fired[0]:
+                    task_ref().cancel()
 
         timer = None
         request = None

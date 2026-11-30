@@ -29,7 +29,7 @@ MUTATE = MUTATIONS[sys.argv[1]]
 
 class _Loader(importlib.machinery.SourceFileLoader):
     def get_code(self, fullname):
-        source = self.get_data(self.path).decode("utf-8")
+        source = self.get_data(self.path).decode("utf-8").replace("\r\n", "\n")   # 检出可能是 CRLF
         mutated = MUTATE(source)
         if self.path.endswith("host_client.py") and sys.argv[1] != "none" and mutated == source:
             raise SystemExit("mutation did not apply")  # 红孪生必须证明改写确实发生（EL-016）

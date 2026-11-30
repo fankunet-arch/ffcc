@@ -40,7 +40,8 @@ if "--mutant" in sys.argv:
 
     class _MutatingLoader(importlib.machinery.SourceFileLoader):
         def get_code(self, fullname):  # 绕过 __pycache__：每次都从改写后的源码编译
-            return compile(_mutate(self.get_data(self.path).decode("utf-8")), self.path, "exec", dont_inherit=True)
+            return compile(_mutate(self.get_data(self.path).decode("utf-8").replace("\r\n", "\n")), self.path, "exec",
+                           dont_inherit=True)
 
     class _MutatingFinder(importlib.abc.MetaPathFinder):
         def find_spec(self, name, path, target=None):

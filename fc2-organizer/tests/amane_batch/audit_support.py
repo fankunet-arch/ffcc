@@ -23,9 +23,16 @@ _OPAQUE = (type, types.ModuleType, types.FunctionType, types.BuiltinFunctionType
 def owners():
     import fc2_amane_batch
     from fc2_amane_batch import host_client
+    import asyncio
+    # 事件循环由调用方创建并拥有（与 httpx.AsyncClient 同类的所有权对象）：经由它可以到达程序中所有挂起的任务，
+    # 任何在循环回调中抛出的异常都会“到达”它们，这与本包是否泄漏无关（G1-04 追踪结论，见 ERROR_LEDGER EL-022）。
     return (fc2_amane_batch.AmaneHostClient, fc2_amane_batch.AmaneAggregationEngine, fc2_amane_batch.AmaneHostConfig,
             fc2_amane_batch.AmaneHostCredential, fc2_amane_batch.AmaneBatchIntegration, httpx.AsyncClient,
-            host_client._BearerAuth)
+            host_client._BearerAuth, asyncio.AbstractEventLoop)
+
+
+_LOOP_SCHEDULER_FRAMES = {"BaseEventLoop.run_until_complete", "BaseEventLoop.run_forever", "BaseEventLoop._run_once",
+                          "Runner.run", "run", "ProactorEventLoop.run_forever"}
 
 
 def _in_protected_surface(frame) -> bool:
@@ -34,6 +41,8 @@ def _in_protected_surface(frame) -> bool:
     from pathlib import Path
 
     filename = frame.f_code.co_filename
+    if frame.f_code.co_qualname in _LOOP_SCHEDULER_FRAMES and "asyncio" in filename:
+        return False   # 调用方启动的事件循环调度器帧：局部 = 全程序的任务队列（调用方所有；G1-04 / EL-022）
     package = str(Path(__file__).resolve().parents[2] / "src" / "fc2_amane_batch")
     return (filename.startswith(package) or "site-packages" in filename
             or filename.startswith(str(Path(sys.base_prefix) / "Lib")))

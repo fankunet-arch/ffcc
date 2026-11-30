@@ -111,6 +111,11 @@ class _Checker(ast.NodeVisitor):
     def _import(self, node, name):
         if name.startswith("fc2_amane_batch"):
             return
+        if name == "weakref":
+            # R6.4 §1（G1-04）：只允许 host_client 用 weakref.ref 让 deadline 定时器回调不强引用任务；不用于资源清理
+            if self.module != "host_client":
+                self.bad(node, "import not allowed: weakref (only host_client, R6.4)")
+            return
         if name not in ALLOWED_IMPORT_ROOTS:
             self.bad(node, f"import not allowed: {name}")
 
@@ -124,6 +129,8 @@ class _Checker(ast.NodeVisitor):
         if node.attr in FORBIDDEN_ATTRS:
             self.bad(node, f"forbidden attribute: {node.attr}")
         root = ast.unparse(node.value)
+        if root == "weakref" and node.attr != "ref":
+            self.bad(node, f"weakref.{node.attr} not allowed (only weakref.ref, R6.4)")
         if root == "asyncio" and node.attr in FORBIDDEN_ASYNCIO:
             self.bad(node, f"forbidden asyncio API: {node.attr}")
         if root == "sys" and node.attr != "version_info":

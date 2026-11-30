@@ -195,3 +195,24 @@ def test_attribution_red_twins_are_caught(mutation, scenario):
     green = run_scenario("none", scenario)
     red = run_scenario(mutation, scenario)
     assert red != green, f"{mutation} was not detected: green={green} red={red}"
+
+
+# ---------------------------------------------------------------- G1-04：deadline 定时器回调中的致命异常
+
+EXPIRE_PROBE = Path(__file__).with_name("expire_probe.py")
+
+
+def _expire_probe(mutation):
+    completed = subprocess.run([sys.executable, str(EXPIRE_PROBE), mutation], capture_output=True, text=True, timeout=300)
+    assert completed.returncode == 0, completed.stderr[-800:]
+    return json.loads(completed.stdout.strip().splitlines()[-1])
+
+
+def test_g1_04_fatal_in_the_deadline_timer_callback_exposes_no_credential():
+    out = _expire_probe("none")
+    assert out["fired"] >= 20 and out["violations"] == 0, out
+
+
+def test_g1_04_red_twin_strong_task_reference_is_detected():
+    out = _expire_probe("strong-ref")
+    assert out["fired"] >= 20 and out["violations"] == out["fired"], out
