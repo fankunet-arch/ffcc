@@ -23,10 +23,6 @@
    3  AmaneHostClient._transport
    2  AmaneAggregationEngine._audit_snapshot
    2  AmaneAggregationEngine.audit_snapshot
-   2  AmaneBatchIntegration.__aenter__
-   2  AmaneBatchIntegration.__aexit__
-   2  AmaneBatchIntegration._aenter
-   2  AmaneBatchIntegration._aexit
    2  AmaneBatchIntegration._audit_snapshot
    2  AmaneBatchIntegration._preflight
    2  AmaneBatchIntegration.audit_snapshot
@@ -86,4 +82,4 @@
    1  build_metadata
    1  is_clean_http_url
    1  map_host_result.<locals>.fail
-total 283 codes 88
+total 275 codes 84

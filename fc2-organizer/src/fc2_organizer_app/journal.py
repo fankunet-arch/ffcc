@@ -160,7 +160,26 @@ def run_is_active(path: Path) -> bool:
         return False
     if _in_this_session(data):
         return True    # G2D2-02：本会话的记录交给会话内的重试 / 续传处理，恢复动作不得干扰（例如移入字幕阻断续传）
-    return data.get("state") == "started" and _owner_state(data) != "gone"
+    state = data.get("state")
+    owner = _owner_state(data)
+    if state == "started":
+        return owner != "gone"
+    # G2D3-01：另一个仍在运行的会话留下的 finished_incomplete 记录，由那个会话续传；其它进程不得干扰
+    return state == "finished_incomplete" and owner == "running"
+
+
+def _refusal(path: Path) -> str:
+    """G2D3-02：拒绝恢复动作时给出准确原因与手工处理指引。"""
+    try:
+        data = load_run(path)
+    except (OSError, ValueError):
+        return "无法读取该记录，未做任何操作"
+    if _in_this_session(data):
+        return "该记录属于当前会话：请在当前窗口中用“重试失败项”续传，未做任何操作"
+    if _owner_state(data) == "running":
+        return "该整理仍在另一个正在运行的窗口 / 命令中进行：请在那里完成或关闭它后再试，未做任何操作"
+    return ("无法确认该整理所属的进程是否仍在运行（进程信息不可读），为安全起见未做任何操作。若确认它已不在运行"
+            "（例如已重启电脑），请按上面列出的状态手工处理：移动字幕到影片旁、删除目录中的 .fc2tmp-*.part 临时文件")
 
 
 def pending_runs(home: Path, *, include_active: bool = False) -> list[Path]:
@@ -269,7 +288,7 @@ def finish_companions(path: Path) -> list[tuple[str, str]]:
 
     results = []
     if run_is_active(path):
-        return [(str(path), "该整理仍在运行，未做任何操作")]
+        return [(str(path), _refusal(path))]
     for index, entry in enumerate(load_run(path).get("entries", [])):
         verified = _verify_entry(entry)
         if verified.state not in (EntryState.COMPLETED_WITH_GAPS, EntryState.COMPLETED):
@@ -297,7 +316,7 @@ def clean_incomplete(path: Path) -> list[tuple[str, str]]:
     """只处理 DIRECTORY_ONLY 条目：删除目录中本软件的临时文件与日志记录的计划附属文件；目录变空则删除。返回 [(目录, 结果)]。"""
     results = []
     if run_is_active(path):
-        return [(str(path), "该整理仍在运行，未做任何操作")]
+        return [(str(path), _refusal(path))]
     for entry in load_run(path).get("entries", []):
         verified = _verify_entry(entry)
         if verified.state is not EntryState.DIRECTORY_ONLY:

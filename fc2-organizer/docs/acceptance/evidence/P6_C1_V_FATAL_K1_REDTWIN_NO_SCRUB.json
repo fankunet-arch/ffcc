@@ -1,7 +1,7 @@
 {
  "kind": "P6-C1 V-FATAL (k=1, checkpoint model, real implementation)",
  "mutant": "no-scrub",
- "code_head": "90375cbf1f168dbe5b90f2f4dece1f138743fc71",
+ "code_head": "867fe9c40599c05a61a3fc7c2ed052beed77df14",
  "package_dirty": false,
  "python": "3.14.10",
  "selfcheck_wrong_target_fired": false,
@@ -16,20 +16,23 @@
   "S8-cancel-post-failure",
   "S9-task-vanished",
   "S10-request-deadline",
-  "S11-facade-preview"
+  "S11-facade-preview",
+  "S12-facade-async-with"
  ],
  "denominator_points": 830,
- "reached_points": 539,
- "unreached_points": 283,
+ "reached_points": 547,
+ "unreached_points": 275,
  "delegated_points": 4,
  "delegated_to": {
   "AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/expire_probe.py (G1-04)"
  },
- "injection_runs": 3394,
- "fired": 3346,
- "unfired": 48,
- "violations": 342,
- "known_limitation_hits": 11,
+ "injection_runs": 3876,
+ "fired": 3826,
+ "unfired": 50,
+ "violations": 373,
+ "known_limitation_hits": 12,
+ "close_path_fatal_runs": 10,
+ "close_path_rule": "RC-R55-04 item 3: a fatal raised by the close itself propagates under F3; such runs are still checked for identity / reachability / later I/O",
  "known_limitations": {
   "AmaneHostCredential.__init__@0": "L6-31 / GOV-R5R3-CRED (OD-1 pending)"
  },
@@ -176,6 +179,19 @@
    "problems": [
     "token text"
    ]
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
   }
  ],
  "denominator_by_mode": {
@@ -186,26 +202,26 @@
   "pre-call-substitute": 10
  },
  "reached_by_mode": {
-  "py-start": 95,
+  "py-start": 99,
   "py-resume": 9,
   "at": 43,
-  "after-call": 391,
+  "after-call": 395,
   "pre-call-substitute": 5
  },
  "fired_by_mode": {
-  "py-start": 650,
-  "py-resume": 33,
-  "at": 233,
-  "after-call": 2385,
-  "pre-call-substitute": 45
+  "py-start": 737,
+  "py-resume": 41,
+  "at": 272,
+  "after-call": 2726,
+  "pre-call-substitute": 50
  },
  "positive_control_failures": [],
  "modes": {
-  "py-start": 674,
-  "py-resume": 33,
-  "at": 233,
-  "after-call": 2409,
-  "pre-call-substitute": 45
+  "py-start": 762,
+  "py-resume": 41,
+  "at": 272,
+  "after-call": 2751,
+  "pre-call-substitute": 50
  },
  "violation_details": [
   {
@@ -3794,6 +3810,26 @@
    "occurrence": 1,
    "of": 1,
    "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
   }
  ],
  "unreached": [
@@ -3840,38 +3876,6 @@
   {
    "code": "AmaneAggregationEngine.audit_snapshot",
    "offset": 26
-  },
-  {
-   "code": "AmaneBatchIntegration.__aenter__",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.__aenter__",
-   "offset": 30
-  },
-  {
-   "code": "AmaneBatchIntegration.__aexit__",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.__aexit__",
-   "offset": 34
-  },
-  {
-   "code": "AmaneBatchIntegration._aenter",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._aenter",
-   "offset": 28
-  },
-  {
-   "code": "AmaneBatchIntegration._aexit",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._aexit",
-   "offset": 28
   },
   {
    "code": "AmaneBatchIntegration._audit_snapshot",
@@ -4930,5 +4934,5 @@
    "offset": 3368
   }
  ],
- "elapsed_s": 474.9
+ "elapsed_s": 504.5
 }

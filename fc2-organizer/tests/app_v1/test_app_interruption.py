@@ -160,7 +160,7 @@ def test_g2d_06_running_journal_is_not_pending_and_recovery_refuses_it(tmp_path)
     path, entry = _journal(tmp_path, media=False, temp=True, running=True)   # owner_pid = 本测试进程（仍在运行）
     assert pending_runs(tmp_path / "home") == []
     assert pending_runs(tmp_path / "home", include_active=True) == [path]
-    assert "仍在运行" in clean_incomplete(path)[0][1]
+    assert "未做任何操作" in clean_incomplete(path)[0][1]
     mark_reviewed(path)
     assert json.loads(path.read_text(encoding="utf-8"))["state"] == "started"
     assert Path(entry["target_directory"]).exists()
@@ -377,3 +377,30 @@ def test_g2d2_03_stop_requested_before_execute_starts_is_honoured(tmp_path):
     run = lab.run(scenario())
     assert all(item.disposition is ExecutionDisposition.CANCELLED for item in run.result.items)
     assert len([f for f in lab.tree(lab.src) if f.endswith(".mp4")]) == 4
+
+
+def test_g2d3_01_incomplete_run_of_another_live_session_is_not_touched(tmp_path):
+    # 另一个仍在运行的会话（这里用父进程模拟，取其真实创建时间）留下的 finished_incomplete 记录：恢复动作必须拒绝
+    from fc2_organizer_app.journal import _process_identity
+    path, entry = _journal(tmp_path, media=True, nfo=True, sub_moved=False)
+    state, created = _process_identity(os.getppid())
+    if state != "alive" or created is None:
+        pytest.skip("parent process identity not readable")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.update(state="finished_incomplete", owner_pid=os.getppid(), owner_created=created)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert pending_runs(tmp_path / "home") == [path]                    # 仍然列出（可见）
+    message = finish_companions(path)[0][1]
+    assert "另一个正在运行" in message
+    assert Path(entry["companions"][0]["source"]).exists()             # 字幕没有被移动
+
+
+def test_g2d3_02_unknown_owner_gives_manual_guidance(tmp_path, monkeypatch):
+    import fc2_organizer_app.journal as journal
+    path, _ = _journal(tmp_path, media=False, temp=True)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["owner_pid"] = 4242
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(journal, "_process_identity", lambda pid: ("unknown", None))
+    assert pending_runs(tmp_path / "home") == [path]                    # 不隐藏
+    assert "手工处理" in clean_incomplete(path)[0][1]

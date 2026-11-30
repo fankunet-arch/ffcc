@@ -1,7 +1,7 @@
 {
  "kind": "P6-C1 V-FATAL (k=1, checkpoint model, real implementation)",
  "mutant": null,
- "code_head": "90375cbf1f168dbe5b90f2f4dece1f138743fc71",
+ "code_head": "867fe9c40599c05a61a3fc7c2ed052beed77df14",
  "package_dirty": false,
  "python": "3.14.10",
  "selfcheck_wrong_target_fired": false,
@@ -16,20 +16,23 @@
   "S8-cancel-post-failure",
   "S9-task-vanished",
   "S10-request-deadline",
-  "S11-facade-preview"
+  "S11-facade-preview",
+  "S12-facade-async-with"
  ],
  "denominator_points": 830,
- "reached_points": 539,
- "unreached_points": 283,
+ "reached_points": 547,
+ "unreached_points": 275,
  "delegated_points": 4,
  "delegated_to": {
   "AmaneHostClient._transport.<locals>._expire": "tests/amane_batch/expire_probe.py (G1-04)"
  },
- "injection_runs": 5631,
- "fired": 5581,
- "unfired": 50,
+ "injection_runs": 6391,
+ "fired": 6332,
+ "unfired": 59,
  "violations": 0,
- "known_limitation_hits": 11,
+ "known_limitation_hits": 12,
+ "close_path_fatal_runs": 10,
+ "close_path_rule": "RC-R55-04 item 3: a fatal raised by the close itself propagates under F3; such runs are still checked for identity / reachability / later I/O",
  "known_limitations": {
   "AmaneHostCredential.__init__@0": "L6-31 / GOV-R5R3-CRED (OD-1 pending)"
  },
@@ -176,6 +179,19 @@
    "problems": [
     "token text"
    ]
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostCredential.__init__",
+   "offset": 0,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": true,
+   "problems": [
+    "token text"
+   ]
   }
  ],
  "denominator_by_mode": {
@@ -186,26 +202,26 @@
   "pre-call-substitute": 10
  },
  "reached_by_mode": {
-  "py-start": 95,
+  "py-start": 99,
   "py-resume": 9,
   "at": 43,
-  "after-call": 391,
+  "after-call": 395,
   "pre-call-substitute": 5
  },
  "fired_by_mode": {
-  "py-start": 1054,
-  "py-resume": 77,
-  "at": 585,
-  "after-call": 3820,
-  "pre-call-substitute": 45
+  "py-start": 1189,
+  "py-resume": 95,
+  "at": 674,
+  "after-call": 4324,
+  "pre-call-substitute": 50
  },
  "positive_control_failures": [],
  "modes": {
-  "py-start": 1078,
-  "py-resume": 77,
-  "at": 585,
-  "after-call": 3846,
-  "pre-call-substitute": 45
+  "py-start": 1217,
+  "py-resume": 95,
+  "at": 675,
+  "after-call": 4354,
+  "pre-call-substitute": 50
  },
  "violation_details": [],
  "unfired_details": [
@@ -370,183 +386,203 @@
    "fired": false
   },
   {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 30,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S5-done-precheck-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 102,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S6-caller-cancel",
-   "code": "AmaneHostClient.aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S6-caller-cancel",
-   "code": "AmaneHostClient.aclose",
-   "offset": 30,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S6-caller-cancel",
-   "code": "AmaneHostClient._aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S6-caller-cancel",
-   "code": "AmaneHostClient._aclose",
-   "offset": 102,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S7-metadata-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S7-metadata-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 30,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S7-metadata-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S7-metadata-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 102,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S8-cancel-post-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S8-cancel-post-failure",
-   "code": "AmaneHostClient.aclose",
-   "offset": 30,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S8-cancel-post-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 4,
-   "kind": "RESUME",
-   "mode": "py-start",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S8-cancel-post-failure",
-   "code": "AmaneHostClient._aclose",
-   "offset": 102,
-   "kind": "CALL",
-   "mode": "after-call",
-   "occurrence": 1,
-   "of": 1,
-   "fired": false
-  },
-  {
-   "scenario": "S8-cancel-post-failure",
+   "scenario": "S4-deadline-cleanup",
    "code": "AmaneHostClient._transport",
-   "offset": 306,
+   "offset": 588,
+   "kind": "JUMP_BACKWARD",
+   "mode": "at",
+   "occurrence": 38,
+   "of": 38,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
    "kind": "CALL",
    "mode": "after-call",
-   "occurrence": 18,
-   "of": 18,
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S5-done-precheck-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S6-caller-cancel",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S7-metadata-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
    "fired": false
   },
   {
    "scenario": "S8-cancel-post-failure",
-   "code": "read_task",
-   "offset": 190,
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._observe_task",
+   "offset": 28,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 16,
+   "of": 16,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._aclose",
+   "offset": 102,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "AmaneHostClient._call",
+   "offset": 188,
    "kind": "CALL",
    "mode": "after-call",
    "occurrence": 17,
    "of": 17,
+   "fired": false
+  },
+  {
+   "scenario": "S8-cancel-post-failure",
+   "code": "prescan",
+   "offset": 132,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1190,
+   "of": 1190,
    "fired": false
   },
   {
@@ -708,6 +744,76 @@
    "occurrence": 1,
    "of": 1,
    "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 1,
+   "of": 1,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneBatchIntegration._aclose",
+   "offset": 62,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient.aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient.aclose",
+   "offset": 30,
+   "kind": "CALL",
+   "mode": "after-call",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
+  },
+  {
+   "scenario": "S12-facade-async-with",
+   "code": "AmaneHostClient._aclose",
+   "offset": 4,
+   "kind": "RESUME",
+   "mode": "py-start",
+   "occurrence": 2,
+   "of": 2,
+   "fired": false
   }
  ],
  "unreached": [
@@ -754,38 +860,6 @@
   {
    "code": "AmaneAggregationEngine.audit_snapshot",
    "offset": 26
-  },
-  {
-   "code": "AmaneBatchIntegration.__aenter__",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.__aenter__",
-   "offset": 30
-  },
-  {
-   "code": "AmaneBatchIntegration.__aexit__",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration.__aexit__",
-   "offset": 34
-  },
-  {
-   "code": "AmaneBatchIntegration._aenter",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._aenter",
-   "offset": 28
-  },
-  {
-   "code": "AmaneBatchIntegration._aexit",
-   "offset": 4
-  },
-  {
-   "code": "AmaneBatchIntegration._aexit",
-   "offset": 28
   },
   {
    "code": "AmaneBatchIntegration._audit_snapshot",
@@ -1844,5 +1918,5 @@
    "offset": 3368
   }
  ],
- "elapsed_s": 973.8
+ "elapsed_s": 1007.7
 }
