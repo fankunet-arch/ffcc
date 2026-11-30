@@ -68,7 +68,7 @@ class AmaneAggregationEngine:
             raise AmaneBatchContractError("amane aggregation engine is unusable after a fatal exception")
         canonical = require_canonical_number(number)
         seq, attempt_id, begin_event = self._ledger.begin()
-        st = _lifecycle.Attempt(seq, attempt_id, begin_event, canonical, asyncio.get_running_loop().time())
+        st = _lifecycle._Attempt(seq, attempt_id, begin_event, canonical, asyncio.get_running_loop().time())
         result = None
         cancelled = False
         internal = False

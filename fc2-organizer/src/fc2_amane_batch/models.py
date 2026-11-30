@@ -80,14 +80,41 @@ class AmaneBatchPreview:
             raise AmaneBatchContractError("inconsistent AmaneBatchPreview")
 
     def latest(self, index):
-        return _views(self.items, self.rounds)[-1][index]
+        try:
+            return self._latest(index)
+        except (KeyboardInterrupt, SystemExit, GeneratorExit) as _fe:
+            _fe.__traceback__ = None
+            _fe.__context__ = None
+            _fe.__cause__ = None
+            raise
 
     @property
     def retryable_indices(self):
-        return _retryable(_views(self.items, self.rounds)[-1])
+        try:
+            return self._retryable_indices()
+        except (KeyboardInterrupt, SystemExit, GeneratorExit) as _fe:
+            _fe.__traceback__ = None
+            _fe.__context__ = None
+            _fe.__cause__ = None
+            raise
 
     @property
     def summary(self):
+        try:
+            return self._summary()
+        except (KeyboardInterrupt, SystemExit, GeneratorExit) as _fe:
+            _fe.__traceback__ = None
+            _fe.__context__ = None
+            _fe.__cause__ = None
+            raise
+
+    def _latest(self, index):
+        return _views(self.items, self.rounds)[-1][index]
+
+    def _retryable_indices(self):
+        return _retryable(_views(self.items, self.rounds)[-1])
+
+    def _summary(self):
         return _summary(self)
 
 

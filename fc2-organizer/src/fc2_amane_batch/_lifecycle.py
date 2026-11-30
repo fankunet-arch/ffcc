@@ -20,7 +20,7 @@ from fc2_amane_batch.errors import AmaneHostCallError
 _NONTERMINAL = ("queued", "running")
 
 
-class Attempt:
+class _Attempt:
     """一次 aggregate 的可变状态（只在其所属 aggregate 的 task 内被改动）。"""
 
     __slots__ = ("seq", "attempt_id", "begin_event", "number", "started", "submission", "host_task_id",
