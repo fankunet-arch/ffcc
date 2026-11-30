@@ -17,7 +17,14 @@ from tkinter import filedialog, messagebox, ttk
 
 from fc2_organizer_app import __version__
 from fc2_organizer_app.engines import EngineError
-from fc2_organizer_app.journal import pending_runs, verify_run
+from fc2_organizer_app.journal import (
+    EntryState,
+    clean_incomplete,
+    finish_companions,
+    mark_reviewed,
+    pending_runs,
+    verify_run,
+)
 from fc2_organizer_app.report import export_report, preview_rows, result_rows
 from fc2_organizer_app.settings import (
     METADATA_MODES,
@@ -28,7 +35,13 @@ from fc2_organizer_app.settings import (
     save_settings,
     write_token,
 )
-from fc2_organizer_app.workflow import OrganizerSession, WorkflowError
+from fc2_organizer_app.workflow import (
+    OrganizerSession,
+    WorkflowError,
+    check_paths,
+    executable_count,
+    retryable_companions,
+)
 
 __all__ = ["run_gui", "OrganizerApp"]
 
@@ -40,7 +53,12 @@ INK = "#2B2B2B"
 PERSIMMON = "#E0703A"
 MUTED = "#7A7468"
 STATUS_COLOURS = {"可整理": "#2F6F4E", "成功": "#2F6F4E", "阻塞": "#9A5B13", "部分成功": "#9A5B13",
-                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未完成（可续传）": "#9A5B13", "未选择": MUTED, "已取消": MUTED}
+                  "未就绪": "#A33B2B", "失败": "#A33B2B", "未完成": "#9A5B13", "未选择": MUTED, "已取消": MUTED}
+
+
+def _status_tag(status: str) -> str:
+    """状态文本可能带说明（例如“部分成功（影片已入库…）”）：按前缀取颜色标签。"""
+    return next((key for key in sorted(STATUS_COLOURS, key=len, reverse=True) if status.startswith(key)), "")
 
 
 class _LoopThread:
@@ -105,6 +123,7 @@ class OrganizerApp:
         self.buttons = {}
         for key, text, command in (("scan", "① 扫描", self.on_scan), ("preview", "② 获取元数据并预览", self.on_preview),
                                    ("organize", "③ 确认并整理", self.on_organize),
+                                   ("stop", "停止（当前条目完成后）", self.on_stop),
                                    ("retry", "重试失败项", self.on_retry), ("export", "导出结果", self.on_export),
                                    ("verify", "核验中断的整理", self.on_verify), ("settings", "设置", self.on_settings)):
             button = ttk.Button(side, text=text, style="Side.TButton", command=command)
@@ -169,27 +188,54 @@ class OrganizerApp:
             var.set(os.path.normpath(chosen))
 
     def _update_buttons(self) -> None:
-        has_preview = self.round is not None and self.round.preview.summary.ready > 0 and self.run is None
-        retryable = self.run is not None and self.run.result.summary.retryable > 0
+        has_preview = self.round is not None and executable_count(self.round) > 0 and self.run is None
+        retryable = self.run is not None and (self.run.result.summary.retryable > 0 or retryable_companions(self.run) > 0)
         state = {"scan": True, "preview": True, "organize": has_preview, "retry": retryable,
                  "export": bool(self.rows), "verify": True, "settings": True}
         for key, button in self.buttons.items():
+            if key == "stop":   # 只在整理进行中可用
+                executing = self.busy and self.session is not None and self.session.executing
+                button.state(["!disabled"] if executing else ["disabled"])
+                continue
             button.state(["!disabled"] if state[key] and not self.busy else ["disabled"])
 
     # ------------------------------------------------------------------ async plumbing
-    def _start(self, label: str, coroutine, on_done) -> None:
+    def _start(self, label: str, coroutine, on_done, *, phase: str = "metadata", total: int = 0) -> None:
         self.busy = True
+        self.phase = phase
+        self.phase_label = label
+        self.pending_total = total
+        # G3-06：进度以本阶段开始时的计数为基线（引擎计数在会话内累计）
+        self.progress_base = self.session.engine_progress if self.session is not None else (0, 0)
         self._update_buttons()
         self.status_var.set(label)
-        future = self.worker.submit(coroutine)
-        future.add_done_callback(lambda f: self.events.put((on_done, f)))
+        if phase == "organize":
+            self.progress.configure(mode="indeterminate")
+            self.progress.start(12)
+        self.future = self.worker.submit(coroutine)
+        self.future.add_done_callback(lambda f: self.events.put((on_done, f)))
         self.root.after(250, self._poll_progress)
+
+    phase = ""
+    phase_label = ""
+    progress_base = (0, 0)
+    future = None
+    closing = False
 
     def _drain(self) -> None:
         try:
             while True:
                 on_done, future = self.events.get_nowait()
                 self.busy = False
+                self.progress.stop()
+                self.progress.configure(mode="determinate")
+                if self.closing:
+                    self._finish_close()
+                    return
+                if future.cancelled():
+                    self.status_var.set("已停止获取元数据（没有改动任何文件）。")
+                    self._update_buttons()
+                    continue
                 try:
                     on_done(future.result())
                 except (SettingsError, EngineError, WorkflowError) as exc:
@@ -208,25 +254,31 @@ class OrganizerApp:
         if not self.busy:
             self.progress["value"] = 0
             return
-        if self.session is not None and self.pending_total:
+        if self.phase == "metadata" and self.session is not None and self.pending_total:
             started, finished = self.session.engine_progress
+            done = finished - self.progress_base[1]
+            running = (started - self.progress_base[0]) - done
             self.progress["maximum"] = self.pending_total
-            self.progress["value"] = finished
-            self.status_var.set(f"正在获取元数据：已完成 {finished} / {self.pending_total}（进行中 {started - finished}）")
+            self.progress["value"] = done
+            self.status_var.set(f"{self.phase_label}已获取 {done} / {self.pending_total}（进行中 {running}）")
+        self._update_buttons()
         self.root.after(250, self._poll_progress)
 
     pending_total = 0
 
     # ------------------------------------------------------------------ actions
     def _paths(self) -> tuple[str, str]:
-        source, library = self.source_var.get().strip(), self.library_var.get().strip()
-        if not source or not os.path.isdir(source):
-            raise WorkflowError("请选择存在的待整理目录")
-        if not library or not os.path.isdir(library):
-            raise WorkflowError("请选择存在的目标媒体库目录")
-        if os.path.normcase(os.path.abspath(library)).startswith(os.path.normcase(os.path.abspath(source)) + os.sep):
-            raise WorkflowError("目标媒体库不能位于待整理目录之内")
-        return os.path.abspath(source), os.path.abspath(library)
+        return check_paths(self.source_var.get().strip(), self.library_var.get().strip())
+
+    def _discard_ok(self) -> bool:
+        """G2-06：当前结果中还有可续传 / 可重试条目时，重新扫描 / 预览会丢弃会话内的续传信息，先确认。"""
+        if self.run is None:
+            return True
+        pending = self.run.result.summary.retryable + retryable_companions(self.run)
+        if pending == 0:
+            return True
+        return messagebox.askyesno("FC2 Organizer", f"当前结果中还有 {pending} 个可重试 / 可续传的条目。重新扫描或预览后，"
+                                                    "这些条目只能通过“核验中断的整理”或手工处理续传。确定继续？")
 
     def _remember_paths(self, source: str, library: str) -> None:
         self.settings = replace(self.settings, last_source_dir=source, library_root=library)
@@ -237,6 +289,8 @@ class OrganizerApp:
             source, _library = self._paths()
         except WorkflowError as exc:
             messagebox.showwarning("FC2 Organizer", str(exc))
+            return
+        if not self._discard_ok():
             return
         from fc2_metadata_core.normalize import normalize_fc2_number
         result = OrganizerSession.scan(source)
@@ -259,6 +313,8 @@ class OrganizerApp:
         except (WorkflowError, SettingsError) as exc:
             messagebox.showwarning("FC2 Organizer", str(exc))
             return
+        if not self._discard_ok():
+            return
 
         async def work():
             if self.session is not None:
@@ -267,10 +323,11 @@ class OrganizerApp:
             await self.session.open()
             discovery = self.session.scan(source)
             self.pending_total = len(discovery.items)
+            self.progress_base = self.session.engine_progress
             return await self.session.preview(discovery.items, discovery=discovery)
 
         self.run = None
-        self._start("正在扫描并获取元数据……", work(), self._show_preview)
+        self._start("正在扫描并获取元数据（可点击窗口关闭按钮停止，不会改动文件）：", work(), self._show_preview)
 
     def _show_preview(self, round_) -> None:
         self.round = round_
@@ -282,12 +339,18 @@ class OrganizerApp:
         self._fatal_warning()
 
     def on_organize(self) -> None:
-        s = self.round.preview.summary
-        if not messagebox.askyesno("确认整理", f"将把 {s.ready} 个“可整理”的影片移动到：\n{self.session.library_root}\n\n"
+        count = executable_count(self.round)
+        if not messagebox.askyesno("确认整理", f"将把 {count} 个“可整理”的影片移动到：\n{self.session.library_root}\n\n"
                                             "· 只移动预览中“可整理”的条目；\n· 不会覆盖任何已存在的文件或目录；\n"
-                                            "· 跨盘移动在校验目标完整后才删除源文件。\n\n确认开始？"):
+                                            "· 跨盘移动在校验目标完整后才删除源文件；\n"
+                                            "· 可随时点击“停止”，在当前条目完成后停止。\n\n确认开始？"):
             return
-        self._start("正在整理（请勿关闭窗口）……", self.session.execute(self.round), self._show_result)
+        self._start("正在整理（可点击“停止”在当前条目完成后停止）……", self.session.execute(self.round), self._show_result,
+                    phase="organize")
+
+    def on_stop(self) -> None:
+        if self.session is not None and self.session.request_cancel():
+            self.status_var.set("正在停止：当前条目完成后停止，请稍候……")
 
     def _show_result(self, run) -> None:
         self.run = run
@@ -300,16 +363,26 @@ class OrganizerApp:
         self._fatal_warning()
 
     def on_retry(self) -> None:
+        failed_subs = retryable_companions(self.run)
+        if failed_subs and messagebox.askyesno("FC2 Organizer", f"有 {failed_subs} 个字幕未完成（影片已入库），现在重试字幕吗？"):
+            async def subs():   # G2-09 / G3-07：字幕单独重试（不覆盖；在工作线程执行）
+                await asyncio.to_thread(self.session.retry_companions, self.run)
+                return self.run
+            self._start("正在重试字幕……", subs(), self._show_result, phase="organize")
+            return
+        if self.run.result.summary.retryable == 0:
+            return
+
         async def work():
             return await self.session.preview_retry(self.run)
 
-        self.pending_total = self.run.result.summary.retryable
-        self._start("正在重新获取 / 重新检查失败项……", work(), self._show_retry_preview)
+        self._start("正在重新获取 / 重新检查失败项：", work(), self._show_retry_preview,
+                    total=self.run.result.summary.retryable)
 
     def _show_retry_preview(self, retry_round) -> None:
         rows = preview_rows(retry_round)
         self._fill(rows)
-        ready = retry_round.preview.summary.ready
+        ready = executable_count(retry_round)
         if ready == 0 or not messagebox.askyesno("确认重试", f"重试轮中有 {ready} 个条目可以整理，是否执行？"):
             self._fill(self.rows)
             self.status_var.set("未执行重试。")
@@ -319,7 +392,7 @@ class OrganizerApp:
             retry_run = await self.session.execute(retry_round)
             return self.session.merge(self.run, retry_run)
 
-        self._start("正在整理重试条目……", work(), self._show_result)
+        self._start("正在整理重试条目（可点击“停止”）……", work(), self._show_result, phase="organize")
 
     def on_export(self) -> None:
         directory = filedialog.askdirectory(title="选择导出目录")
@@ -333,22 +406,57 @@ class OrganizerApp:
             messagebox.showinfo("FC2 Organizer", "没有未正常结束的整理记录。")
             return
         lines = []
+        gaps = incomplete = 0
         for path in pending:
             lines.append(f"记录：{path.name}")
-            for entry in verify_run(path):
+            try:
+                entries = verify_run(path)
+            except (OSError, ValueError):
+                lines.append("  无法读取（文件损坏）；标记为已核验后将改名保留。")
+                continue
+            for entry in entries:
                 lines.append(f"[{entry.state.value}] {entry.source_path}\n    {entry.guidance}")
+                lines.extend(f"    未生成：{p}" for p in entry.missing_artifacts)
+                lines.extend(f"    字幕仍在原处：{p}" for p in entry.pending_companions)
+                lines.extend(f"    残留临时文件：{p}" for p in entry.leftover_temporaries)
+                gaps += len(entry.pending_companions)
+                incomplete += entry.state is EntryState.DIRECTORY_ONLY
         self.detail.delete("1.0", "end")
         self.detail.insert("1.0", "\n".join(lines))
-        if messagebox.askyesno("FC2 Organizer", "核验结果已显示在下方。处理完毕后是否把这些记录标记为已核验？"):
+        if gaps and messagebox.askyesno("FC2 Organizer", f"有 {gaps} 个字幕仍在原处而影片已入库。现在把它们移动到影片旁吗？（不覆盖）"):
+            results = [r for path in pending for r in finish_companions(path)]
+            self.detail.insert("end", "\n\n补完字幕：\n" + "\n".join(f"{s} → {o}" for s, o in results))
+        if incomplete and messagebox.askyesno("FC2 Organizer", f"有 {incomplete} 个条目只建立了目标目录（源文件完好）。"
+                                                             "现在删除本软件留下的临时文件与空目录，以便重新整理吗？"):
+            results = [r for path in pending for r in clean_incomplete(path)]
+            self.detail.insert("end", "\n\n清理：\n" + "\n".join(f"{d} → {o}" for d, o in results))
+        if messagebox.askyesno("FC2 Organizer", "核验结果已显示在下方。处理完毕后是否把这些记录标记为已核验（不再提示）？"):
             for path in pending:
-                path.rename(path.with_suffix(".reviewed.json"))
+                mark_reviewed(path)
 
     def on_settings(self) -> None:
         SettingsDialog(self)
 
     def on_close(self) -> None:
-        if self.busy and not messagebox.askyesno("FC2 Organizer", "仍有操作在进行。现在退出可能中断整理（可稍后用“核验”检查）。确定退出？"):
+        """G2-02：整理进行中关闭窗口 = 请求在当前条目完成后停止，停止后才退出；不会在没有窗口的情况下继续移动文件。"""
+        if self.closing:
             return
+        if self.busy and self.session is not None and self.session.executing:
+            if not messagebox.askyesno("FC2 Organizer", "正在整理。是否在当前条目完成后停止并退出？\n"
+                                                        "（选“否”继续整理）"):
+                return
+            self.closing = True
+            self.session.request_cancel()
+            self.status_var.set("正在停止：当前条目完成后退出，请稍候……")
+            return
+        if self.busy and self.future is not None:
+            # 获取元数据 / 预览阶段：不改动文件，直接取消
+            self.closing = True
+            self.future.cancel()
+            return
+        self._finish_close()
+
+    def _finish_close(self) -> None:
         if self.session is not None:
             try:
                 self.worker.submit(self.session.aclose()).result(timeout=10)
@@ -361,7 +469,7 @@ class OrganizerApp:
     def _fill(self, rows) -> None:
         self.table.delete(*self.table.get_children())
         for row in rows:
-            self.table.insert("", "end", iid=str(row.index), tags=(row.status,),
+            self.table.insert("", "end", iid=str(row.index), tags=(_status_tag(row.status),),
                               values=(row.index, row.status, row.number, Path(row.source_path).name,
                                       row.target_media_path, row.reason, row.subtitles))
 
@@ -461,7 +569,19 @@ def run_gui(home: Path, problems: list[str] | None = None) -> int:
         messagebox.showerror("FC2 Organizer 无法启动", "\n".join(problems))
         root.destroy()
         return 3
-    OrganizerApp(root, home)
+    try:
+        OrganizerApp(root, home)
+    except SettingsError as exc:
+        # G3-05：pythonw 没有控制台——配置损坏必须用对话框说明，并提供“改名保留后以默认配置启动”
+        broken = home / "settings.json"
+        root.withdraw()
+        if not messagebox.askyesno("FC2 Organizer", f"配置文件无法使用：{exc}\n\n{broken}\n\n"
+                                                    "是否把它改名为 settings.json.broken（保留，不删除）并以默认配置启动？"):
+            root.destroy()
+            return 1
+        os.replace(broken, broken.with_name("settings.json.broken"))
+        root.deiconify()
+        OrganizerApp(root, home)
     smoke = os.environ.get("FFCC_GUI_SMOKE_EXIT_MS")   # 安装验证用：窗口建立后按时自行正常关闭
     if smoke and smoke.isdigit():
         root.after(int(smoke), root.destroy)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from fc2_organizer_app import __version__
 from fc2_organizer_app.engines import EngineError
-from fc2_organizer_app.journal import pending_runs, verify_run
+from fc2_organizer_app.journal import clean_incomplete, finish_companions, mark_reviewed, pending_runs, verify_run
 from fc2_organizer_app.report import export_report, preview_rows, result_rows
 from fc2_organizer_app.settings import (
     AppSettings,
@@ -29,7 +29,13 @@ from fc2_organizer_app.settings import (
     save_settings,
     write_token,
 )
-from fc2_organizer_app.workflow import OrganizerSession, WorkflowError
+from fc2_organizer_app.workflow import (
+    OrganizerSession,
+    WorkflowError,
+    check_paths,
+    executable_count,
+    retryable_companions,
+)
 
 __all__ = ["main"]
 
@@ -68,6 +74,16 @@ def _library(args, settings: AppSettings) -> str:
 
 # ---------------------------------------------------------------- commands
 
+def _check_amane_url(url: str) -> None:
+    """G3-13：保存时就按 P6 的地址策略校验（非本机必须 https、无路径 / 账号 / 查询），而不是到使用时才失败。"""
+    from fc2_amane_batch import AmaneBatchConfigError, AmaneHostConfig
+    try:
+        AmaneHostConfig(url, None, acknowledge_host_metadata_writes=True)
+    except AmaneBatchConfigError:
+        raise SettingsError("Amane 地址不符合要求：本机可用 http://127.0.0.1:端口，其他机器必须是 https://主机[:端口]"
+                            "（不含路径、账号或查询参数）") from None
+
+
 def cmd_config(args, home: Path) -> int:
     settings = load_settings(home)
     changes = {}
@@ -76,6 +92,7 @@ def cmd_config(args, home: Path) -> int:
     if args.mode is not None:
         changes["metadata_mode"] = args.mode
     if args.amane_url is not None:
+        _check_amane_url(args.amane_url)
         changes["amane_base_url"] = args.amane_url
     if args.ack_metadata_writes is not None:
         changes["amane_acknowledge_metadata_writes"] = args.ack_metadata_writes == "yes"
@@ -161,10 +178,48 @@ def cmd_scan(args, home: Path) -> int:
     return 0
 
 
+async def _with_progress(session, total: int, coroutine):
+    """获取元数据期间每 2 秒打印一次进度（G3-06）。"""
+    base_started, base_finished = session.engine_progress
+
+    async def report():
+        while True:
+            await asyncio.sleep(2)
+            started, finished = session.engine_progress
+            print(f"  已获取元数据 {finished - base_finished} / {total}（进行中 {started - finished}）", flush=True)
+
+    reporter = asyncio.ensure_future(report())
+    try:
+        return await coroutine
+    finally:
+        reporter.cancel()
+
+
+async def _execute_with_stop(session, round_):
+    """整理期间第一次 Ctrl+C = 请求在当前条目完成后停止（G2-02）；第二次 Ctrl+C 才强制中断。"""
+    import signal
+
+    pressed = {"n": 0}
+
+    def on_sigint(_signum, _frame):
+        pressed["n"] += 1
+        if pressed["n"] == 1 and session.request_cancel():
+            print("\n收到停止请求：当前条目完成后停止（再按一次 Ctrl+C 强制中断，之后请运行 ffcc verify）。", flush=True)
+            return
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGINT, on_sigint)
+    try:
+        print("正在整理……（按 Ctrl+C 可在当前条目完成后停止）", flush=True)
+        return await session.execute(round_)
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
 async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
     settings = load_settings(home)
     library = _library(args, settings)
-    source = os.path.abspath(args.source)
+    source, library = check_paths(os.path.abspath(args.source), library)
     reports = home / "reports"
     async with OrganizerSession(settings, library, home=home) as session:
         discovery = session.scan(source)
@@ -172,7 +227,8 @@ async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
             print("源目录中没有可整理的媒体文件。")
             return 0
         print(f"扫描到 {len(discovery.items)} 个媒体文件，正在获取元数据并生成预览（模式：{session.mode}）……")
-        round_ = await session.preview(discovery.items, discovery=discovery)
+        round_ = await _with_progress(session, len(discovery.items),
+                                      session.preview(discovery.items, discovery=discovery))
         rows = preview_rows(round_)
         _print_rows(rows)
         s = round_.preview.summary
@@ -185,28 +241,33 @@ async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
         print(f"预览已导出：{csv_path}")
         if not execute:
             return 0
-        if s.ready == 0:
+        runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
+        if runnable == 0:
             print("没有可整理的条目。")
             return 1
-        if not args.yes and not _confirm(f"确认把 {s.ready} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
+        if not args.yes and not _confirm(f"确认把 {runnable} 个影片整理到 {library}？（只移动“可整理”的条目；不会覆盖任何已有文件）"):
             print("已取消，未做任何改动。")
             return 0
-        run = await session.execute(round_)
+        run = await _execute_with_stop(session, round_)
         while True:
             rows = result_rows(run)
             _print_rows(rows)
             es = run.result.summary
             print(f"\n结果：{run.result.outcome.value}；成功 {es.success}；部分成功 {es.partial}；失败 {es.failed}；"
-                  f"未就绪 {es.unprepared}；可重试 {es.retryable}")
+                  f"未就绪 {es.unprepared}；已取消 {es.cancelled}；可重试 {es.retryable}")
             json_path, csv_path = export_report(rows, reports, label="result", summary={"outcome": run.result.outcome.value})
             print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
+            failed_subs = retryable_companions(run)
+            if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
+                session.retry_companions(run)
+                continue
             if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
                 return 0 if run.result.outcome.value == "success" else 2
-            retry_round = await session.preview_retry(run)
+            retry_round = await _with_progress(session, es.retryable, session.preview_retry(run))
             _print_rows(preview_rows(retry_round))
-            if not _confirm(f"确认执行重试轮中的 {retry_round.preview.summary.ready} 个可整理条目？"):
+            if not _confirm(f"确认执行重试轮中的 {executable_count(retry_round)} 个可整理条目？"):
                 return 2
-            retry_run = await session.execute(retry_round)
+            retry_run = await _execute_with_stop(session, retry_round)
             run = session.merge(run, retry_run)
 
 
@@ -217,12 +278,27 @@ def cmd_verify(args, home: Path) -> int:
         return 0
     for path in pending:
         print(f"执行记录：{path}")
-        for entry in verify_run(path):
+        try:
+            entries = verify_run(path)
+        except (OSError, ValueError):
+            print("  无法读取该记录（文件损坏）。使用 --mark-reviewed 可将其改名保留并不再提示。")
+            entries = []
+        for entry in entries:
             print(f"  [{entry.state.value}] {entry.source_path}\n      → {entry.target_media_path}\n      {entry.guidance}")
+            for missing in entry.missing_artifacts:
+                print(f"      未生成：{missing}")
+            for pending_sub in entry.pending_companions:
+                print(f"      字幕仍在原处：{pending_sub}")
             for leftover in entry.leftover_temporaries:
-                print(f"      残留临时文件（可在确认后手工删除）：{leftover}")
+                print(f"      残留临时文件：{leftover}")
+        if args.finish_companions and entries:
+            for source, outcome in finish_companions(path):
+                print(f"  补完字幕：{source} → {outcome}")
+        if args.clean_incomplete and entries:
+            for directory, outcome in clean_incomplete(path):
+                print(f"  清理：{directory} → {outcome}")
         if args.mark_reviewed:
-            path.rename(path.with_suffix(".reviewed.json"))
+            mark_reviewed(path)
             print("  已标记为已核验。")
     return 0
 
@@ -256,13 +332,27 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--library")
         if name == "organize":
             p.add_argument("--yes", action="store_true", help="跳过确认（仅用于脚本；不会自动重试）")
-    p = sub.add_parser("verify", help="核验异常退出时未完成的执行（只读）")
-    p.add_argument("--mark-reviewed", action="store_true")
+    p = sub.add_parser("verify", help="核验异常退出时未完成的执行（默认只读）")
+    p.add_argument("--mark-reviewed", action="store_true", help="核验完毕，不再提示这些记录")
+    p.add_argument("--finish-companions", action="store_true",
+                   help="影片已入库而字幕仍在原处时，把字幕移动到影片旁（不覆盖）")
+    p.add_argument("--clean-incomplete", action="store_true",
+                   help="只建立了目标目录的条目：删除本软件留下的临时文件与空目录，以便重新整理")
     sub.add_parser("gui", help="打开图形界面")
     return parser
 
 
+def _safe_console() -> None:
+    """G3-04：输出被重定向 / 管道到 GBK 代码页时，无法编码的字符（♡、✓ 等）以转义形式输出，不让整个命令崩溃。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_console()
     args = build_parser().parse_args(argv)
     home = Path(args.home) if args.home else app_home()
     from fc2_organizer_app.runtime_check import runtime_problems
@@ -295,6 +385,9 @@ def main(argv: list[str] | None = None) -> int:
             return run_gui(home)
     except (SettingsError, EngineError, WorkflowError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:   # G2-11：日志 / 报告 / 配置写入失败等：给出可读信息而不是 traceback
+        print(f"错误：文件操作失败（{exc.strerror or type(exc).__name__}）：{exc.filename or ''}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("已中断。若中断发生在整理过程中，请运行 ffcc verify 核验实际状态。", file=sys.stderr)

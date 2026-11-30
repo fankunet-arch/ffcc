@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -15,7 +16,7 @@ from fc2_organizer.execution import ExecutionStatus
 from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, PreviewState
 
 from fc2_organizer_app.companions import CompanionStatus
-from fc2_organizer_app.workflow import PreviewRound, RunResult
+from fc2_organizer_app.workflow import PreviewRound, RunResult, film_in_library
 
 __all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT"]
 
@@ -44,7 +45,7 @@ COMPANION_TEXT = {
     CompanionStatus.MOVED: "已移动",
     CompanionStatus.CONFLICT: "目标已存在，未覆盖",
     CompanionStatus.SKIPPED_CHANGED: "预览后被修改，已跳过",
-    CompanionStatus.SKIPPED_FILM_NOT_DONE: "影片未完成，字幕保留原处",
+    CompanionStatus.SKIPPED_FILM_NOT_DONE: "影片尚未进入媒体库，字幕保留原处",
     CompanionStatus.PUBLISHED_SOURCE_KEPT: "已复制到目标但源未删除",
     CompanionStatus.FAILED: "移动失败，源保留",
 }
@@ -105,14 +106,31 @@ def _result_status(item, companions) -> str:
     disposition = item.disposition
     if disposition is ExecutionDisposition.EXECUTED:
         status = item.execution_status
+        bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
         if status is ExecutionStatus.SUCCESS:
-            bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
-            return "部分成功" if bad else "成功"
-        # P4 PARTIAL = 部分步骤已完成（例如只建立了目录），不是“部分成功”；源文件仍在，可续传
-        return "未完成（可续传）" if status is ExecutionStatus.PARTIAL else "失败"
+            return "部分成功（字幕未完成，可重试字幕）" if bad else "成功"
+        if status is ExecutionStatus.PARTIAL:
+            # G2-04：区分“影片已入库、附属文件未完成”与“影片尚未入库（源仍在，可续传）”
+            if film_in_library(item):
+                return "部分成功（影片已入库，附属文件未完成，可重试）"
+            return "未完成（影片未入库，源文件仍在，可续传）"
+        return "失败"
     return {ExecutionDisposition.NOT_READY: "未就绪", ExecutionDisposition.NOT_SELECTED: "未选择",
             ExecutionDisposition.CANCELLED: "已取消", ExecutionDisposition.REJECTED: "失败",
             ExecutionDisposition.ABORTED: "失败"}[disposition]
+
+
+def _source_aware(text: str, item) -> str:
+    """G2-10：“源文件保留”只在源文件确实仍在时才这样说。"""
+    if "源文件保留" in text and not os.path.exists(item.source_path):
+        return text.replace("源文件保留", "源文件已不在原处，请核对目标位置")
+    return text
+
+
+def _companion_text(outcome) -> str:
+    if outcome.status is CompanionStatus.FAILED and not os.path.exists(outcome.plan.source_path):
+        return "移动后校验未通过，源已不在原处，请核对目标字幕"
+    return COMPANION_TEXT[outcome.status]
 
 
 def result_rows(run: RunResult) -> list[ReportRow]:
@@ -128,9 +146,9 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=_result_status(item, companions),
-            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _reason(item.issue),
+            reason=PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _source_aware(_reason(item.issue), item),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
-            subtitles="; ".join(f"{Path(c.plan.source_path).name}: {COMPANION_TEXT[c.status]}" for c in companions),
+            subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}" for c in companions),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind))
     return rows

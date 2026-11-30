@@ -38,7 +38,8 @@ from fc2_organizer_app.engines import EngineBundle, build_engine
 from fc2_organizer_app.journal import RunJournal
 from fc2_organizer_app.settings import AppSettings, app_home
 
-__all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession"]
+__all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
+           "retryable_companions", "film_in_library"]
 
 
 class WorkflowError(RuntimeError):
@@ -48,6 +49,25 @@ class WorkflowError(RuntimeError):
 WINDOWS_MAX_PATH = 260
 EXTRAFANART_NAME_ALLOWANCE = 16  # "fanart9999.jpg" 一类文件名的长度余量
 P4_TEMP_NAME_LENGTH = len(".fc2tmp-" + "0" * 32 + ".part")  # P4 执行器在目标目录内建立的临时文件名（45 字符）
+
+
+def check_paths(source: str, library: str) -> tuple[str, str]:
+    """图形界面与命令行共用的目录检查（G2-11 / G3-13）：都必须存在；媒体库不能位于待整理目录之内，反之亦然。"""
+    if not source or not os.path.isdir(source):
+        raise WorkflowError("请选择存在的待整理目录")
+    if not library or not os.path.isdir(library):
+        raise WorkflowError("请选择存在的目标媒体库目录")
+    src = os.path.normcase(os.path.abspath(source))
+    lib = os.path.normcase(os.path.abspath(library))
+    if lib == src or lib.startswith(src.rstrip(os.sep) + os.sep):
+        raise WorkflowError("目标媒体库不能位于待整理目录之内（否则已整理的影片会被再次扫描）")
+    if src.startswith(lib.rstrip(os.sep) + os.sep):
+        raise WorkflowError("待整理目录不能位于目标媒体库之内")
+    return os.path.abspath(source), os.path.abspath(library)
+
+
+def _wlen(path: str) -> int:
+    return len(path.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def long_paths_enabled() -> bool:
@@ -172,14 +192,15 @@ class OrganizerSession:
                 companions[item.index] = plans
             refused.extend(rejected)
             if check_length:
-                lengths = [len(p) for p in (item.final_media_path, item.nfo_target, item.poster_target,
-                                            item.fanart_target, item.thumb_target) if p]
+                # Windows 的 260 限制按 UTF-16 码元计（非 BMP 字符占 2 个；G2-08）
+                lengths = [_wlen(p) for p in (item.final_media_path, item.nfo_target, item.poster_target,
+                                              item.fanart_target, item.thumb_target) if p]
                 # 执行器先在目录内写临时文件再发布：临时文件路径往往比最终文件名更长
-                lengths.append(len(item.target_directory) + 1 + P4_TEMP_NAME_LENGTH)
+                lengths.append(_wlen(item.target_directory) + 1 + P4_TEMP_NAME_LENGTH)
                 if item.extrafanart_directory:
-                    lengths.append(len(item.extrafanart_directory) + 1 + max(EXTRAFANART_NAME_ALLOWANCE,
-                                                                             P4_TEMP_NAME_LENGTH))
-                lengths.extend(len(plan.target_path) for plan in plans)
+                    lengths.append(_wlen(item.extrafanart_directory) + 1 + max(EXTRAFANART_NAME_ALLOWANCE,
+                                                                               P4_TEMP_NAME_LENGTH))
+                lengths.extend(_wlen(plan.target_path) for plan in plans)
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long)
@@ -201,16 +222,51 @@ class OrganizerSession:
             entries.append({
                 "index": item.index, "source_path": item.source_path, "source_size": item.source_size,
                 "target_directory": item.target_directory, "target_media_path": item.final_media_path,
+                # G2-01：计划生成的附属文件，供中断后核验“影片已入库但附属文件未完成”
+                "artifacts": [p for p in (item.nfo_target, item.poster_target, item.fanart_target, item.thumb_target)
+                              if p],
                 "companions": [{"source": c.source_path, "target": c.target_path}
                                for c in round_.companions.get(item.index, [])],
             })
         journal = RunJournal(self.home, entries, library_root=self.library_root,
                              label=f"generation-{preview.generation}")
-        result = await asyncio.to_thread(self._orchestrator.execute, preview, selection=selection, cancel=cancel)
+        # G2-02：总是带取消令牌；界面 / 命令行通过 request_cancel() 让执行器在当前条目完成后停止
+        token = cancel if cancel is not None else CancellationToken()
+        self._cancel = token
+        work = asyncio.ensure_future(asyncio.to_thread(self._orchestrator.execute, preview, selection=selection,
+                                                       cancel=token))
+        try:
+            result = await asyncio.shield(work)
+        except BaseException:
+            # G2-02：调用方被中断（Ctrl+C / 取消 / 关闭）时，工作线程不能在调用方不知情的情况下继续移动文件：
+            # 先请求停止，再等待线程在当前条目完成后结束，然后才把中断交还调用方。
+            token.cancel()
+            while not work.done():
+                try:
+                    await asyncio.wait({work})
+                except asyncio.CancelledError:
+                    continue     # 等待有界：执行器在当前条目完成后检查令牌
+            raise
+        finally:
+            self._cancel = None
         outcomes = await asyncio.to_thread(self._move_companions, result, round_)
         run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long))
         journal.finish(_summary_dict(run))
         return run
+
+    _cancel: CancellationToken | None = None
+
+    def request_cancel(self) -> bool:
+        """请求停止正在进行的整理（线程安全）。执行器在当前条目完成后停止；已开始的条目不会被打断成半成品。"""
+        token = self._cancel
+        if token is None:
+            return False
+        token.cancel()
+        return True
+
+    @property
+    def executing(self) -> bool:
+        return self._cancel is not None
 
     @staticmethod
     def _move_companions(result: BatchExecutionResult, round_: PreviewRound) -> list[CompanionOutcome]:
@@ -219,10 +275,12 @@ class OrganizerSession:
             plans = round_.companions.get(item.index, [])
             if not plans:
                 continue
-            done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
             for plan in plans:
-                outcomes.append(move_companion(plan) if done
-                                else CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE, "影片未成功整理，字幕保留原处"))
+                if film_in_library(item):
+                    outcomes.append(move_companion(plan))
+                else:
+                    outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
+                                                     "影片尚未进入媒体库，字幕保留在原处"))
         return outcomes
 
     def retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
@@ -240,8 +298,31 @@ class OrganizerSession:
 
     def merge(self, previous: RunResult, retry: RunResult) -> RunResult:
         merged = merge_retry(previous.result, retry.result)
-        return RunResult(merged, previous.companion_outcomes + retry.companion_outcomes, retry.journal_path,
-                         {**previous.path_too_long, **retry.path_too_long})
+        # G2-05：重试过的条目以重试轮的字幕结果为准（不与第一轮的“影片未完成，字幕保留”叠加）
+        retried = {item.index for item in retry.result.items}
+        outcomes = [o for o in previous.companion_outcomes if o.plan.item_index not in retried] + retry.companion_outcomes
+        return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long})
+
+
+def executable_count(round_: PreviewRound) -> int:
+    """实际会交给执行器的条目数：可整理且未被长路径排除（确认框与报告使用；G2-10）。"""
+    return sum(1 for item in round_.preview.items if item.executable and item.index not in round_.path_too_long)
+
+
+def retryable_companions(run: RunResult) -> int:
+    return sum(1 for o in run.companion_outcomes
+               if o.status in (CompanionStatus.FAILED, CompanionStatus.CONFLICT, CompanionStatus.SKIPPED_CHANGED))
+
+
+def film_in_library(item) -> bool:
+    """执行结果中的影片是否已经在媒体库：SUCCESS，或 PARTIAL 但目标媒体已发布且源已不在（G2-04）。"""
+    if item.disposition is not ExecutionDisposition.EXECUTED:
+        return False
+    if item.execution_status is ExecutionStatus.SUCCESS:
+        return True
+    target = item.final_media_path
+    return bool(target) and item.execution_status is ExecutionStatus.PARTIAL and os.path.isfile(target) \
+        and not os.path.exists(item.source_path)
 
 
 def _summary_dict(run: RunResult) -> dict:
