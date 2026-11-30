@@ -1,5 +1,7 @@
 # P6-C1 Design-R6 合同修订：以真实实现验证替代设计原型证明（Implementation-Grounded Revision）
 
+> **勘误指针（G0D-08）**：本文件经 G0 复核为 FAIL，已由 `PHASE6_C1_DESIGN_R6_1_DELTA.md`（R6.1）与 `PHASE6_C1_DESIGN_R6_2_ERRATUM.md`（R6.2）逐条修订；**§3.4 已由 R6.1 §3 撤回**（原 `record_is_legal` 与 63 行表恢复为唯一规范），§3.1 的检查点模型、§3.2 的 V-STATIC、§3.5、§3.6 均以 R6.1 / R6.2 为准。
+
 ```text
 文档类型            : 对 PHASE6_C1_AMANE_BATCH_INTEGRATION_CONTRACT.md（下称“原合同”）的正式修订
 修订授权            : Owner 合同 FFCC-FINAL-20261130 §3（设计修订授权）、§4 A3（过度复杂设计的有依据修订）、§10.3（禁止低价值消耗）
