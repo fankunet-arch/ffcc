@@ -216,6 +216,9 @@ class RunResult:
     multipart_blocked: dict[int, str] = field(default_factory=dict)
 
 
+PART_GAP_TEXT = "前一段未入库，为保持分段连续未移动（保留在原处，可重试）"
+
+
 def rename_part_one(published: str, target: str) -> str | None:
     """rc5：把 P4 发布的 ``<番号>.<ext>`` 改名为 ``<番号>-cd1.<ext>``（同一目录，永不覆盖）。成功或已完成返回 ``None``，否则返回原因。"""
     if os.path.lexists(target):
@@ -552,11 +555,17 @@ class OrganizerSession:
             # rc5：多分段作品先把 P4 发布的 <番号>.<ext> 改名为 -cd1；改名失败则其余分段与字幕都不移动（保留在原处）
             rename_error = rename_part_one(*round_.multipart_targets[item.index]) \
                 if done and item.index in round_.multipart_targets else None
+            part_failed = False
             for plan in plans:
                 if done and rename_error is not None:
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.FAILED, rename_error))
+                elif done and plan.kind == "part" and part_failed:
+                    # R5-07：分段按序号依次移动；前一段没有入库时后面的段保留在原处（媒体库中不留有缺口的 cd 序列）
+                    outcomes.append(CompanionOutcome(plan, CompanionStatus.FAILED, PART_GAP_TEXT))
                 elif done:
-                    outcomes.append(move_companion(plan))
+                    outcome = move_companion(plan)
+                    part_failed = part_failed or (plan.kind == "part" and outcome.status is not CompanionStatus.MOVED)
+                    outcomes.append(outcome)
                 elif film_in_library(item):
                     what = "其余分段" if plan.kind == "part" else "字幕"
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
@@ -578,11 +587,15 @@ class OrganizerSession:
     def _retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
         retried: list[CompanionOutcome] = []
         rename_errors: dict[int, str | None] = {}
+        parts_broken: set[int] = set()          # R5-07：某段重试仍失败后，同一作品后面的段不再移动
         for outcome in run.companion_outcomes:
             if outcome.status not in (CompanionStatus.FAILED, CompanionStatus.CONFLICT, CompanionStatus.SKIPPED_CHANGED):
                 retried.append(outcome)
                 continue
             index = outcome.plan.item_index
+            if outcome.plan.kind == "part" and index in parts_broken:
+                retried.append(CompanionOutcome(outcome.plan, CompanionStatus.FAILED, PART_GAP_TEXT))
+                continue
             if index in run.multipart_targets:       # rc5：先补完第 1 段的改名（已完成则无操作）
                 if index not in rename_errors:
                     rename_errors[index] = rename_part_one(*run.multipart_targets[index])
@@ -591,7 +604,10 @@ class OrganizerSession:
                     continue
             if outcome.plan.kind == "part":
                 fresh_part = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path)
-                retried.append(move_companion(fresh_part) if fresh_part is not None else outcome)
+                moved = move_companion(fresh_part) if fresh_part is not None else outcome
+                if moved.status is not CompanionStatus.MOVED:
+                    parts_broken.add(index)
+                retried.append(moved)
                 continue
             fresh, _rejected = plan_companions(index, outcome.plan.target_media_path,
                                                [(outcome.plan.source_path, outcome.plan.suffix)])

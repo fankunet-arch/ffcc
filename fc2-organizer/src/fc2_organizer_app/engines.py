@@ -197,9 +197,10 @@ def classify_source_result(source_result) -> tuple[str, str]:
     detail = status + (f"/{kind}" if kind else "")
     if status == "success":
         meta = source_result.metadata
-        complete = bool(getattr(meta, "title", None)) and bool(getattr(meta, "poster_urls", ()) or
-                                                               getattr(meta, "thumb_urls", ()) or
-                                                               getattr(meta, "fanart_urls", ()))
+        # R5-08：javarchive 按设计从不提供图片（只取番号与标题），有标题即为正常
+        no_images_by_design = source_result.source_id in FALLBACK_ONLY_SOURCES
+        complete = bool(getattr(meta, "title", None)) and (no_images_by_design or bool(
+            getattr(meta, "poster_urls", ()) or getattr(meta, "thumb_urls", ()) or getattr(meta, "fanart_urls", ())))
         return ("ok" if complete else "incomplete"), detail
     if status == "not_found":
         return "not_found", detail

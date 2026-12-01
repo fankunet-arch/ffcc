@@ -251,7 +251,8 @@ def move_companion(plan: CompanionPlan) -> CompanionOutcome:
     target_dir = os.path.dirname(plan.target_path)
     current = _fs.snapshot(plan.source_path)
     if not isinstance(current, EntryIdentity) or not same_identity(current, plan.identity):
-        return CompanionOutcome(plan, CompanionStatus.SKIPPED_CHANGED, "源字幕已变化或不存在")
+        what = "源分段文件" if plan.kind == "part" else "源字幕"
+        return CompanionOutcome(plan, CompanionStatus.SKIPPED_CHANGED, f"{what}已变化或不存在")
     existing = _fs.snapshot(plan.target_path)
     if not (isinstance(existing, OSError) and not isinstance(existing, _fs.SnapshotRefused)
             and existing.errno == errno.ENOENT):

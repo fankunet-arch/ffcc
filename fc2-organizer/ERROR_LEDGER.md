@@ -90,6 +90,7 @@
 | EL-075 | 程序（来源分类）P2 | Owner 真实批次 | fc2db.net 对 Owner 网络返回 Cloudflare 新版验证页（标题 “One moment, please...”），Core 只认识旧标题，被报成“解析失败（网站结构可能已变化）”，不熔断、原因误导 | FIXED（rc5：应用层识别 → 访问受限，不绕过） |
 | EL-076 | 测试方法（自检结论过宽）P3 | Owner 自检 | 主要来源受限时 `selfcheck --network` 仍显示“通过” | FIXED（rc5：`[WARN]` + 影响说明） |
 | EL-077 | 外部来源 / 覆盖 P2 | Owner 真实批次 | 在 Owner 网络上 fc2db.net 不可用时，只有 fc2db 收录的作品（FC2-4824605）没有任何来源 | FIXED（rc5：新增 ppvdatabank、javarchive 最后兜底；Owner 批次模拟复测 4/5 可整理，剩余 1 部为两份无后缀的同号文件，需人工确认） |
+| EL-078 | 程序（我方，独立审核发现）**P1** | RC5 独立审核 | rc5 首版：跨会话补完把第 K 段字幕放成 `-cd1` 字幕（R5-01）；另有 G8 前提失效、第 2..N 段漏查多番号、报告误报已入库段数、括号编号当分段、分段失败后留下有缺口的 cd 序列等 7 项（R5-02..08） | FIXED（`RC5_INDEPENDENT_REVIEW_FINDINGS_CLOSURE.md`；未再次独立复核） |
 
 ---
 

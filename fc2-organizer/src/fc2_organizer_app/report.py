@@ -134,6 +134,11 @@ SEGMENT_TEXT = ("文件名在番号后带有分段 / 序号后缀「{suffix}」�
                 "本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）")
 
 
+def _set_not_processed(part_set) -> str:
+    names = "、".join(Path(p).name for p in part_set.members[1:4]) + ("…" if part_set.count > 4 else "")
+    return f"多分段作品：共 {part_set.count} 段（其余分段：{names}），本条未整理，全部分段保留在原处"
+
+
 def _excluded_reason(index: int, holder) -> str | None:
     """rc3 F03 / EL-011 / rc4 §7：被排除、不交给执行器的条目的原因（优先级：多个番号 > 分段后缀 > 路径过长）。"""
     conflict = holder.number_conflicts.get(index)
@@ -169,6 +174,8 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             target = round_.multipart_targets[item.index][1]
             gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … "
                            f"{part_set.number}-cd{part_set.count}{Path(target).suffix}")
+        elif part_set is not None:
+            gaps.insert(0, _set_not_processed(part_set))        # R5-05：第 1 段未就绪 / 阻塞时也说明这是 N 段作品
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status="阻塞" if excluded else state_text[item.state],
@@ -263,9 +270,14 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         if item.index in run.multipart_targets and item.disposition is ExecutionDisposition.EXECUTED:
             # rc5：改名后的 -cd1（改名失败时如实显示 P4 发布的位置）
             published, final = run.multipart_targets[item.index]
-            target = final if os.path.lexists(final) or not os.path.lexists(published) else published
+            # R5-04：按磁盘实际情况统计（P4 失败时第 1 段不在媒体库，目标栏不显示不存在的路径）
+            first_in_library = os.path.lexists(final) or os.path.lexists(published)
+            target = final if os.path.lexists(final) else published if os.path.lexists(published) else ""
             moved = sum(1 for c in parts if c.status is CompanionStatus.MOVED)
-            gaps.insert(0, f"多分段作品：{moved + (1 if target == final else 0)} / {len(parts) + 1} 段已入库")
+            gaps.insert(0, f"多分段作品：{moved + (1 if first_in_library else 0)} / {len(parts) + 1} 段已入库"
+                           + ("" if moved + first_in_library == len(parts) + 1 else "（未入库的分段保留在原处）"))
+        elif item.index in run.part_sets:
+            gaps.insert(0, _set_not_processed(run.part_sets[item.index]))
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=status,

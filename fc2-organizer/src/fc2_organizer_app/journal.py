@@ -476,20 +476,33 @@ def _finish_companions(path: Path) -> list[tuple[str, str]]:
             if error is not None:
                 results.append((entry["target_media_path"], f"跳过：{error}"))
                 continue
+        part_failed = False
         for companion in entry.get("companions", []):
             if companion["source"] not in verified.pending_companions:
+                if companion.get("kind") == "part" and _lstat(companion["target"]) is None:
+                    part_failed = True                  # 前面某段既不在源处也不在目标处：后面的段不再补（R5-07）
                 continue
             if "size" in companion and not _source_unchanged(companion.get("identity"), companion["source"],
                                                              companion["size"]):
                 # G2D-05 / rc3：不是整理时记录的那个文件（身份或大小不同）——不移动
                 results.append((companion["source"], "跳过：文件与整理时记录的不一致"))
+                part_failed = part_failed or companion.get("kind") == "part"
                 continue
-            if companion.get("kind") == "part":         # rc5：分段的目标名已记录，按记录的目标路径搬运
-                part = plan_transfer(index, companion["source"], companion["target"])
-                if part is None:
-                    results.append((companion["source"], "跳过：无法重新建立计划"))
+            if type(published) is str and published:
+                # rc5（R5-01）：多分段作品的每个关联文件都按**记录的目标路径**搬运——第 K 段的字幕目标是 -cdK，
+                # 不能按第 1 段（-cd1）的主名重新推算；分段按序号依次补，前一段未入库则后面的段不补（R5-07）
+                if companion.get("kind") == "part" and part_failed:
+                    results.append((companion["source"], "跳过：前一段未入库，为保持分段连续未移动"))
                     continue
-                results.append((companion["source"], move_companion(part).status.value))
+                plan = plan_transfer(index, companion["source"], companion["target"],
+                                     kind=companion.get("kind", "subtitle"))
+                if plan is None:
+                    results.append((companion["source"], "跳过：无法重新建立计划"))
+                    part_failed = part_failed or companion.get("kind") == "part"
+                    continue
+                status = move_companion(plan).status.value
+                part_failed = part_failed or (companion.get("kind") == "part" and status != "moved")
+                results.append((companion["source"], status))
                 continue
             stem = Path(entry["target_media_path"]).stem
             suffix = Path(companion["target"]).name[len(stem):]

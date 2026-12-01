@@ -28,7 +28,7 @@ __all__ = ["MAX_PARTS", "PartSet", "MultipartAnalysis", "segment_info", "analyse
 
 MAX_PARTS = 20
 _INFO_RE = re.compile(
-    r"\A(?:[\s._-]*(cd|dvd|disc|disk|part|pt|vol)[\s._-]*|[\s._-]+)[(\[]?([0-9]{1,2})[)\]]?(?!\w)(?![.,][0-9])",
+    r"\A(?:[\s._-]*(cd|dvd|disc|disk|part|pt|vol)[\s._-]*|[\s._-]+)([(\[])?([0-9]{1,2})[)\]]?(?!\w)(?![.,][0-9])",
     re.IGNORECASE)
 
 
@@ -64,7 +64,14 @@ def segment_info(name: str) -> tuple[str, int] | None:
     suffix = _INFO_RE.match(stem[match.end():])
     if suffix is None:
         return None
-    return (suffix.group(1) or "").lower(), int(suffix.group(2))
+    # R5-06：括号中的序号（``X (1)``、``X [2]``）通常是浏览器 / 系统给重复下载加的编号，写法标记为 "(" 前缀
+    bracket = "(" if suffix.group(2) else ""
+    return bracket + (suffix.group(1) or "").lower(), int(suffix.group(3))
+
+
+def _distinct_numbers(name: str) -> set[str]:
+    from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
+    return {m.group(1) for m in _FC2_TOKEN_RE.finditer(name)}
 
 
 def part_target_name(number: str, index: int, extension: str) -> str:
@@ -73,10 +80,14 @@ def part_target_name(number: str, index: int, extension: str) -> str:
 
 def _reason(paths: list[str]) -> tuple[str | None, list[str]]:
     """完整分段组返回 ``(None, 按序号排列的路径)``；否则返回 ``(原因, [])``。"""
+    if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
+        return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [])        # R5-03（rc3 F03 同一规则）
     infos = [segment_info(os.path.basename(p)) for p in paths]
     plain = sum(1 for i in infos if i is None)
     if plain:
         return (f"其中 {plain} 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）", [])
+    if any(style.startswith("(") for style, _k in infos):
+        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [])   # R5-06
     if len({style for style, _k in infos}) > 1:
         return ("分段后缀的写法不一致", [])
     if len({os.path.normcase(os.path.dirname(p)) for p in paths}) > 1:

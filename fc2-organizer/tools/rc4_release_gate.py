@@ -159,9 +159,12 @@ def main() -> int:
     code, out, seconds = run([str(cli), "selfcheck", "--network", "--json", str(report)], clean_env(home), work)
     (work / "G5_selfcheck_console.txt").write_text(out, encoding="utf-8")
     checks = json.loads(report.read_text(encoding="utf-8"))["checks"] if report.is_file() else []
-    gate.record("G5", "安装版自检（依赖 / 导入 / 本机 HTTP / 图片 / 真实联网）", code == 0 and checks and
-                all(c["verdict"] == "PASS" for c in checks), exit=code, seconds=seconds,
-                checks={c["name"]: [c["verdict"], c["summary"]] for c in checks})
+    # R5-08：network 为 WARN（某个来源要求浏览器验证 / 受限，其它来源可用）是外部状态，不是程序缺陷——记录但不判失败；
+    # 其余各项必须 PASS
+    gate.record("G5", "安装版自检（依赖 / 导入 / 本机 HTTP / 图片 / 真实联网）", code == 0 and bool(checks) and
+                all(c["verdict"] == "PASS" or (c["name"] == "network" and c["verdict"] == "WARN") for c in checks),
+                exit=code, seconds=seconds, checks={c["name"]: [c["verdict"], c["summary"]] for c in checks},
+                warnings=[c.get("warning", "") for c in checks if c.get("warning")])
 
     # G6 命令行真实业务（合成文件）
     source, library = work / "g6_source", work / "g6_library"
@@ -229,7 +232,10 @@ def main() -> int:
     (home8 / "settings.json").write_text(json.dumps({"sources": [
         {"source_id": "fc2db_net", "enabled": True, "base_url": "https://fc2db.unreachable-ffcc-gate.example"},
         {"source_id": "javdb", "enabled": False, "base_url": None},
-        {"source_id": "av123", "enabled": False, "base_url": None}], "schema_version": 1}), encoding="utf-8")
+        {"source_id": "av123", "enabled": False, "base_url": None},
+        # R5-02：rc5 起读取旧配置会自动追加新来源（默认启用）——这里必须显式列出并停用，否则“全部不可达”的前提不成立
+        {"source_id": "ppvdatabank", "enabled": False, "base_url": None},
+        {"source_id": "javarchive", "enabled": False, "base_url": None}], "schema_version": 1}), encoding="utf-8")
     report8 = work / "G8_selfcheck_unreachable_source.json"
     code, out, _ = run([str(cli), "selfcheck", "--network", "--json", str(report8)], clean_env(home8), work)
     checks8 = {c["name"]: c for c in json.loads(report8.read_text(encoding="utf-8"))["checks"]} if report8.is_file() else {}
