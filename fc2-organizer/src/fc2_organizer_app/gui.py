@@ -40,6 +40,7 @@ from fc2_organizer_app.journal import (
     clean_incomplete,
     finish_companions,
     mark_reviewed,
+    refused_busy,
     pending_runs,
     verify_run,
 )
@@ -136,6 +137,7 @@ class OrganizerApp:
         self.rows = []
         self.sampler: _RemovalSampler | None = None
         self.started_at = 0.0
+        self.source_testing: set[str] = set()   # R3D-03：正在进行的来源测试（跨“设置”对话框实例）
         self.job = None               # rc3 G02：大目录分轮处理的任务状态（源 / 媒体库 / 已预览的源文件 / 剩余数）
         self._build()
         self.root.after(100, self._drain)
@@ -590,11 +592,7 @@ class OrganizerApp:
         if self.run is not None and not self._session_matches_fields():
             messagebox.showwarning("FC2 Organizer", "目录已改变：重试只能针对原来的源目录与媒体库。请把目录改回或重新预览。")
             return
-        if self.session is not None and settings_key(self.session.settings) != settings_key(self.settings):
-            messagebox.showwarning("FC2 Organizer", "来源 / 元数据设置已改变：重试仍会使用原来的设置。请重新获取元数据并预览，"
-                                                    "以使用新的设置。")
-            return
-        if self.run is not None:
+        if self.run is not None:      # R3D-04：字幕重试不联网、与来源设置无关，先于设置检查
             failed_subs = retryable_companions(self.run)
             if failed_subs and messagebox.askyesno("FC2 Organizer", f"有 {failed_subs} 个字幕未完成（影片已入库），现在重试字幕吗？"):
                 session, run = self.session, self.run
@@ -604,6 +602,11 @@ class OrganizerApp:
                     return run
                 self._start("正在重试字幕……", subs(), self._show_result, phase="subtitles")
                 return
+        if self.session is not None and settings_key(self.session.settings) != settings_key(self.settings):
+            messagebox.showwarning("FC2 Organizer", "来源 / 元数据设置已改变：重试仍会使用原来的设置。请重新获取元数据并预览，"
+                                                    "以使用新的设置。")
+            return
+        if self.run is not None:
             if self.run.result.summary.retryable == 0:
                 return
         elif not self.preview_valid() or retryable_in_preview(self.round) == 0:
@@ -674,7 +677,10 @@ class OrganizerApp:
             lines_out = []
             for path in readable:      # 损坏的记录不参与恢复动作，也不会中止其它记录的处理
                 try:
-                    lines_out += [f"{a} → {b}" for a, b in action(path)]
+                    results = action(path)
+                    if refused_busy(results):    # R3D-01：被另一个写入者拒绝 → 未处理，不标记已核验
+                        failed.add(path)
+                    lines_out += [f"{a} → {b}" for a, b in results]
                 except (OSError, ValueError) as exc:
                     failed.add(path)
                     lines_out.append(f"{path.name} → 未处理（{type(exc).__name__}）；没有覆盖或删除其它文件")
@@ -1063,7 +1069,7 @@ class SettingsDialog:
         box = ttk.Frame(frame)
         box.grid(row=5, column=1, columnspan=2, sticky="w")
         tests = load_source_tests(app.home)
-        self.testing: set[str] = set()
+        self.testing: set[str] = app.source_testing   # R3D-03：属于应用；关闭再打开对话框也不重复发请求
         self.source_rows = {}
         for index, source in enumerate(s.sources):
             enabled = tk.BooleanVar(value=source.enabled)

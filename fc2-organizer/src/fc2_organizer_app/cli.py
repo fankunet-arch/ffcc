@@ -16,7 +16,14 @@ from pathlib import Path
 
 from fc2_organizer_app import __version__
 from fc2_organizer_app.engines import EngineError
-from fc2_organizer_app.journal import clean_incomplete, finish_companions, mark_reviewed, pending_runs, verify_run
+from fc2_organizer_app.journal import (
+    clean_incomplete,
+    finish_companions,
+    mark_reviewed,
+    pending_runs,
+    refused_busy,
+    verify_run,
+)
 from fc2_organizer_app.report import export_report, preview_rows, result_rows, status_summary_text
 from fc2_organizer_app.settings import (
     AppSettings,
@@ -424,14 +431,21 @@ def cmd_verify(args, home: Path) -> int:
                 print(f"      字幕仍在原处：{pending_sub}")
             for leftover in entry.leftover_temporaries:
                 print(f"      残留临时文件：{leftover}")
+        busy = False
         if args.finish_companions and entries:
-            for source, outcome in finish_companions(path):
+            results = finish_companions(path)
+            busy |= refused_busy(results)
+            for source, outcome in results:
                 print(f"  补完字幕：{source} → {outcome}")
         if args.clean_incomplete and entries:
-            for directory, outcome in clean_incomplete(path):
+            results = clean_incomplete(path)
+            busy |= refused_busy(results)
+            for directory, outcome in results:
                 print(f"  清理：{directory} → {outcome}")
         if args.mark_reviewed:
-            if mark_reviewed(path):
+            if busy:                         # R3D-01：恢复动作被另一个写入者拒绝 → 不标记，以后仍会提示
+                print("  未标记：恢复动作没有执行（另一个窗口 / 命令正在写入该媒体库），请稍后重新核验。")
+            elif mark_reviewed(path):
                 print("  已标记为已核验。")
             else:
                 print("  未标记：该记录仍可在某个运行中的窗口 / 命令中续传。")

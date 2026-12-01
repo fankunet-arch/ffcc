@@ -10,15 +10,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FROZEN_BASE = "4189b9552d26b3cc5273e0ac09e46e5a3759121d"
 PREFIX = "fc2-organizer/"
-AUTHORIZED_TEST_COMMITS = {"21a088a", "6b24d3c",   # EL-003..005（R6.1 §9）与 HG-1（R6.3 §5）
-                           "3dc3c11", "90f7392"}  # FFCC-RC3 F01：EL-021 ① / ② 的 test-only 修复（合同授权，EL-052）
-AUTHORIZED_TEST_FILES = {
-    "tests/unit/discovery/test_discovery_models.py", "tests/unit/discovery/test_discovery_basic.py",
-    "tests/unit/execution/test_execution_seal.py", "tests/unit/execution/test_execution_manifest.py",
-    "tests/unit/http/test_httpx_transport_decode_c3.py", "tests/amane_compat/test_amane_compat_scope_gate.py",
-    "tests/amane_compat/test_amane_compat_evidence_reconciliation.py",
-    "tests/amane_adapter/test_amane_missing_core.py",   # FFCC-RC3 F01：EL-021 ②（合同授权，EL-052）
+# 已关闭测试的授权改动：按（文件，提交）配对授权——某个提交只对它被授权修改的文件有效（R3D-06）。
+AUTHORIZED_TEST_CHANGES = {
+    # EL-003..005（R6.1 §9）
+    ("tests/unit/discovery/test_discovery_models.py", "21a088a"),
+    ("tests/unit/discovery/test_discovery_basic.py", "21a088a"),
+    ("tests/unit/execution/test_execution_seal.py", "21a088a"),
+    ("tests/unit/execution/test_execution_manifest.py", "21a088a"),
+    ("tests/unit/http/test_httpx_transport_decode_c3.py", "21a088a"),
+    # HG-1（R6.3 §5）
+    ("tests/amane_compat/test_amane_compat_scope_gate.py", "6b24d3c"),
+    ("tests/amane_compat/test_amane_compat_evidence_reconciliation.py", "6b24d3c"),
+    # FFCC-RC3 F01：EL-021 ① / ② 的 test-only 修复（合同授权，EL-052；Owner 确认待定，见 V1_OWNER_DECISIONS OD-13）
+    ("tests/amane_compat/test_amane_compat_evidence_reconciliation.py", "3dc3c11"),
+    ("tests/amane_adapter/test_amane_missing_core.py", "90f7392"),
 }
+AUTHORIZED_TEST_FILES = {name for name, _commit in AUTHORIZED_TEST_CHANGES}
 ALLOWED = (
     r"src/fc2_amane_batch/.+", r"src/fc2_organizer_app/.+", r"tests/amane_batch/.+", r"tests/app_v1/.+",
     r"tools/(run_amane_batch_gate|run_p6_fatal_gate|diag_image_coverage|build_v1_release|verify_v1_install)\.py",
@@ -66,10 +73,15 @@ def test_existing_tools_are_unchanged():
     assert touched == []
 
 
+def unauthorised_commits(name: str, commits: set[str]) -> set[str]:
+    """改动了已关闭测试 ``name``、却没有针对这个文件的授权的提交。"""
+    return {commit for commit in commits if (name, commit) not in AUTHORIZED_TEST_CHANGES}
+
+
 def test_closed_tests_changed_only_in_the_authorised_commits():
     for name in AUTHORIZED_TEST_FILES:
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
-        assert commits <= AUTHORIZED_TEST_COMMITS, (name, commits)
+        assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed() if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
@@ -126,3 +138,11 @@ def test_el052_rc3_extension_does_not_open_closed_scopes():
     for name in ("tests/unit/execution/test_execution_executor.py", "tools/rc3_anything_else.py",
                  "tools/run_amane_compat_gate.py", "docs/acceptance/evidence/RC3_OTHER.json"):
         assert not allowed(name), name
+
+
+def test_r3d_06_an_authorised_commit_is_valid_only_for_its_own_file():
+    """R3D-06 红孪生：授权按（文件，提交）配对——rc3 功能提交 3dc3c11 不能顺带修改其它已关闭测试。"""
+    assert unauthorised_commits("tests/amane_compat/test_amane_compat_evidence_reconciliation.py", {"3dc3c11"}) == set()
+    assert unauthorised_commits("tests/amane_adapter/test_amane_missing_core.py", {"3dc3c11"}) == {"3dc3c11"}
+    assert unauthorised_commits("tests/unit/execution/test_execution_seal.py", {"90f7392"}) == {"90f7392"}
+    assert unauthorised_commits("tests/amane_compat/test_amane_compat_scope_gate.py", {"21a088a"}) == {"21a088a"}

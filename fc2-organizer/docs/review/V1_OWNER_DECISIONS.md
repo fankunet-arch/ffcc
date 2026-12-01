@@ -16,6 +16,7 @@
 | OD-10 | 知情 / 接受登记局限 L6-40：致命异常若在事件循环回调中抛出并逃出事件循环（例如第二次 Ctrl+C 恰好落在某个回调里），调用方仍挂起的主任务（及其中在途的、带 Authorization 的请求）可经 asyncio 自身的调度器帧到达。这是 asyncio 的固有行为，不由本包的帧持有；本包对事件循环只做一次无参数的 `call_at`（静态门强制） | G1 delta G1D-01；`tests/amane_batch/expire_probe.py`；R6.4 §1 | A 接受为 ACCEPTED-LIMITATION（应用层：GUI / CLI 不打印也不保存带局部变量的 traceback；进程随后退出）；B 要求另行设计（无已知方案：需要改变调用方的事件循环） | A | 否（知情项；与 OD-1 一并签署） | 待签署 |
 | OD-11 | FC2 Organizer 自身的许可证与版权声明（发布包目前只有第三方组件声明） | G3 delta2 G3D2-02 | A 由 Owner 指定许可证 / 版权文本，加入发布包；B 内部使用、不对外分发时不加 | 由 Owner 决定 | 否（对外分发前需要） | 待签署 |
 | OD-12 | 批量重刮是否需要“覆盖已有 NFO / 图片”的能力（rc3 只补缺失文件，“重新获取元数据”只生成 `.nfo.ffcc-candidate` 候选稿，用户手工替换） | rc3 合同 C03：覆盖既有附属文件属于独立安全边界，未经授权与独立审核不得启用 | A 保持现状（只补缺失 + 候选稿）；B 授权设计“带预览、明确确认、原文件备份可恢复”的覆盖更新，作为单独工作包并独立审核 | A（V1.0）；如有需要 B 作为 V1.1 | 否 | 待签署 |
+| OD-13 | P6 范围门的 rc3 扩展（EL-052 / R3D-06）：为 rc3 合同授权的新增面（`tests/app_rc3/`、`tools/rc3_*`、`docs/review/RC3_*`、`RC3_EVIDENCE/`）与 EL-021 的两个 test-only 提交（3dc3c11 → `test_amane_compat_evidence_reconciliation.py`、90f7392 → `test_amane_missing_core.py`，按（文件，提交）配对）登记放行。门禁文件位于自己放行的目录中，放宽由开发者在 rc3 中完成，独立审核者无法核实“合同授权” | RC3_INDEPENDENT_REVIEW_DELTA.md R3D-06；EL-052 / EL-054；核心包零 diff 规则未变（复核确认） | A 确认扩展（与 FFCC-RC3-20261130 F01 / 范围一致）；B 不确认，要求撤回扩展并另行授权 | A | 否 | 待确认 |
 
 ## rc3 说明（2026-12-01）
 

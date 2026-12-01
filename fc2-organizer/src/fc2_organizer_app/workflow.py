@@ -73,6 +73,15 @@ def check_paths(source: str, library: str) -> tuple[str, str]:
 
 CONSUMED_TEXT = "这一轮预览已经执行过或已用于重试，不能再次执行：请重新获取元数据并预览（没有改动任何文件）"
 
+INPUT_REFUSED_TEXT = ("执行器拒绝了这一轮预览（预览与当前执行器配置不一致或已损坏），没有改动任何文件："
+                      "请重新获取元数据并预览")
+
+
+def _refusal_text(exc: BaseException) -> str:
+    """R3D-05：执行器在开始任何文件操作之前拒绝时，按原因给出可读说明。"""
+    return CONSUMED_TEXT if isinstance(exc, OrchestrationConsumedError) else INPUT_REFUSED_TEXT
+
+
 RESOURCE_LIMIT_TEXT = ("本轮条目过多或图片数据超过内存上限（P4 单批最多 2000 条、图片暂存最多 2 GiB），预览未完成、"
                        "没有改动任何文件。请在“设置”中把“每轮预览条目数”调小后重试")
 
@@ -256,8 +265,8 @@ class OrganizerSession:
         round_.consumed = True
         try:
             result = await asyncio.to_thread(self._orchestrator.execute, round_.preview, selection=())
-        except (OrchestrationConsumedError, OrchestrationInputError):
-            raise WorkflowError(CONSUMED_TEXT) from None
+        except (OrchestrationConsumedError, OrchestrationInputError) as exc:
+            raise WorkflowError(_refusal_text(exc)) from None
         return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir,
                          dict(round_.number_conflicts), dict(round_.companion_notes))
 
@@ -367,7 +376,7 @@ class OrganizerSession:
                 except (OrchestrationConsumedError, OrchestrationInputError) as exc:
                     # P4 在开始任何文件操作之前拒绝了这一轮预览：日志如实结束（不是“中断”），给出可读原因
                     journal.finish({"aborted_before_start": type(exc).__name__})
-                    raise WorkflowError(CONSUMED_TEXT) from None
+                    raise WorkflowError(_refusal_text(exc)) from None
                 # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
                 outcomes = await _shielded(token, self._move_companions, result, round_)
             finally:

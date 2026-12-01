@@ -34,7 +34,7 @@ from pathlib import Path
 
 __all__ = ["RunJournal", "EntryState", "VerifiedEntry", "pending_runs", "verify_run", "load_run", "mark_reviewed",
            "finish_companions", "clean_incomplete", "run_is_active", "file_identity", "release_active",
-           "JournalFormatError"]
+           "JournalFormatError", "BUSY_TEXT", "refused_busy"]
 
 JOURNAL_DIR = "journal"
 _TEMP_NAME = re.compile(r"\.fc2tmp-[0-9a-f]{32}\.part")
@@ -422,6 +422,14 @@ def _source_unchanged(recorded: dict | None, path: str, size) -> bool:
     return current is not None and current["size"] == size
 
 
+BUSY_TEXT = "另一个 FC2 Organizer 窗口或命令正在写入该媒体库，未做任何操作；请等它结束后再试"
+
+
+def refused_busy(results) -> bool:
+    """R3D-01：恢复动作是否因另一个写入者持锁而整体被拒绝（此时不得把记录标记为已核验）。"""
+    return any(outcome == BUSY_TEXT for _source, outcome in results)
+
+
 def _locked(path: Path, action):
     """R3-04：恢复动作与整理 / 重刮互斥（锁住记录中的媒体库）；另一个进程正在写入时不做任何操作。"""
     from fc2_organizer_app.locks import BusyError, directory_lock
@@ -433,7 +441,7 @@ def _locked(path: Path, action):
         with directory_lock(library if isinstance(library, str) else "", purpose="写入"):
             return action(path)
     except BusyError:
-        return [(str(path), "另一个 FC2 Organizer 窗口或命令正在写入该媒体库，未做任何操作；请等它结束后再试")]
+        return [(str(path), BUSY_TEXT)]
 
 
 def finish_companions(path: Path) -> list[tuple[str, str]]:
