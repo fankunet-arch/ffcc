@@ -21,11 +21,11 @@
 | EL-006 | 需求理解 / 环境 | A1 恢复 | 解释器矩阵与产品运行时不一致（声明 ≥ 3.11，设计要求 9 个解释器，宿主 Amane 要求 ≥ 3.14） | CLOSED（R6 / R6.1 §8：产品只支持随附 CPython 3.14.10，启动时精确检查；G3 delta 确认） |
 | EL-007 | 需求理解 / 功能缺口 | A1 恢复（Phase 7 预研） | 字幕 / 关联文件整理在 Phase 0–5 全部缺失；P4 执行器只接受“全新目标目录 + 单一媒体 + 生成产物” | FIXED（应用层字幕：`companions.py`；不改 CLOSED P4；G2 首轮 / delta 审核，残留见 EL-023 / EL-025 的 G2-07、G2D-05） |
 | EL-008 | 外部环境 / 依赖 | D2 预检（诊断运行） | javdb 来源 45/50 被访问控制拦截（`BLOCKED`），较 2026-09-20 的 40/50 成功显著退化 | OPEN（外部阻塞；如实标注） |
-| EL-009 | 需求理解（待 Owner 业务裁决） | C 开发自测 | 番号语法不接受空格分隔（`fc2ppv 1000002`），此类文件被安全地判为“未识别”且不移动 | ACCEPTED-LIMITATION（候选 Owner 事项） |
+| EL-009 | 需求理解（待 Owner 业务裁决） | C 开发自测 | 番号语法不接受空格分隔（`fc2ppv 1000002`），此类文件被安全地判为“未识别”且不移动 | ACCEPTED-LIMITATION（候选 Owner 事项）；Owner 裁决 OD-4 A（2026-12-01）：保持冻结语法 |
 | EL-010 | 架构及设计 / 审核发现 | G0 独立复核 | Design-R6 本身的设计错误：C9 被悄悄删除、检查点模型错误、记录谓词被削弱（多接受 303 个组合）、E6 / M6 未逐项对账、V-STATIC 非封闭 | CLOSED（R6.1 + R6.2；G0 delta PASS WITH CONDITIONS） |
 | EL-011 | 程序（用户可见诊断）/ 我方修复失败 | C 真实文件测试 | 目标路径超过 260 字符时 P4 以 `library_root_changed` 失败（原因不准确）；我方第一版长度检查漏算 P4 的 45 字符临时文件名 | CLOSED（G2 delta 确认，G2-08） |
-| EL-012 | 外部环境 / 产品质量（待 Owner 业务裁决） | D2 图片覆盖诊断 | 当前可用来源没有一个提供 poster：50-ID 中 poster 0、thumb 30、fanart 0、extrafanart 0；P4 冻结为“无跨角色回退” | OPEN（Owner 事项） |
-| EL-013 | 流程 / 审核授权 | S1 第 0 步 | HG-1 删除历史守卫测试函数被会话安全策略拒绝；改为保守执行（只重绑上界） | ACCEPTED-DEVIATION（OD-7，G1 核对） |
+| EL-012 | 外部环境 / 产品质量（待 Owner 业务裁决） | D2 图片覆盖诊断 | 当前可用来源没有一个提供 poster：50-ID 中 poster 0、thumb 30、fanart 0、extrafanart 0；P4 冻结为“无跨角色回退” | OPEN（Owner 事项）；Owner 裁决 OD-3 A（2026-12-01）：不允许跨角色替代；缺 poster 仍如实报告 |
+| EL-013 | 流程 / 审核授权 | S1 第 0 步 | HG-1 删除历史守卫测试函数被会话安全策略拒绝；改为保守执行（只重绑上界） | ACCEPTED-DEVIATION（OD-7，G1 核对）；Owner 裁决 OD-7 A（2026-12-01）：保留保守方案 |
 | EL-014 | 架构及设计（合同内部冲突） | S1 静态门实施 | 原合同 §20.4 要求 `AmaneBatchPreview` 的派生成员，而冻结表 E / [M] 禁止它们 | FIXED-UNVERIFIED（R6.3，G1 核对） |
 | EL-015 | 测试方法（我方检查器缺陷） | S1 静态门实施 | 我方 V-STATIC / V-SURFACE 检查器首版有 6 类误报 / 漏报（属性名误禁、拥有者处理体误判 C1、3.14 簿记误为入口、受保护区未取闭包、嵌套类源码规则缺失、多子句处理体定位错误） | FIXED-UNVERIFIED |
 | EL-016 | 测试方法（红孪生空跑） | S1 V-FATAL | 红孪生的源码改写被 `__pycache__` 字节码绕过，变异从未生效，红孪生“没有变红” | FIXED-UNVERIFIED |
@@ -33,7 +33,7 @@
 | EL-018 | 测试方法（审计范围与场景设计） | S1 V-CANARY / V-CANCEL | 审计器首版越界（进入模块全局、调用方帧、静默截断）；deadline 场景被 httpx 每阶段超时（t/4）提前终止，P6 的总 deadline 从未被执行 | FIXED-UNVERIFIED |
 | EL-019 | 环境 / 部署（安装脚本） | D3 安装循环首跑 | 从 PowerShell 7 进程启动 Windows PowerShell 5.1 时继承 PSModulePath，`Get-FileHash` 无法加载，全新安装失败 | CLOSED（install.cmd 清除 PSModulePath；G3 独立确认） |
 | EL-020 | 测试方法（全局状态污染） | 全量回归 | 本包测试模块名 `amane_batch.*` 触发 CLOSED 架构测试的 `startswith("amane")` 前缀检查（顺序相关，单独运行通过） | FIXED-UNVERIFIED |
-| EL-021 | 历史遗留（发现于全量回归） | 全量回归 | 冻结基线 4189b95 本身即失败的 1 个 P5 测试（`TECHNICALLY ACCEPTED`）；GBK 区域设置下部分 CLOSED 测试依赖 UTF-8 模式 | OPEN（不修改 CLOSED 文件；Owner 事项 OD-8） |
+| EL-021 | 历史遗留（发现于全量回归） | 全量回归 | 冻结基线 4189b95 本身即失败的 1 个 P5 测试（`TECHNICALLY ACCEPTED`）；GBK 区域设置下部分 CLOSED 测试依赖 UTF-8 模式 | OPEN（不修改 CLOSED 文件；Owner 事项 OD-8）；rc3 F01 已以 test-only 方式修复（3dc3c11 / 90f7392）；Owner 裁决 OD-8 B（2026-12-01）确认 |
 | EL-022 | 程序 / 测试方法 / 我方解释错误 | G1 独立审核 | G1 FAIL：清理记录 terminal_status、UTF-16 绕过预扫描、V-FATAL 无法注入 RESUME（交付说明解释错误）、定时器回调强引用任务；修复中又出 3 个错误 | FIXED-UNVERIFIED（G1 delta 进行中） |
 | EL-023 | 程序（中断语义）/ 需求面遗漏 | G2 独立审核 | G2 FAIL：中断后核验把未完成报告为完成；取消令牌从未交给 P4；标记已核验无效等 | FIXED（G2 delta：G2-01/03/05/08/09/10 CLOSED；其余见 EL-025） |
 | EL-024 | 部署（安装所有权）/ 发布物 | G3 独立审核 | G3 FAIL：安装 / 卸载可删除自定义目录中的用户文件；不可复现构建；许可证缺失等 | FIXED（G3 delta PASS WITH CONDITIONS：G3-01 CLOSED；条件项见 EL-025） |
@@ -63,11 +63,11 @@
 | EL-048 | 程序（界面） | RC3 实际截图 | 整理结果表下方仍显示预览阶段的选中详情（P3） | FIXED-UNVERIFIED |
 | EL-049 | 环境（复现条件） | RC3 F01 | EL-021② 只在继承 PYTHONIOENCODING=utf-8 且未开 UTF-8 模式时复现 | FIXED（test-only，三种环境均通过） |
 | EL-050 | 工具缺陷 | RC3 F02 | 构建器必需证据只检查存在，空目录 / 部分复制不失败（P3） | FIXED-UNVERIFIED |
-| EL-051 | 安全改进（非缺陷） | RC3 F04 | Amane token 磁盘明文 → DPAPI 加密 + 迁移；GUI 增加清除 | FIXED-UNVERIFIED（OD-1 / OD-10 不因此改变） |
-| EL-052 | 测试方法 / 治理（范围门未随合同更新） | RC3 预审全量回归 | P6 范围门不认识 rc3 合同授权的新增面与 EL-021 test-only 提交，3 个门禁失败 | FIXED（增量复核确认未打开核心包或其它 CLOSED 测试；按复核建议改为（文件，提交）配对授权；扩展本身待 Owner 确认，OD-13） |
+| EL-051 | 安全改进（非缺陷） | RC3 F04 | Amane token 磁盘明文 → DPAPI 加密 + 迁移；GUI 增加清除 | FIXED-UNVERIFIED（OD-1 / OD-10 不因此改变）；OD-1 / OD-10 由 Owner 另行裁决 A（2026-12-01，内部受控使用范围内接受；风险未消除） |
+| EL-052 | 测试方法 / 治理（范围门未随合同更新） | RC3 预审全量回归 | P6 范围门不认识 rc3 合同授权的新增面与 EL-021 test-only 提交，3 个门禁失败 | FIXED（增量复核确认未打开核心包或其它 CLOSED 测试；按复核建议改为（文件，提交）配对授权；扩展本身待 Owner 确认，OD-13）；Owner 裁决 OD-13 A（2026-12-01）：确认，仅限已登记的目录、文件与（文件，提交）配对 |
 | EL-053 | 程序 / 集成 / 测试方法（独立审核发现） | RC3 独立审核 | R3-01..R3-13：2 P2（已消费的预览仍可执行；空 extrafanart 目录使条目永不完整）、11 P3；0 P0 / P1 | FIXED（增量复核：11 项关闭、R3-03 / R3-05 部分关闭，残余见 EL-054） |
-| EL-054 | 程序 / 治理（增量复核发现） | RC3 增量复核 | R3D-01..R3D-06，均为 P3：恢复动作被锁拒绝后仍可标记已核验；锁不判断父子目录；重开“设置”可重复测试；设置变化挡住字幕重试；输入拒绝文字不准；范围门授权粒度偏宽 | R3D-01/03/04/05/06 FIXED；R3D-02 KNOWN-RESIDUAL（写入用户手册，未作为 ACCEPTED-LIMITATION） |
-| EL-055 | 测试方法 / 程序（确认复核发现） | RC3 确认复核 | 539db18 确认复核 PASS；R3D2-01 一个 GUI 用例失败后后续用例可能超时（测试夹具）；R3D2-02 测试进行中重开“设置”无反馈 | FIXED（均为 P3） |
+| EL-054 | 程序 / 治理（增量复核发现） | RC3 增量复核 | R3D-01..R3D-06，均为 P3：恢复动作被锁拒绝后仍可标记已核验；锁不判断父子目录；重开“设置”可重复测试；设置变化挡住字幕重试；输入拒绝文字不准；范围门授权粒度偏宽 | R3D-01/03/04/05/06 FIXED；R3D-02 KNOWN-RESIDUAL（写入用户手册，未作为 ACCEPTED-LIMITATION）；Owner 裁决（2026-12-01）：R3D-02 作为使用限制接受（同一批文件不得由多个实例同时整理 / 重刮；不开发层级锁） |
+| EL-055 | 测试方法 / 程序（确认复核发现） | RC3 确认复核 | 539db18 确认复核 PASS；R3D2-01 一个 GUI 用例失败后后续用例可能超时（测试夹具）；R3D2-02 测试进行中重开“设置”无反馈 | FIXED（均为 P3）；Owner 裁决（2026-12-01）：接受修复与证据；修复后**未再次独立复核**（历史事实保留） |
 | EL-056 | 测试方法 / 环境（验证工具） | RC3 构建后安装循环 | 安装循环第 1 次 19/20：`tampered-package-rejected` 判失败——安装器确实拒绝（exit 1、原安装不变），但验证工具按 UTF-8 解码 PowerShell 5.1 的输出（实际为代码页 936），找不到“校验失败” | FIXED（验证工具按 UTF-8 → 控制台 / OEM 代码页解码；第 2 次 20/20；安装器未改） |
 
 ---
@@ -566,3 +566,12 @@
 * **处置**：`tools/verify_v1_install.py` 新增 `decode()`：先 UTF-8 严格解码，失败再按控制台 / OEM 代码页解码。安装器与发布包未改动，不需要重新构建。
   第 1 次结果保留为 `RC3_INSTALL_CYCLE_RUN1_HARNESS_DECODE_FAIL.jsonl`；第 2 次（全新工作目录）20/20。
 * **教训**：验证工具对子进程输出的解码不能依赖父进程的代码页；对“文字包含某消息”的断言，同时记录退出码与状态，失败时能区分“产品错”和“工具读错”。
+
+## 收尾登记（FFCC-RC3-CLOSURE-20261201，2026-12-01）
+
+* **[事实]** Owner 接受 1.0.0rc3 技术交付；状态 READY-FOR-OWNER-VALIDATION / DEVELOPMENT-FROZEN；F25 PENDING；未授权正式 V1.0 Release 与 rc4。
+* **[事实]** 本次只修改决策、状态与交接文档（`RC3_OWNER_CLOSURE_20261201.md`、`V1_OWNER_DECISIONS.md`、本台账、`LESSONS_LEARNED.md`、F25 清单）；代码与 rc2 / rc3 发布物未改动（只读核对：rc3 `SHA256SUMS` 87/87，rc2 全部 52 个文件指纹一致）。
+* EL-001..EL-056 全部保留；上表状态栏只追加 Owner 裁决，不改写历史结论。未登记新的错误编号。
+* 仍然开放、未因本裁决改变的事项：EL-008（javdb 外部访问控制，外部因素）；F05 / 原合同中未执行的测试（NOT_RUN / BLOCKED / UNVERIFIED，见 `RC3_OWNER_CLOSURE_20261201.md` §3.3）；F25。
+* 历史行中早期的“FIXED-UNVERIFIED / 待复核”字样（如 EL-022、EL-025、EL-027）是当时的状态；其后续结论见各自正文与后续审核报告，本次不改写。
+
