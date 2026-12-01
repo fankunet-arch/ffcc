@@ -69,19 +69,19 @@
 | EL-054 | 程序 / 治理（增量复核发现） | RC3 增量复核 | R3D-01..R3D-06，均为 P3：恢复动作被锁拒绝后仍可标记已核验；锁不判断父子目录；重开“设置”可重复测试；设置变化挡住字幕重试；输入拒绝文字不准；范围门授权粒度偏宽 | R3D-01/03/04/05/06 FIXED；R3D-02 KNOWN-RESIDUAL（写入用户手册，未作为 ACCEPTED-LIMITATION）；Owner 裁决（2026-12-01）：R3D-02 作为使用限制接受（同一批文件不得由多个实例同时整理 / 重刮；不开发层级锁） |
 | EL-055 | 测试方法 / 程序（确认复核发现） | RC3 确认复核 | 539db18 确认复核 PASS；R3D2-01 一个 GUI 用例失败后后续用例可能超时（测试夹具）；R3D2-02 测试进行中重开“设置”无反馈 | FIXED（均为 P3）；Owner 裁决（2026-12-01）：接受修复与证据；修复后**未再次独立复核**（历史事实保留） |
 | EL-056 | 测试方法 / 环境（验证工具） | RC3 构建后安装循环 | 安装循环第 1 次 19/20：`tampered-package-rejected` 判失败——安装器确实拒绝（exit 1、原安装不变），但验证工具按 UTF-8 解码 PowerShell 5.1 的输出（实际为代码页 936），找不到“校验失败” | FIXED（验证工具按 UTF-8 → 控制台 / OEM 代码页解码；第 2 次 20/20；安装器未改） |
-| EL-057 | 软件缺陷（发布物 / 依赖）**P0** | RC3 真实联网测试 | rc2 / rc3 发布包缺 `typing_extensions`（anyio 4.15.1 在 Python < 3.15 上的必需依赖），安装版任何联网动作都在发出请求前失败：来源测试、获取元数据、图片下载、批量重刮、Amane 模式 | OPEN（待 Owner 授权整改；冻结中未改代码） |
-| EL-058 | 测试方法 / 流程（验证缺口）P1 | RC3 真实联网测试 | 发布物从未做过“安装版 + 真实联网”测试：联网测试都在开发 venv，安装自检只导入 GUI，`runtime_problems()` 只核对版本号，交付截图用脚本化来源 | OPEN |
-| EL-059 | 外部来源变化 + 软件局限 P2 | RC3 真实联网测试 | fc2db.net 封面改为 WebP / PNG（40 次中 30 次），JPEG-only 图片策略拒收（`content_type_mismatch`）；19 个可整理条目中 12 个只能部分成功 | OPEN（Owner 裁决） |
-| EL-060 | 外部限制 / 一致性 P3 | RC3 真实联网测试 | javdb 按出口 IP 配额返回 403（35 次中 25 次）；标题语言随 javdb 可用性在日文与 av123 英文之间变化 | OPEN（外部；与 EL-008 同源） |
+| EL-057 | 软件缺陷（发布物 / 依赖）**P0** | RC3 真实联网测试 | rc2 / rc3 发布包缺 `typing_extensions`（anyio 4.15.1 在 Python < 3.15 上的必需依赖），安装版任何联网动作都在发出请求前失败：来源测试、获取元数据、图片下载、批量重刮、Amane 模式 | CLOSED（rc4：依赖闭包自动计算 + 依赖清单 / 文件哈希；构建后门禁 G3–G7 与真实联网复测通过；独立审核 PASS WITH FINDINGS，0 P0–P1） |
+| EL-058 | 测试方法 / 流程（验证缺口）P1 | RC3 真实联网测试 | 发布物从未做过“安装版 + 真实联网”测试：联网测试都在开发 venv，安装自检只导入 GUI，`runtime_problems()` 只核对版本号，交付截图用脚本化来源 | CLOSED（rc4：`selfcheck`、安装时完整自检、发布门禁 G1–G8 + 反向对照 + 判定分离；rc4 构建后全部 PASS） |
+| EL-059 | 外部来源变化 + 软件局限 P2 | RC3 真实联网测试 | fc2db.net 封面改为 WebP / PNG（40 次中 30 次），JPEG-only 图片策略拒收（`content_type_mismatch`）；19 个可整理条目中 12 个只能部分成功 | CLOSED（Owner 合同 rc4 §5：PNG / WebP 本地转换为 JPEG；真实复测 12 项全部 SUCCESS，转换 14 次失败 0） |
+| EL-060 | 外部限制 / 一致性 P3 | RC3 真实联网测试 | javdb 按出口 IP 配额返回 403（35 次中 25 次）；标题语言随 javdb 可用性在日文与 av123 英文之间变化 | 外部限制保留；rc4 裁决：javdb 默认关闭、av123 英文标题只作回退（`RC4_SOURCE_DECISION_RECORD.md`） |
 | EL-061 | 程序（体验）P3 | RC3 真实联网测试 | 批量重刮的“完整”包含来源从不提供的 poster / fanart：没有条目能完整，每次补缺失都全部联网，不可解决的失败每次重复 | OPEN |
 | EL-062 | 程序（体验）P3 | RC3 真实联网测试 | 重试预览没有可整理条目时，主表与“导出结果”只剩重试行，完整结果只在自动报告中 | OPEN |
 | EL-063 | 程序 P3 | RC3 真实联网测试 | CLI 遇到未预期异常（`sources --test` 的 ModuleNotFoundError）输出原始 traceback、退出码 1 | OPEN |
 | EL-064 | 设计确认（Owner 知悉） | RC3 真实联网测试 | 批量重刮在符合整理布局的用户自有目录中新建 NFO（不覆盖、不删除） | OPEN（Owner 确认） |
-| EL-065 | 需求（Owner 业务裁决） | RC3 真实联网测试（补充格式） | `@FC2PPV-<番号>-<数字>` 分段：两段同在时都阻塞；只有一段时按完整作品整理；番号只在目录名时不识别 | OPEN（与 OD-4 一并裁决） |
+| EL-065 | 需求（Owner 业务裁决） | RC3 真实联网测试（补充格式） | `@FC2PPV-<番号>-<数字>` 分段：两段同在时都阻塞；只有一段时按完整作品整理；番号只在目录名时不识别 | CLOSED（Owner 合同 rc4 §7：分段 / 序号后缀阻塞并保留；目录名番号继续安全拒绝；补充样本复测 7/7） |
 | EL-066 | 外部环境（来源调查） | 来源专项评估 | 候选来源的外部限制：fc2ppvdb.com 526 停运；fc2ppv-db.com、JAVten Cloudflare 挑战；FC2 官方在本网络重定向登录；fc2cmadb 旧作需登录（伪装 404） | 已登记（外部；不绕过） |
 | EL-067 | 数据可信度 / 架构风险 | 来源专项评估 | 全部来源转载同一上游（FC2 Content Market），没有独立核验依据；独立参考 netflav 亦为转载 / 译本 | OPEN（风险说明） |
 | EL-068 | 测试方法（测试者错误） | RC3 真实联网测试 / 来源专项评估 | 本轮测试工具 8 个错误（报告结构假定、标题字面比较、地址未编码、搜索页误提取、robots 误判、脚本崩溃、字段名遗漏、番号截断显示），均已更正并复测 | FIXED（结论以复测为准） |
-| EL-069 | 发布物管理 P3 | RC3 真实联网测试 | rc3 发布目录中的 `docs.zip`（构建后生成）不在 `SHA256SUMS` 内、无说明 | OPEN |
+| EL-069 | 发布物管理 P3 | RC3 真实联网测试 | rc3 发布目录中的 `docs.zip`（构建后生成）不在 `SHA256SUMS` 内、无说明 | CLOSED（rc4：发布目录 = 清单，门禁 G1 / 收尾工具强制；rc3 目录按“不改历史发布物”保持原样） |
 | EL-070 | 依赖选择（我方错误，构建期发现） | RC4 构建器导入扫描 | 首选 Pillow 13.0.0：其 `PIL._typing` 在 CPython 3.14 上无法导入（依赖 3.15 的延迟导入语义）；运行路径不受影响，但违反“全部子模块可导入”的门禁 | FIXED（改用 Pillow 12.3.0；构建器固定审核版本） |
 | EL-071 | 流程（门禁未执行） | RC4 全量回归 | rc3 真实联网测试的文档提交 b1e80b5 新增 `docs/review/METADATA_SOURCE_ASSESSMENT_20261201.md`，不在 V-SCOPE 允许清单内；该提交没有跑全量回归，门禁失败无人发现 | FIXED（rc4 在 V-SCOPE 中逐文件登记该报告） |
 | EL-072 | 测试方法（隐含假设） | RC4 全量回归（UTF-8 第 1 次：9349 通过 / 2 失败） | 3 个 rc3 GUI 测试用“停用 javdb”来制造设置变化；javdb 改为默认关闭后该操作不改变任何设置，2 个测试失败（预览未失效属正确行为） | FIXED（测试改为翻转 javdb 的当前状态；产品未改） |
@@ -689,3 +689,61 @@
 
 * **[事实]** `ffcc-release\1.0.0rc3\FFCC-V1.0-Release\docs.zip`（501081 字节，2026-12-01 02:57，晚于构建 01:51）是 `docs\` 的压缩包，不在 `SHA256SUMS`（87 项）内，任何文档未提及。安装器不读取它，不影响安装。
 * **建议**：记录其来源或移出发布目录，保持“发布目录 = 清单”。本轮未改动发布目录。
+
+
+## RC4 真实生产缺陷专项整改登记（FFCC-RC4-LIVE-FIX-20261201，2026-12-01）
+
+范围：Owner 合同 FFCC-RC4-LIVE-FIX-20261201（撤销 rc3 现场试用批准，状态 PARTIAL / RELEASE-BLOCKED，局部解除冻结，只授权合同列明的整改）。
+提交：b05d227（整改）→ 1ef6587（独立审核修复，构建提交）→ 本登记所在的文档提交。EL-001..EL-069 全部保留；上方索引表的状态栏只追加 rc4 结论。
+
+### EL-057 / EL-058 / EL-059 / EL-065 / EL-069 的处置与证据
+
+* **EL-057**：`tools/build_v1_release.py` 从根依赖（`RUNTIME_ROOTS = httpx, pillow`）按 `Requires-Dist` + 环境标记（以构建解释器 = 随附运行时求值，
+  排除 extra）计算闭包，按 RECORD 复制每个分发包的全部文件，写入 `vendor/FFCC_DEPENDENCIES.json`（版本、依赖、每个文件 SHA-256）；
+  闭包成员必须全部在审核清单中（R4-10）。rc4 包：9 个分发包 / 294 个文件，含 typing_extensions 4.16.0。
+* **EL-058**：`selfcheck`（runtime / dependencies / imports / local_http / network）；构建器出包前、`install.ps1` 安装时执行；
+  构建后 `tools/rc4_release_gate.py` G1–G8 全部 PASS（`RC4_INSTALL_VERIFICATION_REPORT.md`），G7 证明缺 typing_extensions 的包被拒绝，
+  G8 证明“来源不可达”与“程序不能联网”分别判定。
+* **EL-059**：应用层 `imaging.ConvertingImageClient`（按字节识别格式；PNG / WebP 用 Pillow 12.3.0 解码后转 JPEG；损坏 / 超限 / 不支持明确报告）；
+  P4 图片阶段（CLOSED）未改动，仍对转换结果做 JPEG 结构校验。真实复测：WebP 12、PNG 2 转换成功、JPEG 4 原样，失败 0；rc3 的 12 项部分成功全部变为成功。
+* **EL-065**：番号后带分段 / 序号后缀的文件阻塞、源文件与字幕保留并提示人工处理（`workflow.segment_suffix`）；补充命名样本 7/7。
+* **EL-069**：rc4 发布目录 = SHA256SUMS（G1，94 项；收尾后另含 `post-build/` 报告，仍全部在 SHA256SUMS 中）；额外的文档压缩包只放在 `1.0.0rc4\handoff\`。
+  rc3 目录中的 `docs.zip` 不动（不得修改历史已验证发布目录）。
+
+### EL-070 首选 Pillow 13.0.0，其 `PIL._typing` 在 CPython 3.14 上无法导入（我方选择错误，构建期发现）
+
+* **[事实]** 第一次试构建的随附运行时自检 `imports` FAIL：`PIL._typing: ImportError: cannot import name '_IntegralLike' from 'numbers'`；
+  开发 venv 中同样失败。该模块用 `__lazy_modules__`（3.15 的延迟导入语义）；Pillow 的其它模块只在 `TYPE_CHECKING` 下导入它，运行路径不受影响。
+* **处置**：改用 Pillow 12.3.0（cp314 wheel；全部子模块可导入，只缺声明为 extra 的 olefile）；构建器固定审核版本。
+* **教训**：“最新版”不等于“已在目标运行时验证”；全量导入扫描当场发现了它——这正是 EL-057 缺少的那类检查。
+
+### EL-071 rc3 联网测试的文档提交没有跑 V-SCOPE 门（流程）
+
+* **[事实]** b1e80b5 新增 `docs/review/METADATA_SOURCE_ASSESSMENT_20261201.md`，不在 V-SCOPE 允许清单中；rc4 第一次运行时
+  `test_every_change_since_the_frozen_base_is_on_the_p6_allow_list` 与 `test_closed_scopes_have_zero_diff` 失败。
+* **处置**：在 V-SCOPE 中按文件名逐个登记该报告（不放宽通配）。**教训**：文档提交同样要跑门禁。
+
+### EL-072 rc3 测试隐含“javdb 默认启用”（测试方法）
+
+* **[事实]** 全量回归 UTF-8 第 1 次：9349 通过 / 41 跳过 / 2 失败（`test_b01_settings_change_invalidates_the_preview`、
+  `test_r3_09_retry_after_a_settings_change_is_refused`）；第 3 个同类测试（R3D-04）通过但已不再验证任何东西（独立审核 R4-01）。
+* **处置**：三个测试改为翻转 javdb 的当前状态；产品未改。
+
+### 独立审核（RC4_INDEPENDENT_REVIEW.md）
+
+* 范围 b1e80b5..b05d227；结论 PASS WITH FINDINGS（0 P0 / P1；P2：R4-01..03；P3：R4-04..10）。全部 10 项已在 1ef6587 修复，处置见
+  `RC4_INDEPENDENT_REVIEW_FINDINGS_CLOSURE.md`。按合同只做一次针对性审核，修复**未再次独立复核**（以测试、全量回归与构建后门禁 / 复测为依据）。
+
+### 我方本轮的失败尝试（如实记录）
+
+1. Pillow 13.0.0（EL-070）。
+2. 构建器首版在自检失败时按 UTF-8 解码子进程输出（实际为代码页 936），失败信息乱码（与 EL-056 同类）——改为读取子进程写出的 UTF-8 JSON。
+3. 门禁工具首版 `Gate.record` 参数名冲突（`ok`）导致崩溃；G6 首版要求“每个样本都有图片”，把“来源未提供”误判为失败——已改为
+   “写出的每张图片都是可解码 JPEG 且至少一张”。两者都发生在对试验包的演练中，未影响正式结果。
+4. rc4 测试中两个夹具错误（16 位灰度夹具用 `paste` 写入得到 12336 而不是 30000；假依赖清单的根依赖名不一致），测试先失败后更正；产品代码无误。
+5. 命令行来源测试的证据第一次按控制台编码捕获成乱码，改为按字节捕获、UTF-8 / OEM 代码页解码（与 EL-056 相同的处理）。
+
+### 全量回归（构建提交 1ef6587）
+
+* UTF-8 模式：9368 通过 / 41 跳过 / 0 失败（577 秒）；普通模式（GBK 区域设置）：9368 通过 / 41 跳过 / 0 失败（585 秒）。
+  输出：`docs/acceptance/evidence/RC4_EVIDENCE/RC4_REGRESSION_*_1ef6587.txt`。

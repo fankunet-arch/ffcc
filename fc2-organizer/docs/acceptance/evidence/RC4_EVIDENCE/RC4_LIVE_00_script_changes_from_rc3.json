@@ -1,0 +1,128 @@
+{
+ "build_samples.py": {
+  "rc3_sha256": "0696154d66b6ddfc8852b030e0ccf96cf5f1e7c0165b2db1db1189b1d3c6f305",
+  "rc4_sha256": "f0a92ab0966452e84e7b7e2e174f346bed4eacdd70639c43a8944db076cf8165",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "build_fmt_samples.py": {
+  "rc3_sha256": "f14a3de8deab5109d028f73a2895ce50ddd23df6f08b976833636b60c6acd0cf",
+  "rc4_sha256": "4c43bbe5b4f5ddaedef5731cd40a7cb7964680b2f1a50e6b4e6fc612caae390f",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-5012681\", \"organize\", \"单段 -1",
+    "to": "\"FC2-5012681\", \"blocked_segment_suffix\", \"单段 -1",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-5009482\", \"organize\", \"单段，后缀为 -3",
+    "to": "\"FC2-5009482\", \"blocked_segment_suffix\", \"单段，后缀为 -3",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-1713543\", \"organize\", \"单段 + 同名字幕\"",
+    "to": "\"FC2-1713543\", \"blocked_segment_suffix\", \"单段 + 同名字幕（字幕保留原处）\"",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-2733270\", \"organize\", \"杂信息里有其它数字（2048）\"",
+    "to": "\"FC2-2733270\", \"blocked_segment_suffix\", \"杂信息里有其它数字（2048）；后缀 -2\"",
+    "occurrences": 1
+   }
+  ]
+ },
+ "gui_live_driver.py": {
+  "rc3_sha256": "7199b95c3fa442474d67f330f1dbadaceacc762eb3ec01f40326fcde5d997e90",
+  "rc4_sha256": "137ba0e6b482677febc883d888b5bf9093b628e1cda792f6b637b54aacff682d",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "\"\"\"FFCC 1.0.0rc3 live test driver.",
+    "to": "\"\"\"FFCC 1.0.0rc4 live test driver (rc3 driver, rc4 parameters).",
+    "occurrences": 1
+   },
+   {
+    "from": "    for enabled, _url, _r in dialog.source_rows.values():\n        enabled.set(True)\n",
+    "to": "    # rc4: keep the product's default source selection (javdb off by default, contract §6)\n",
+    "occurrences": 1
+   },
+   {
+    "from": "\"设置：内置引擎，三个来源全部启用，「测试全部已启用来源」的真实结果\"",
+    "to": "\"设置：内置引擎，默认来源（fc2db_net + av123；javdb 默认关闭），「测试全部已启用来源」的真实结果\"",
+    "occurrences": 1
+   },
+   {
+    "from": "        save(\"94_stage_seconds.json\", STAGES)\n",
+    "to": "        save(\"94_stage_seconds.json\", STAGES)\n        from fc2_organizer_app import imaging as _imaging\n        save(\"95_image_conversions.json\", _imaging.conversion_stats())\n",
+    "occurrences": 1
+   }
+  ]
+ },
+ "score.py": {
+  "rc3_sha256": "2f36211618b681e1967ec4256422dbc457084279019e75fb3ff775d3333fe729",
+  "rc4_sha256": "5f327256caf9e112b7a5399b8c93df90655d2ad9df83ac4ff2ac57553484a1e4",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "scores = {run: score(run) for run in (\"as_delivered\", \"diag\")}",
+    "to": "scores = {run: score(run) for run in (\"as_delivered\",)}   # rc4: single run = rc4 package as delivered",
+    "occurrences": 1
+   },
+   {
+    "from": "for i in scores[\"diag\"][\"items\"]:",
+    "to": "for i in scores[\"as_delivered\"][\"items\"]:",
+    "occurrences": 1
+   }
+  ]
+ },
+ "run_install.py": {
+  "rc3_sha256": "48c859c4da528cba3495bdbf44d8158cac7e521ac795a30f205ad5bd62461ced",
+  "rc4_sha256": "a1b8ba3a1f9b82a3da0d7ccd9233caf3c3261da8e3a038c70c81f5c16399b788",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "ffcc-release\\1.0.0rc3\\FFCC-V1.0-Release",
+    "to": "ffcc-release\\1.0.0rc4\\FFCC-V1.0-Release",
+    "occurrences": 1
+   },
+   {
+    "from": "Install FFCC 1.0.0rc3",
+    "to": "Install FFCC 1.0.0rc4",
+    "occurrences": 1
+   }
+  ]
+ },
+ "launcher_smoke.py": {
+  "rc3_sha256": "7c15ce192d532444b75992a0235f96717a1f15bbf0e4452955aadf629990a43d",
+  "rc4_sha256": "e4d19a9513fac87b44dd9e5973bc532a518f4f211186edd8a53358e3bd0dbb27",
+  "edits": [
+   {
+    "from": "ffcc-live-test-20261201",
+    "to": "ffcc-live-test-rc4-20261201",
+    "occurrences": 1
+   }
+  ]
+ }
+}

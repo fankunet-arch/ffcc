@@ -1,0 +1,101 @@
+{
+ "missing": {
+  "added": [
+   "FC2-1097500\\FC2-1097500.nfo",
+   "FC2-4174411\\FC2-4174411.nfo",
+   "FC2-4174411\\thumb.jpg"
+  ],
+  "removed": [],
+  "changed": [],
+  "statuses": [
+   [
+    "FC2-1097500",
+    "PARTIAL",
+    "",
+    [
+     "来源未提供 fanart",
+     "来源未提供 poster",
+     "来源未提供 thumb"
+    ]
+   ],
+   [
+    "FC2-4174411",
+    "PARTIAL",
+    "",
+    [
+     "来源未提供 extrafanart",
+     "来源未提供 fanart",
+     "来源未提供 poster"
+    ]
+   ]
+  ],
+  "not_started_reasons": [
+   "来源没有提供所缺的资料，没有可补的文件"
+  ]
+ },
+ "refresh": {
+  "added": [
+   "FC2-1097500\\FC2-1097500.nfo.ffcc-candidate",
+   "FC2-1713543\\FC2-1713543.nfo.ffcc-candidate",
+   "FC2-1858921\\FC2-1858921.nfo.ffcc-candidate",
+   "FC2-2086710\\FC2-2086710.nfo.ffcc-candidate",
+   "FC2-2733270\\FC2-2733270.nfo.ffcc-candidate",
+   "FC2-3078940\\FC2-3078940.nfo.ffcc-candidate",
+   "FC2-4134556\\FC2-4134556.nfo.ffcc-candidate",
+   "FC2-4174411\\FC2-4174411.nfo.ffcc-candidate",
+   "FC2-4699133\\FC2-4699133.nfo.ffcc-candidate",
+   "FC2-4972767\\FC2-4972767.nfo.ffcc-candidate",
+   "FC2-5000434\\FC2-5000434.nfo.ffcc-candidate",
+   "FC2-5004730\\FC2-5004730.nfo.ffcc-candidate",
+   "FC2-5006406\\FC2-5006406.nfo.ffcc-candidate",
+   "FC2-5007068\\FC2-5007068.nfo.ffcc-candidate",
+   "FC2-5007686\\FC2-5007686.nfo.ffcc-candidate",
+   "FC2-5008160\\FC2-5008160.nfo.ffcc-candidate",
+   "FC2-5009482\\FC2-5009482.nfo.ffcc-candidate",
+   "FC2-5010420\\FC2-5010420.nfo.ffcc-candidate",
+   "FC2-5011531\\FC2-5011531.nfo.ffcc-candidate",
+   "FC2-5012681\\FC2-5012681.nfo.ffcc-candidate"
+  ],
+  "removed": [],
+  "changed": [],
+  "statuses": [
+   [
+    "FC2-1097500",
+    "SUCCESS",
+    "",
+    []
+   ],
+   [
+    "FC2-1713543",
+    "SUCCESS",
+    "",
+    []
+   ],
+   [
+    "FC2-1858921",
+    "SUCCESS",
+    "",
+    []
+   ],
+   [
+    "FC2-2086710",
+    "SUCCESS",
+    "",
+    []
+   ],
+   [
+    "FC2-2733270",
+    "SUCCESS",
+    "",
+    []
+   ],
+   [
+    "FC2-3078940",
+    "SUCCESS",
+    "",
+    []
+   ]
+  ],
+  "not_started_reasons": []
+ }
+}
