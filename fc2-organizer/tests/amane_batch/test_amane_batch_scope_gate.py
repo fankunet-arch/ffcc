@@ -10,12 +10,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FROZEN_BASE = "4189b9552d26b3cc5273e0ac09e46e5a3759121d"
 PREFIX = "fc2-organizer/"
-AUTHORIZED_TEST_COMMITS = {"21a088a", "6b24d3c"}  # EL-003..005（R6.1 §9）与 HG-1（R6.3 §5）
+AUTHORIZED_TEST_COMMITS = {"21a088a", "6b24d3c",   # EL-003..005（R6.1 §9）与 HG-1（R6.3 §5）
+                           "3dc3c11", "90f7392"}  # FFCC-RC3 F01：EL-021 ① / ② 的 test-only 修复（合同授权，EL-052）
 AUTHORIZED_TEST_FILES = {
     "tests/unit/discovery/test_discovery_models.py", "tests/unit/discovery/test_discovery_basic.py",
     "tests/unit/execution/test_execution_seal.py", "tests/unit/execution/test_execution_manifest.py",
     "tests/unit/http/test_httpx_transport_decode_c3.py", "tests/amane_compat/test_amane_compat_scope_gate.py",
     "tests/amane_compat/test_amane_compat_evidence_reconciliation.py",
+    "tests/amane_adapter/test_amane_missing_core.py",   # FFCC-RC3 F01：EL-021 ②（合同授权，EL-052）
 }
 ALLOWED = (
     r"src/fc2_amane_batch/.+", r"src/fc2_organizer_app/.+", r"tests/amane_batch/.+", r"tests/app_v1/.+",
@@ -24,13 +26,16 @@ ALLOWED = (
     r"docs/P7_.+", r"docs/P8_.+", r"docs/user/.+", r"docs/review/(V1_|G0_|G1_|G2_|G3_).+", r"docs/review/g\d_.+/.+",
     r"docs/acceptance/evidence/(P6_C1_|PHASE7_|PHASE8_).+", r"ERROR_LEDGER\.md", r"LESSONS_LEARNED\.md",
     r"packaging/.+", r"README\.md",
+    # FFCC-RC3（EL-052）：rc3 合同授权的新增面——应用层测试、rc3 工具、rc3 报告与证据（核心包仍为零 diff）
+    r"tests/app_rc3/.+", r"tools/rc3_(mutation_check|scale_bench|gui_bench|gui_screenshots)\.py",
+    r"docs/review/RC3_.+", r"docs/acceptance/evidence/RC3_EVIDENCE/.+",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
 )
 ZERO_DIFF = (
     r"src/fc2_metadata_core/.+", r"src/fc2_organizer/.+", r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
-    r"docs/specifications/(?!PHASE6_C1_).+", r"docs/review/(?!V1_|G\d_|g\d_).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_).+",
+    r"docs/specifications/(?!PHASE6_C1_).+", r"docs/review/(?!V1_|G\d_|g\d_|RC3_).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/).+",
 )
 
 
@@ -65,7 +70,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
     for name in AUTHORIZED_TEST_FILES:
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert commits <= AUTHORIZED_TEST_COMMITS, (name, commits)
-    other_tests = [n for n in changed() if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1)/", n)]
+    other_tests = [n for n in changed() if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -101,3 +106,23 @@ def test_closed_packages_never_import_the_p6_package():
             if "fc2_amane_batch" in path.read_text(encoding="utf-8"):
                 hits.append(str(path.relative_to(ROOT)))
     assert hits == []
+
+
+def test_el052_rc3_extension_does_not_open_closed_scopes():
+    """EL-052 红孪生：rc3 的扩展只接受 rc3 的新增面；核心包、其它 CLOSED 测试与其它报告仍被拒绝。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("tests/app_rc3/test_x.py", "tools/rc3_scale_bench.py", "docs/review/RC3_ACCEPTANCE_REPORT.md",
+                 "docs/acceptance/evidence/RC3_EVIDENCE/x.jsonl"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_organizer/execution/transfer.py", "src/fc2_metadata_core/normalize/fc2_number.py",
+                 "adapters/amane/shim/plugin.py", "pyproject.toml", "docs/review/P5_C2_HANDOFF.md",
+                 "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json"):
+        assert zero(name), name
+    for name in ("tests/unit/execution/test_execution_executor.py", "tools/rc3_anything_else.py",
+                 "tools/run_amane_compat_gate.py", "docs/acceptance/evidence/RC3_OTHER.json"):
+        assert not allowed(name), name

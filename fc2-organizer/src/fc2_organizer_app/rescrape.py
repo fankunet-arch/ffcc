@@ -166,7 +166,9 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
         if state == "organized":
             paths = _artifact_paths(directory, number, policy)
             existing = {role: _exists(path) for role, path in paths.items() if role != "extrafanart"}
-            existing["extrafanart"] = _nonempty_dir(paths["extrafanart"])
+            # R3-02：P4 整理时即使没有 extrafanart 也会建立空的 extrafanart 目录；本功能从不往已有目录写入，
+            # 因此“目录存在（即使为空）”视为已有，不算缺失（否则这类影片永远不算完整、每次都联网却写不了文件）
+            existing["extrafanart"] = _exists(paths["extrafanart"])
         entries.append(LibraryEntry(index, item.source_path, directory, number, state, existing, note))
     return LibraryScan(os.path.abspath(root), tuple(entries), len(discovery.issues))
 

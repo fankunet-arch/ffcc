@@ -137,6 +137,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         too_long = round_.path_too_long.get(item.index)
         conflict = round_.number_conflicts.get(item.index)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
+        gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
         if conflict:
             reason = NUMBER_CONFLICT_TEXT.format(numbers=conflict)
         elif too_long:
@@ -223,6 +224,7 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         too_long = run.path_too_long.get(item.index)
         conflict = run.number_conflicts.get(item.index)
         code, gaps = _result_code(item, companions, bool(too_long or conflict))
+        gaps = gaps + [f"同目录字幕未归属：{note}" for note in run.companion_notes.get(item.index, [])]   # R3-08
         status = "阻塞" if too_long or conflict else _result_status(item, companions)
         if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
             status = "部分成功（来源提供的图片下载失败，可用“批量重刮 · 仅补图片”补齐）"
@@ -240,7 +242,10 @@ def result_rows(run: RunResult) -> list[ReportRow]:
 
 def status_counts(rows: list[ReportRow]) -> dict[str, int]:
     counts = Counter(row.status_code for row in rows)
-    return {code: counts.get(code, 0) for code in STATUS_CODES if code in counts or code != "READY"}
+    result = {code: counts.get(code, 0) for code in STATUS_CODES}
+    if "READY" in counts:          # R3-07：预览报告统计可整理条目
+        result["READY"] = counts["READY"]
+    return result
 
 
 def status_summary_text(rows: list[ReportRow]) -> str:

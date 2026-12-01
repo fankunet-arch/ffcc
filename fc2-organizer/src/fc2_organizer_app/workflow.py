@@ -14,6 +14,8 @@ from pathlib import Path
 from fc2_organizer.discovery import DiscoveryPolicy, DiscoveryResult, discover_media
 from fc2_organizer.images.transport import HttpxImageClient  # 文档化的生产入口（images/__init__.py 第 21 行）
 from fc2_organizer.orchestration import (
+    OrchestrationConsumedError,
+    OrchestrationInputError,
     OrchestrationResourceLimitError,
     BatchExecutionResult,
     BatchOrchestrator,
@@ -68,6 +70,8 @@ def check_paths(source: str, library: str) -> tuple[str, str]:
         raise WorkflowError("待整理目录不能位于目标媒体库之内")
     return os.path.abspath(source), os.path.abspath(library)
 
+
+CONSUMED_TEXT = "这一轮预览已经执行过或已用于重试，不能再次执行：请重新获取元数据并预览（没有改动任何文件）"
 
 RESOURCE_LIMIT_TEXT = ("本轮条目过多或图片数据超过内存上限（P4 单批最多 2000 条、图片暂存最多 2 GiB），预览未完成、"
                        "没有改动任何文件。请在“设置”中把“每轮预览条目数”调小后重试")
@@ -132,6 +136,8 @@ class PreviewRound:
     library_root: str | None = None
     settings_key: tuple | None = None
     number_conflicts: dict[int, str] = field(default_factory=dict)  # rc3 F03：文件名含多个不同番号 → 不执行
+    companion_notes: dict[int, list[str]] = field(default_factory=dict)  # rc3 R3-08：同目录未归属 / 歧义字幕
+    consumed: bool = False               # rc3 R3-01：已交给执行器（执行或空选择）后不能再次执行
 
 
 @dataclass
@@ -142,6 +148,7 @@ class RunResult:
     path_too_long: dict[int, int] = field(default_factory=dict)
     source_dir: str | None = None
     number_conflicts: dict[int, str] = field(default_factory=dict)
+    companion_notes: dict[int, list[str]] = field(default_factory=dict)
 
 
 class OrganizerSession:
@@ -244,9 +251,15 @@ class OrganizerSession:
     async def skip_execution(self, round_: PreviewRound) -> RunResult:
         """rc3 B05：不执行任何条目（空选择），只取得一个执行结果，使失败项可以经 ``preview_retry`` 重试。
         不改动任何文件、不写执行日志；可整理的条目在结果中为“未选择”（DEFERRED，保留已准备的材料，不重新获取）。"""
-        result = await asyncio.to_thread(self._orchestrator.execute, round_.preview, selection=())
+        if round_.consumed:
+            raise WorkflowError(CONSUMED_TEXT)
+        round_.consumed = True
+        try:
+            result = await asyncio.to_thread(self._orchestrator.execute, round_.preview, selection=())
+        except (OrchestrationConsumedError, OrchestrationInputError):
+            raise WorkflowError(CONSUMED_TEXT) from None
         return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir,
-                         dict(round_.number_conflicts))
+                         dict(round_.number_conflicts), dict(round_.companion_notes))
 
     def abandon(self) -> None:
         """会话放弃之前的执行结果（重新扫描 / 预览）：它们的执行记录从此可在“核验中断的整理”中处理（rc3 EL-032）。"""
@@ -282,16 +295,29 @@ class OrganizerSession:
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
         conflicts = {}
+        notes: dict[int, list[str]] = {}
+        loose = [(path, why) for path, why in scan.unattributed] + \
+                [(path, "可能属于多个视频，未自动移动") for path in ambiguous]
+        by_dir: dict[str, list[str]] = {}
+        for path, why in loose:
+            by_dir.setdefault(os.path.normcase(os.path.dirname(path)), []).append(f"{os.path.basename(path)}（{why}）")
         for item in preview.items:
             if item.state is PreviewState.READY:
                 numbers = distinct_numbers(os.path.basename(item.source_path))
                 if len(numbers) > 1:
                     conflicts[item.index] = "、".join(numbers)
+            here = by_dir.get(os.path.normcase(os.path.dirname(item.source_path)), [])
+            stem = os.path.splitext(os.path.basename(item.source_path))[0].lower()
+            mine = [entry for entry in here if entry.lower().startswith(stem + ".")]   # entry = 文件名（原因）
+            if mine:
+                notes[item.index] = mine
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
-                            None, self.library_root, settings_key(self.settings), conflicts)
+                            None, self.library_root, settings_key(self.settings), conflicts, notes)
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
+        if round_.consumed:
+            raise WorkflowError(CONSUMED_TEXT)
         preview = round_.preview
         excluded = set(round_.path_too_long) | set(round_.number_conflicts)
         if excluded:
@@ -333,16 +359,22 @@ class OrganizerSession:
             self._cancel = token
             if self._stop_requested:     # G2D2-03：在令牌建立之前收到的停止请求不丢失
                 token.cancel()
+            round_.consumed = True
             try:
-                result = await _shielded(token, self._orchestrator.execute, preview, selection=selection,
-                                         cancel=token)
+                try:
+                    result = await _shielded(token, self._orchestrator.execute, preview, selection=selection,
+                                             cancel=token)
+                except (OrchestrationConsumedError, OrchestrationInputError) as exc:
+                    # P4 在开始任何文件操作之前拒绝了这一轮预览：日志如实结束（不是“中断”），给出可读原因
+                    journal.finish({"aborted_before_start": type(exc).__name__})
+                    raise WorkflowError(CONSUMED_TEXT) from None
                 # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
                 outcomes = await _shielded(token, self._move_companions, result, round_)
             finally:
                 self._cancel = None
                 self._stop_requested = False
             run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
-                            dict(round_.number_conflicts))
+                            dict(round_.number_conflicts), dict(round_.companion_notes))
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
@@ -413,7 +445,8 @@ class OrganizerSession:
         outcomes = [o for o in previous.companion_outcomes if o.plan.item_index not in retried] + retry.companion_outcomes
         return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long},
                          previous.source_dir or retry.source_dir,
-                         {**previous.number_conflicts, **retry.number_conflicts})
+                         {**previous.number_conflicts, **retry.number_conflicts},
+                         {**previous.companion_notes, **retry.companion_notes})
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):

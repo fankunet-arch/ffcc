@@ -23,12 +23,17 @@ class BusyError(RuntimeError):
 
 
 def lock_directory() -> Path:
+    """锁目录：每个 Windows 用户固定一个位置（%LOCALAPPDATA%\\FFCC-locks），不随 TEMP / FFCC_HOME 变化（R3-03）。"""
     override = os.environ.get("FFCC_LOCK_DIR")   # 仅测试用
-    return Path(override) if override else Path(tempfile.gettempdir()) / "ffcc-locks"
+    if override:
+        return Path(override)
+    local = os.environ.get("LOCALAPPDATA")
+    return Path(local) / "FFCC-locks" if local else Path(tempfile.gettempdir()) / "ffcc-locks"
 
 
 def _lock_path(directory: str) -> Path:
-    key = os.path.normcase(os.path.abspath(directory))
+    # R3-03：按真实路径（解析 junction / 符号链接 / subst 之前的别名）计算，同一目录的不同写法得到同一把锁
+    key = os.path.normcase(os.path.realpath(os.path.abspath(directory)))
     return lock_directory() / (hashlib.sha256(key.encode("utf-8", "surrogatepass")).hexdigest()[:32] + ".lock")
 
 

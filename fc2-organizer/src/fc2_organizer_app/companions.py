@@ -99,7 +99,17 @@ COMPETING_VIDEO_EXTENSIONS = frozenset({
     ".m2ts", ".mts", ".3gp", ".f4v", ".vob", ".divx", ".asf", ".ogv", ".m2v", ".mpe", ".iso"})
 MAX_TAG_TOKENS = 4
 # rc3（EL-030）：字幕名中视频主名与扩展名之间的部分只接受这些简单、可验证的标记；其它一律不归属并报告原因。
-_LANGUAGE_TOKEN = re.compile(r"[a-z]{2,3}(?:[-_][a-z0-9]{2,8}){0,2}", re.IGNORECASE)
+_LANGUAGE_TOKEN = re.compile(r"([a-z]{2,3})(?:[-_][a-z0-9]{2,8}){0,2}", re.IGNORECASE)
+# R3-10：主语言部分必须是 ISO 639-1 两字母代码或常见的三字母字幕语言代码（不是“任意 2–3 个字母”）
+_ISO_639_1 = frozenset("""aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz
+ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv
+ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn
+no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg
+th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu""".split())
+_ISO_639_3 = frozenset({"chs", "cht", "chi", "zho", "cmn", "yue", "eng", "jpn", "kor", "spa", "fre", "fra", "ger", "deu",
+                        "ita", "por", "rus", "tha", "vie", "ind", "may", "msa", "ara", "hin", "tur", "pol", "dut", "nld",
+                        "swe", "nor", "dan", "fin", "gre", "ell", "heb", "hun", "cze", "ces", "ukr", "rum", "ron", "sc",
+                        "tc", "gb", "big5"})
 _FLAG_TOKENS = frozenset({"forced", "sdh", "cc", "hi", "default", "full", "signs", "songs", "commentary"})
 _CJK_TOKENS = frozenset({
     "简体", "繁体", "简中", "繁中", "简繁", "中文", "中字", "中英", "中日", "双语", "简日", "繁日", "简英", "繁英", "日文", "日语",
@@ -121,7 +131,9 @@ def _tag_ok(middle: str) -> bool:
     for token in tokens:
         if token.lower() in _FLAG_TOKENS or token in _CJK_TOKENS or (token.isdigit() and len(token) <= 2):
             continue
-        if not _LANGUAGE_TOKEN.fullmatch(token):
+        match = _LANGUAGE_TOKEN.fullmatch(token)
+        primary = match.group(1).lower() if match else ""
+        if not match or (primary not in _ISO_639_1 and primary not in _ISO_639_3):
             return False
     return True
 

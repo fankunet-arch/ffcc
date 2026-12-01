@@ -247,8 +247,8 @@ async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
             if remaining or window_no > 1:
                 print(f"\n==== 第 {window_no} 批：本批 {len(window)} 个；之后还有 {remaining} 个（每批最多 {size} 个）====")
             code = await _one_window(args, home, session, discovery, window, source, library, execute=execute)
-            if code is None:      # 用户取消：不再处理后续批次
-                return 0
+            if code is None:      # 用户取消：不再处理后续批次（R3-13：保留之前批次的失败码）
+                return 2 if 2 in codes else 0
             codes.append(code)
             if not remaining:
                 break
@@ -353,9 +353,16 @@ async def _rescrape(args, home: Path) -> int:
     try:
         if bundle.preflight is not None:
             await bundle.preflight()
+        lock_root = root
+        library = settings.library_root
+        if library and os.path.isdir(library):
+            lib_key = os.path.normcase(os.path.realpath(library))
+            root_key = os.path.normcase(os.path.realpath(root))
+            if root_key == lib_key or root_key.startswith(lib_key.rstrip(os.sep) + os.sep):
+                lock_root = library     # R3-03：处理媒体库中的子目录时锁整个媒体库（与整理互斥）
         outcomes = await rescrape(scan.entries, engine=bundle.engine, image_client=client, mode=args.mode,
                                   selected=selected, max_in_flight=settings.max_in_flight_items, stop=stop,
-                                  progress=progress, library_root=root)
+                                  progress=progress, library_root=lock_root)
     finally:
         await bundle.aclose()
         await client.aclose()

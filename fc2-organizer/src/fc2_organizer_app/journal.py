@@ -422,8 +422,26 @@ def _source_unchanged(recorded: dict | None, path: str, size) -> bool:
     return current is not None and current["size"] == size
 
 
+def _locked(path: Path, action):
+    """R3-04：恢复动作与整理 / 重刮互斥（锁住记录中的媒体库）；另一个进程正在写入时不做任何操作。"""
+    from fc2_organizer_app.locks import BusyError, directory_lock
+    try:
+        library = load_run(path).get("library_root") or ""
+    except (OSError, ValueError):
+        library = ""
+    try:
+        with directory_lock(library if isinstance(library, str) else "", purpose="写入"):
+            return action(path)
+    except BusyError:
+        return [(str(path), "另一个 FC2 Organizer 窗口或命令正在写入该媒体库，未做任何操作；请等它结束后再试")]
+
+
 def finish_companions(path: Path) -> list[tuple[str, str]]:
     """对“影片已入库、字幕仍在源处、目标不存在”的字幕，用整理时相同的不覆盖传输原语移动。返回 [(字幕源, 结果)]。"""
+    return _locked(path, _finish_companions)
+
+
+def _finish_companions(path: Path) -> list[tuple[str, str]]:
     from fc2_organizer_app.companions import move_companion, plan_companions
 
     results = []
@@ -466,6 +484,10 @@ def _directory_where_recorded(entry: dict) -> str | None:
 
 def clean_incomplete(path: Path) -> list[tuple[str, str]]:
     """只处理 DIRECTORY_ONLY 条目：删除目录中本软件的临时文件；目录变空则删除。返回 [(目录, 结果)]。"""
+    return _locked(path, _clean_incomplete)
+
+
+def _clean_incomplete(path: Path) -> list[tuple[str, str]]:
     results = []
     if run_is_active(path):
         return [(str(path), _refusal(path))]
