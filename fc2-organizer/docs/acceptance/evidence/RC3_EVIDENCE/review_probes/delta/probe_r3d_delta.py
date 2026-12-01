@@ -49,6 +49,10 @@ def _holder(directory):
 @pytest.fixture(autouse=True)
 def _lockdir(tmp_path, monkeypatch):
     monkeypatch.setenv("FFCC_LOCK_DIR", str(tmp_path / "locks"))
+    # 在主线程回收上一个用例遗留的 Tk 对象（失败用例的回溯会保留其局部变量）。否则它们可能在本用例的工作线程中被
+    # 回收：Variable.__del__ 调用已销毁的解释器 → 工作线程阻塞 → “GUI task did not finish in time”（纯测试夹具问题）
+    import gc
+    gc.collect()
 
 
 def _fail_then_ok(film):
@@ -126,6 +130,7 @@ def test_d3_reopened_settings_dialog_starts_a_second_test(tmp_path, monkeypatch)
         return SourceTestResult(source_id, "ok", "success", time.time(), 1000.0)
 
     monkeypatch.setattr(gui, "run_source_test", slow_test)
+    second = None
     try:
         first = gui.SettingsDialog(app)
         first.test(["fc2db_net"])
@@ -139,8 +144,9 @@ def test_d3_reopened_settings_dialog_starts_a_second_test(tmp_path, monkeypatch)
             time.sleep(0.01)
         print("requests:", len(calls))
         assert len(calls) == 2
-        second.top.destroy()
     finally:
+        if second is not None:            # 失败路径也销毁对话框（否则其 Tk 变量会在后续用例的工作线程中被回收，
+            second.top.destroy()          # 而所属解释器已销毁 → 测试进程挂起；纯测试夹具问题）
         close(root, app)
 
 

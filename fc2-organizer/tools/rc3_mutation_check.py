@@ -140,6 +140,15 @@ MUTATIONS = [
      '    return {commit for commit in commits if (name, commit) not in AUTHORIZED_TEST_CHANGES}',
      '    return {commit for commit in commits if commit not in {c for _n, c in AUTHORIZED_TEST_CHANGES}}',
      'tests/amane_batch/test_amane_batch_scope_gate.py::test_r3d_06_an_authorised_commit_is_valid_only_for_its_own_file'),
+    # ---- rc3 确认复核（R3D2-02）
+    ('M30', 'R3D2-02 测试结果显示在最近打开的对话框', 'src/fc2_organizer_app/gui.py',
+     '            dialog = getattr(self.app, "settings_dialog", None) or self',
+     '            dialog = self',
+     'tests/app_rc3/test_rc3_delta_fixes.py::test_r3d2_02_a_reopened_settings_dialog_shows_the_running_test_and_its_result'),
+    ('M31', 'R3D2-02 重开对话框显示测试进行中', 'src/fc2_organizer_app/gui.py',
+     '            result = tk.StringVar(value="测试中……" if source.source_id in app.source_testing      # R3D2-02',
+     '            result = tk.StringVar(value="测试中……" if False      # R3D2-02',
+     'tests/app_rc3/test_rc3_delta_fixes.py::test_r3d2_02_a_reopened_settings_dialog_shows_the_running_test_and_its_result'),
 ]
 
 

@@ -138,6 +138,7 @@ class OrganizerApp:
         self.sampler: _RemovalSampler | None = None
         self.started_at = 0.0
         self.source_testing: set[str] = set()   # R3D-03：正在进行的来源测试（跨“设置”对话框实例）
+        self.settings_dialog = None              # R3D2-02：最近打开的“设置”对话框（测试结果显示在这里）
         self.job = None               # rc3 G02：大目录分轮处理的任务状态（源 / 媒体库 / 已预览的源文件 / 剩余数）
         self._build()
         self.root.after(100, self._drain)
@@ -1074,13 +1075,15 @@ class SettingsDialog:
         for index, source in enumerate(s.sources):
             enabled = tk.BooleanVar(value=source.enabled)
             url = tk.StringVar(value=source.base_url or "")
-            result = tk.StringVar(value=self._result_text(tests.get(source.source_id)))
+            result = tk.StringVar(value="测试中……" if source.source_id in app.source_testing      # R3D2-02
+                                  else self._result_text(tests.get(source.source_id)))
             ttk.Checkbutton(box, text=source.source_id, variable=enabled, width=11).grid(row=index, column=0, sticky="w")
             ttk.Entry(box, textvariable=url, width=34).grid(row=index, column=1, sticky="w", padx=4)
             ttk.Button(box, text="恢复默认", command=lambda v=url: v.set("")).grid(row=index, column=2, padx=2)
             ttk.Button(box, text="测试", command=lambda i=source.source_id: self.test([i])).grid(row=index, column=3, padx=2)
             ttk.Label(box, textvariable=result, style="Muted.TLabel", width=46).grid(row=index, column=4, sticky="w")
             self.source_rows[source.source_id] = (enabled, url, result)
+        app.settings_dialog = self
         ttk.Label(box, text="地址留空 = 默认地址（" + "、".join(f"{k} {default_source_url(k)}" for k in self.source_rows)
                             + "）", style="Muted.TLabel").grid(row=len(s.sources), column=0, columnspan=5, sticky="w")
         ttk.Button(box, text="测试全部已启用来源", command=self.test_enabled).grid(row=len(s.sources) + 1, column=0,
@@ -1167,9 +1170,10 @@ class SettingsDialog:
             text = self._result_text(result)
         except Exception as exc:   # noqa: BLE001
             text = f"测试未能完成（{type(exc).__name__}）"
-        try:
-            self.source_rows[source_id][2].set(text)
-        except tk.TclError:
+        try:   # R3D2-02：显示在最近打开的对话框里（测试进行中关闭再打开时也有反馈）
+            dialog = getattr(self.app, "settings_dialog", None) or self
+            dialog.source_rows[source_id][2].set(text)
+        except (tk.TclError, KeyError):
             pass   # 对话框已关闭
 
     def save(self) -> None:

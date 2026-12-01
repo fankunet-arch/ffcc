@@ -138,3 +138,35 @@ def test_r3d_05_an_input_refusal_is_not_reported_as_an_already_executed_round(tm
     message = lab.run(scenario())
     assert message != CONSUMED_TEXT and "拒绝" in message and "没有改动任何文件" in message
     assert (lab.src / "FC2-PPV-2300031.mp4").exists()
+
+
+# ---------------------------------------------------------------- R3D2-02（确认复核）
+
+def test_r3d2_02_a_reopened_settings_dialog_shows_the_running_test_and_its_result(tmp_path, monkeypatch):
+    lab = Lab(tmp_path, [success_film("a", "FC2-PPV-2300041.mp4", "FC2-2300041")])
+    gui, root, app, _dialogs = make_app(monkeypatch, lab)
+
+    async def slow(settings, source_id, **kw):
+        from fc2_organizer_app.engines import SourceTestResult
+        await asyncio.sleep(0.5)
+        return SourceTestResult(source_id, "ok", "success", time.time(), 500.0)
+
+    monkeypatch.setattr(gui, "run_source_test", slow)
+    second = None
+    try:
+        first = gui.SettingsDialog(app)
+        first.test(["av123"])
+        first.top.destroy()
+        second = gui.SettingsDialog(app)
+        label = second.source_rows["av123"][2]
+        assert label.get() == "测试中……"
+        deadline = time.monotonic() + 5
+        while app.source_testing and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.02)
+        assert label.get() == second._result_text(gui.load_source_tests(lab.home)["av123"])
+        assert label.get() != second._result_text(None)
+    finally:
+        if second is not None:
+            second.top.destroy()
+        close(root, app)

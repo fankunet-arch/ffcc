@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import gc
 import time
 
 import httpx
@@ -47,6 +48,9 @@ def install_lab_session(monkeypatch, gui, lab, *, fail_preflight: dict | None = 
 
 
 def make_app(monkeypatch, lab):
+    # R3D2-01：先在主线程回收上一个用例留下的 Tk 对象（失败用例的回溯会保留它们），
+    # 否则它们可能在下一个用例的工作线程中被回收、调用已销毁的解释器而卡住该线程
+    gc.collect()
     tkinter = pytest.importorskip("tkinter")
     from fc2_organizer_app import gui
     try:
