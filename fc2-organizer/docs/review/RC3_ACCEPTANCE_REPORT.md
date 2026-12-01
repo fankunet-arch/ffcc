@@ -69,8 +69,51 @@
 
 ## 5. 回归、审核、构建与安装（最终值）
 
-（本节在最终提交上填写，见下方。）
+### 5.1 全量回归（干净独立检出，运行期间不改动工作区；`-p no:cacheprovider`）
+
+| 提交 | 模式 | 结果 | 说明 |
+|---|---|---|---|
+| `f4b1524`（rc2 基线） | UTF-8 | 9175 passed / 41 skipped / **1 failed** | 与 rc2 记录一致；失败为 EL-021 ①（历史遗留） |
+| `90f7392`（审核前） | UTF-8 / 普通 | 9240 passed / 41 skipped / 3 failed | P6 范围门不认识 rc3 授权面 → EL-052 |
+| `b3671d0`（独立审核修复） | UTF-8 / 普通 | 9268 passed / 41 skipped / 0 failed（两种模式相同） | |
+| `539db18`（增量复核修复） | UTF-8 | 9274 passed / 41 skipped / 0 failed | 普通模式结果见构建后核验 |
+| 构建提交 | UTF-8 / 普通 | 见 `RC3_POST_BUILD_VERIFICATION.md`（构建后在同一提交上运行，不在发布包内） | |
+
+41 个 skipped 与 rc2 相同（平台 / 环境条件跳过，无 xfail；EL-021 修复没有使用 skip / xfail，也没有删除断言）。
+
+### 5.2 红孪生（安全门禁与新增判断的有效性）
+
+`tools/rc3_mutation_check.py`：M01–M31 共 31 个，**31/31 有效**（正确代码通过、植入缺陷后对应测试失败）；证据 `RC3_EVIDENCE/RC3_RED_TWINS.jsonl`。
+审核者另行植错：首轮 12 个（11 个变红，X10 为纵深防御、正常布局触发不到）；确认复核 3 个反向变异，全部被抓到。
+
+### 5.3 独立审核（同一独立审核代理，三轮；只读，不联网，不改开发者工作区）
+
+| 轮次 | 审核对象 | 结论 | 发现 | 处置 |
+|---|---|---|---|---|
+| 完整审核 `RC3_INDEPENDENT_REVIEW.md` | `929a713` | PASS WITH CONDITIONS | 0 P0 / 0 P1 / 2 P2 / 11 P3（R3-01..13） | `b3671d0` 修复（EL-053） |
+| 增量复核 `RC3_INDEPENDENT_REVIEW_DELTA.md` | `b3671d0` | PASS WITH CONDITIONS | 11 项关闭、2 项部分关闭；新 6 个 P3（R3D-01..06） | `539db18`：R3D-01/03/04/05/06 修复；R3D-02 为已知残余（文档）；EL-052 扩展列为 OD-13（EL-054） |
+| 确认复核 `RC3_INDEPENDENT_REVIEW_DELTA2.md` | `539db18` | **PASS** | 新 2 个 P3（R3D2-01 测试夹具、R3D2-02 对话框反馈） | `f2a4fd3` 修复，测试 + 红孪生 M30 / M31（EL-055）；这两项 P3（一项仅测试夹具、一项界面文字，均不涉及文件安全）**未再送独立复核** |
+
+审核者的探针与原始输出随版本收录于 `RC3_EVIDENCE/review_probes/`（含 `delta/`、`delta2/`）；首轮 13 个缺陷探针在修复后全部失败（缺陷消失），10 个安全确认探针仍通过。
+
+### 5.4 构建、完整性与安装
+
+构建器 `tools/build_v1_release.py`（干净工作树、CPython 3.14.10 随附运行时；不覆盖 rc2 目录）。发布包 SHA-256、文件数、指纹核对、
+SHA256SUMS 核对，以及安装循环（全新安装 / **真实 rc2 发布物 → rc3 升级** / 卸载，`RC3_INSTALL_CYCLE.jsonl`）均在构建之后产生，
+记录在 `RC3_POST_BUILD_VERIFICATION.md`（仓库内，构建提交之后的证据提交；不在发布包内，避免“包内记录包自身哈希”的循环）。
+
+### 5.5 截图
+
+`RC3_EVIDENCE/screenshots/`：在构建前代码上实际运行的 `OrganizerApp` 窗口（标题 `FC2 Organizer 1.0.0rc3`），合成媒体文件 + 脚本化来源，
+不联网、不碰真实媒体库：扫描、预览、整理结果（含部分成功 / 失败 / 阻塞 / 未识别）、批量重刮扫描与结果、设置 / 来源管理。说明见 `SCREENSHOTS.json`。
 
 ## 6. 状态判定
 
-（本节在独立审核与最终回归完成后填写。）
+**技术状态：READY-FOR-OWNER-VALIDATION**（以构建后核验全部通过为前提，见 `RC3_POST_BUILD_VERIFICATION.md`）。
+
+* 不是正式 V1.0 Release。**F25（Owner 生产试用 / OD-6）未执行，不标记为 PASS。**
+* 待 Owner 签署 / 确认（未自动视为已解决或已接受）：OD-1、OD-10（Amane 模式凭据局限；token 已改为 DPAPI 加密保存，**不因此视为已解决**）、
+  OD-9（设计变更签署）、OD-11（本软件许可证）、OD-13（P6 范围门 rc3 扩展）、OD-12（覆盖既有附属文件能力，rc3 未启用）、
+  OD-2 / 3 / 4 / 5 / 7（建议值见 `V1_OWNER_DECISIONS.md`）；OD-8 已按 rc3 合同 F01 以 test-only 方式执行。
+* 已知残余（未经 Owner 接受，**不是** ACCEPTED-LIMITATION）：R3D-02 多实例锁不判断上级目录（用户手册已说明）；第 4 节 F05 中 NOT_RUN / BLOCKED / UNVERIFIED 各项。
+* 如构建后核验任何一项失败，本判定改为 PARTIAL，并在 `RC3_POST_BUILD_VERIFICATION.md` 中如实记录。
