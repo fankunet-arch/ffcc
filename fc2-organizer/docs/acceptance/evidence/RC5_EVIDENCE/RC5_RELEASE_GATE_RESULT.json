@@ -1,0 +1,229 @@
+{
+ "tool": "rc4_release_gate",
+ "release": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\FFCC-V1.0-Release",
+ "package": "FFCC-1.0.0rc5-win-x64.zip",
+ "package_sha256": "b483afc92a56de159ca78c8ad0ff694fa8b4bd4d2c4a3320649b4588bf3b6bd9",
+ "build_info_package_sha256": "b483afc92a56de159ca78c8ad0ff694fa8b4bd4d2c4a3320649b4588bf3b6bd9",
+ "commit": "cf9035051f3364a6b052dc46866c98c3e8f897d2",
+ "version": "1.0.0rc5",
+ "started": "2026-12-01 20:12:00",
+ "seconds": 40.8,
+ "gates": [
+  {
+   "id": "G1",
+   "title": "发布目录 = SHA256SUMS（无清单外文件）",
+   "verdict": "PASS",
+   "entries": 107,
+   "mismatching": [],
+   "unlisted": [],
+   "missing": [],
+   "consistent": true
+  },
+  {
+   "id": "G2",
+   "title": "历史发布目录未被改动",
+   "verdict": "PASS",
+   "history": {
+    "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc2\\FFCC-V1.0-Release": {
+     "entries": 50,
+     "mismatching": [],
+     "unlisted": [],
+     "missing": [],
+     "consistent": true
+    },
+    "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc3\\FFCC-V1.0-Release": {
+     "entries": 87,
+     "mismatching": [],
+     "unlisted": [
+      "docs.zip"
+     ],
+     "missing": [],
+     "consistent": false
+    },
+    "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc4\\FFCC-V1.0-Release": {
+     "entries": 101,
+     "mismatching": [],
+     "unlisted": [],
+     "missing": [],
+     "consistent": true
+    }
+   }
+  },
+  {
+   "id": "G3",
+   "title": "从发布包安装",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 14.3,
+   "version": {
+    "product": "FC2 Organizer",
+    "version": "1.0.0rc5",
+    "label": "1.0.0rc5",
+    "commit": "cf9035051f3364a6b052dc46866c98c3e8f897d2",
+    "dirty": false,
+    "python": "3.14.10",
+    "dependencies": {
+     "anyio": "4.15.1",
+     "certifi": "2026.11.20",
+     "h11": "0.16.0",
+     "httpcore": "1.0.9",
+     "httpx": "0.27.2",
+     "idna": "3.20",
+     "pillow": "12.3.0",
+     "sniffio": "1.3.1",
+     "typing_extensions": "4.16.0"
+    }
+   }
+  },
+  {
+   "id": "G4",
+   "title": "安装版运行时与开发环境隔离",
+   "verdict": "PASS",
+   "dev_site_packages": "C:\\Claude\\Projects\\UserProjects\\ffcc-c2-work\\venv-ffcc-dev\\Lib\\site-packages",
+   "plain": {
+    "exit": 0,
+    "sys_path_inside_install": true,
+    "modules_from_install": true,
+    "path": [
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\runtime\\Lib",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\runtime\\DLLs",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\app"
+    ],
+    "PIL": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\PIL\\__init__.py",
+    "httpx": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\httpx\\__init__.py",
+    "typing_extensions": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\typing_extensions.py",
+    "app": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\app\\fc2_organizer_app\\__init__.py"
+   },
+   "pythonpath_points_at_dev_env": {
+    "exit": 0,
+    "sys_path_inside_install": true,
+    "modules_from_install": true,
+    "path": [
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\runtime\\Lib",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\runtime\\DLLs",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\app"
+    ],
+    "PIL": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\PIL\\__init__.py",
+    "httpx": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\httpx\\__init__.py",
+    "typing_extensions": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\vendor\\typing_extensions.py",
+    "app": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\app\\fc2_organizer_app\\__init__.py"
+   }
+  },
+  {
+   "id": "G5",
+   "title": "安装版自检（依赖 / 导入 / 本机 HTTP / 图片 / 真实联网）",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 12.72,
+   "checks": {
+    "runtime": [
+     "PASS",
+     "Python 3.14.10；C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc5\\verification\\gate\\install\\current\\runtime\\python.exe"
+    ],
+    "dependencies": [
+     "PASS",
+     "9 个分发包、294 个文件（根依赖：httpx, pillow）"
+    ],
+    "imports": [
+     "PASS",
+     "导入 221 个模块；可选依赖缺失（允许）9 个"
+    ],
+    "local_http": [
+     "PASS",
+     "本机临时 HTTP 服务：元数据页面 + PNG / WebP 图片"
+    ],
+    "network": [
+     "PASS",
+     "真实联网正常：可用来源 fc2db_net"
+    ]
+   },
+   "warnings": []
+  },
+  {
+   "id": "G6",
+   "title": "安装版命令行：真实联网取元数据并整理合成文件，核对最终产物",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 4.93,
+   "products": {
+    "FC2-1097500": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {},
+     "images_all_jpeg": true
+    },
+    "FC2-5012681": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "thumb.jpg": "JPEG 600 600"
+     },
+     "images_all_jpeg": true
+    },
+    "FC2-4918854-cd1": {
+     "media_moved_intact": true,
+     "no_plain_media": true
+    },
+    "FC2-4918854": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "thumb.jpg": "JPEG 276 276"
+     },
+     "images_all_jpeg": true
+    },
+    "FC2-4918854-cd2": {
+     "media_moved_intact": true,
+     "no_plain_media": true
+    },
+    "FC2-4918854-cd3": {
+     "media_moved_intact": true,
+     "no_plain_media": true
+    }
+   },
+   "gaps_reported": [
+    "资料缺口：多分段作品：共 3 段，整理为 FC2-4918854-cd1.mp4 … FC2-4918854-cd3.mp4；来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：多分段作品：3 / 3 段已入库；来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart"
+   ],
+   "downloaded_images_recorded_then_deleted": [
+    {
+     "file": "FC2-5012681/thumb.jpg",
+     "bytes": 138754,
+     "sha256": "0e36059f1f561d1f702b1bce1fdc912d492f444a8e792bd373ff02459f6a7ba5",
+     "decoded": "JPEG 600 600"
+    },
+    {
+     "file": "FC2-4918854/thumb.jpg",
+     "bytes": 23365,
+     "sha256": "e53e83a02ac8067f3431cd0841b938bc2fbd6fca1c16be5478563024af1b5b7e",
+     "decoded": "JPEG 276 276"
+    }
+   ]
+  },
+  {
+   "id": "G7",
+   "title": "反向对照：缺 typing_extensions 的安装副本被自检拒绝（EL-057 红孪生）",
+   "verdict": "PASS",
+   "exit": 1,
+   "failed_checks": [
+    "dependencies",
+    "imports",
+    "local_http"
+   ]
+  },
+  {
+   "id": "G8",
+   "title": "来源不可达时判为外部问题，本机 HTTP 仍通过（与程序缺陷分别判定）",
+   "verdict": "PASS",
+   "network": "无法连接任何来源网站（本机网络 / 防火墙 / 来源不可达；本机 HTTP 自检结果见 local_http）",
+   "local_http": "PASS"
+  }
+ ],
+ "ok": true
+}

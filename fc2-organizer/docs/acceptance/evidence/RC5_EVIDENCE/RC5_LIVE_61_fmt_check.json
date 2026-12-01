@@ -1,0 +1,56 @@
+{
+ "items": [
+  {
+   "file": "hhd800.com@FC2PPV-5012681-1.mp4",
+   "number": "FC2-5012681",
+   "expected": "blocked_segment_suffix",
+   "ok": true,
+   "reason": "文件名在番号后带有分段 / 序号后缀「-1」，可能只是多分段作品中的一段或重复副本，无法确定是否为完整作品：本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）"
+  },
+  {
+   "file": "2048论坛@FC2PPV-4699133-1.mp4",
+   "number": "FC2-4699133",
+   "expected": "organize_multipart",
+   "ok": true,
+   "target": "FC2-4699133\\FC2-4699133-cd1.mp4",
+   "row_status": "SUCCESS"
+  },
+  {
+   "file": "2048论坛@FC2PPV-4699133-2.mp4",
+   "number": "FC2-4699133",
+   "expected": "organize_multipart",
+   "ok": true,
+   "target": "FC2-4699133\\FC2-4699133-cd2.mp4",
+   "row_status": null
+  },
+  {
+   "file": "[456k.me]@FC2PPV-5009482-3.mkv",
+   "number": "FC2-5009482",
+   "expected": "blocked_segment_suffix",
+   "ok": true,
+   "reason": "文件名在番号后带有分段 / 序号后缀「-3」，可能只是多分段作品中的一段或重复副本，无法确定是否为完整作品：本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）"
+  },
+  {
+   "file": "www.98T.la@FC2PPV-1713543-1.mp4",
+   "number": "FC2-1713543",
+   "expected": "blocked_segment_suffix",
+   "ok": true,
+   "reason": "文件名在番号后带有分段 / 序号后缀「-1」，可能只是多分段作品中的一段或重复副本，无法确定是否为完整作品：本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）"
+  },
+  {
+   "file": "bbs2048.org@FC2PPV-2733270-2.mp4",
+   "number": "FC2-2733270",
+   "expected": "blocked_segment_suffix",
+   "ok": true,
+   "reason": "文件名在番号后带有分段 / 序号后缀「-2」，可能只是多分段作品中的一段或重复副本，无法确定是否为完整作品：本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）"
+  },
+  {
+   "file": "hhd800.com@video.mp4",
+   "number": null,
+   "expected": "unrecognized",
+   "ok": true
+  }
+ ],
+ "all_ok": true,
+ "source_files_lost": []
+}

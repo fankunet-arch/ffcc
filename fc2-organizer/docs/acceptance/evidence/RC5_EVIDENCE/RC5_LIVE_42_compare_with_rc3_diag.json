@@ -1,0 +1,254 @@
+{
+ "per_sample": [
+  {
+   "id": "V01",
+   "number": "FC2-1097500",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "title_equal_to_rc3_diag": false,
+   "rc4_title_source": "av123",
+   "rc3_title_source": "javdb"
+  },
+  {
+   "id": "V02",
+   "number": "FC2-1713543",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V03",
+   "number": "FC2-1858921",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V04",
+   "number": "FC2-2086710",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V05",
+   "number": "FC2-2733270",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V06",
+   "number": "FC2-3078940",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "ppvdatabank",
+   "rc3_title_source": "javdb"
+  },
+  {
+   "id": "V07",
+   "number": "FC2-4134556",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；部分图片候选下载失败（已改用其它候选）：thumb",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V08",
+   "number": "FC2-4493606",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "FAILED",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+   "rc3_diag_gaps": "",
+   "title_equal_to_rc3_diag": false,
+   "rc4_title_source": "javarchive",
+   "rc3_title_source": null
+  },
+  {
+   "id": "V09",
+   "number": "FC2-4699133",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V10",
+   "number": "FC2-4972767",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V11",
+   "number": "FC2-5000434",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V12",
+   "number": "FC2-5004730",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V13",
+   "number": "FC2-5006406",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V14",
+   "number": "FC2-5007068",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V15",
+   "number": "FC2-5007686",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V16",
+   "number": "FC2-5008160",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V17",
+   "number": "FC2-5009482",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V18",
+   "number": "FC2-5010420",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net,ppvdatabank",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V19",
+   "number": "FC2-5011531",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "PARTIAL",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；thumb 下载失败；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  },
+  {
+   "id": "V20",
+   "number": "FC2-5012681",
+   "rc4_status": "SUCCESS",
+   "rc3_diag_status": "SUCCESS",
+   "rc4_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+   "rc3_diag_gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；部分来源失败，字段可能不全",
+   "title_equal_to_rc3_diag": true,
+   "rc4_title_source": "fc2db_net",
+   "rc3_title_source": "fc2db_net"
+  }
+ ],
+ "image_response_types": {
+  "image/webp": 14,
+  "image/jpeg": 4,
+  "image/png": 2
+ },
+ "image_hosts": {
+  "img.fc2db.net": 19,
+  "ppvdatabank.com": 1
+ },
+ "image_conversions": {
+  "webp_converted": 14,
+  "jpeg_passthrough": 4,
+  "png_converted": 2
+ },
+ "metadata_requests_by_host_status": {
+  "123av.com 200": 20,
+  "123av.com 404": 7,
+  "fc2db.net 200": 20,
+  "fc2db.net 404": 7,
+  "javarchive.com 200": 7,
+  "ppvdatabank.com 200": 10,
+  "ppvdatabank.com 404": 17
+ },
+ "rc3_semantic_review_keys": [
+  "method",
+  "reviewed_by",
+  "items",
+  "literal_match_ge_0_6",
+  "no_reference_title"
+ ]
+}

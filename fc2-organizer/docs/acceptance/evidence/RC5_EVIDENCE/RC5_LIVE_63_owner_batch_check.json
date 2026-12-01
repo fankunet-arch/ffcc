@@ -1,0 +1,84 @@
+{
+ "items": [
+  {
+   "file": "FC2-4825061.mp4",
+   "number": "FC2-4825061",
+   "expected": "blocked_same_number_no_suffix",
+   "ok": true,
+   "reason": "同一作品 FC2-4825061 在本批中有 2 个文件（FC2-4825061.mp4、【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4），其中 2 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）：不是完整的分段组，本条不会被整理，源文件保留。处理方法：如果它们是同一作品的几段，"
+  },
+  {
+   "file": "【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4",
+   "number": "FC2-4825061",
+   "expected": "blocked_same_number_no_suffix",
+   "ok": true,
+   "reason": "同一作品 FC2-4825061 在本批中有 2 个文件（FC2-4825061.mp4、【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4），其中 2 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）：不是完整的分段组，本条不会被整理，源文件保留。处理方法：如果它们是同一作品的几段，"
+  },
+  {
+   "file": "【U5A5.COM】-國產資源必看點-FC2PPV-_4824605.mp4",
+   "number": "FC2-4824605",
+   "expected": "organize",
+   "ok": true,
+   "row_status": "SUCCESS",
+   "gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart"
+  },
+  {
+   "file": "489155.com@FC2PPV-4916111-1.mp4",
+   "number": "FC2-4916111",
+   "expected": "organize_multipart_2",
+   "ok": true,
+   "target": "FC2-4916111\\FC2-4916111-cd1.mp4",
+   "row_status": "SUCCESS"
+  },
+  {
+   "file": "489155.com@FC2PPV-4916111-2.mp4",
+   "number": "FC2-4916111",
+   "expected": "organize_multipart_2",
+   "ok": true,
+   "target": "FC2-4916111\\FC2-4916111-cd2.mp4",
+   "row_status": null
+  },
+  {
+   "file": "FC2-4917715-cd1.mp4",
+   "number": "FC2-4917715",
+   "expected": "organize_multipart_2",
+   "ok": true,
+   "target": "FC2-4917715\\FC2-4917715-cd1.mp4",
+   "row_status": "SUCCESS"
+  },
+  {
+   "file": "FC2-4917715-cd2.mp4",
+   "number": "FC2-4917715",
+   "expected": "organize_multipart_2",
+   "ok": true,
+   "target": "FC2-4917715\\FC2-4917715-cd2.mp4",
+   "row_status": null
+  },
+  {
+   "file": "489155.com@FC2PPV-4918854-1.mp4",
+   "number": "FC2-4918854",
+   "expected": "organize_multipart_3",
+   "ok": true,
+   "target": "FC2-4918854\\FC2-4918854-cd1.mp4",
+   "row_status": "SUCCESS"
+  },
+  {
+   "file": "489155.com@FC2PPV-4918854-2.mp4",
+   "number": "FC2-4918854",
+   "expected": "organize_multipart_3",
+   "ok": true,
+   "target": "FC2-4918854\\FC2-4918854-cd2.mp4",
+   "row_status": null
+  },
+  {
+   "file": "489155.com@FC2PPV-4918854-3.mp4",
+   "number": "FC2-4918854",
+   "expected": "organize_multipart_3",
+   "ok": true,
+   "target": "FC2-4918854\\FC2-4918854-cd3.mp4",
+   "row_status": null
+  }
+ ],
+ "all_ok": true,
+ "source_files_lost": []
+}

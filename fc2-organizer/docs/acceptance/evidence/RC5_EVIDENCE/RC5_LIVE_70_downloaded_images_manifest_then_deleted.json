@@ -1,0 +1,159 @@
+{
+ "deleted": 25,
+ "by_format": {
+  "jpeg": 25
+ },
+ "remaining_image_files": [],
+ "files": [
+  {
+   "path": "work\\library\\FC2-1528279\\thumb.jpg",
+   "bytes": 30685,
+   "sha256": "6887cad93dcb78f3c3a19798ad17d8dd70a1f9e166600eeddf3c309515c40afc",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-1713543\\thumb.jpg",
+   "bytes": 57940,
+   "sha256": "47dc9b7fb5795ed17d9c95b6b9d3064316f2cbb13a8f5253b78fe7d55a24e82e",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-1858921\\thumb.jpg",
+   "bytes": 26018,
+   "sha256": "6a5c6c639dcdc0f0ec1d97a4d02280c546828c3e611c594956eb41d4d2680cf7",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-2086710\\thumb.jpg",
+   "bytes": 29947,
+   "sha256": "acb9ad7570199d8c258c17871de92f0cb0648ec558088cb0faa57ed4c63528d2",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-2733270\\thumb.jpg",
+   "bytes": 40759,
+   "sha256": "dc711f7eefc5b7f7beff141833dd27e20d0b4c2782f39d7ace8f26264fc17018",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-3078940\\thumb.jpg",
+   "bytes": 40820,
+   "sha256": "b522867e17de17afc4e1b3090ab3975e52ebf86be62aa1674a85e50433c4c728",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-4134556\\thumb.jpg",
+   "bytes": 73756,
+   "sha256": "1b60ab2677c47fa1efd43038dcc3bb6bdff05f8eb92367611c36e7ce6867d021",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-4174411\\thumb.jpg",
+   "bytes": 69037,
+   "sha256": "a7206564acc6f30d6ffdf911acec600c0a6f42f4d6f7fe0fb0af9a0692d1531d",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-4699133\\thumb.jpg",
+   "bytes": 267076,
+   "sha256": "cfd3ab6d79edb91f3782d2a2fdefd5abb5fa4f07f9d05b8b21891f65f4a9a26b",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-4972767\\thumb.jpg",
+   "bytes": 17632,
+   "sha256": "703527f55dbc1b7aff4b47a80b9205859f113d997652c89cfdd2761c012cadb1",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5000434\\thumb.jpg",
+   "bytes": 105477,
+   "sha256": "528dd085be46becc453447edffc084dfdf59350fd1e0cc4830faf51d344b450c",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5004730\\thumb.jpg",
+   "bytes": 194534,
+   "sha256": "32659423bedabc01e7ae838ecd5a576874c67447457a9ee7a6352d284a084dfa",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5006406\\thumb.jpg",
+   "bytes": 126679,
+   "sha256": "5bbd4feb161957b866066ff94d32bd26c9f427f08f781db34a3303369fcb03fe",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5007068\\thumb.jpg",
+   "bytes": 15700,
+   "sha256": "93e8e552d7ec6065a833988c8fb0b07b86f110fbfb9c39d616f74e4422a278ec",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5007686\\thumb.jpg",
+   "bytes": 186706,
+   "sha256": "d2ca4c86f1ea402d52f203ffca994e5377c3b46099bdfa41bae16900f6fd1f44",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5008160\\thumb.jpg",
+   "bytes": 115776,
+   "sha256": "8d9a540fa5bd30e56f44eb98a6e5d2fecb311b0b4b10f005d13c46e4042e93d3",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5009482\\thumb.jpg",
+   "bytes": 88706,
+   "sha256": "80aa13ba11d7addf079dce925646135c54a528174d42c2b0d8a1eafb81f67bf9",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5010420\\thumb.jpg",
+   "bytes": 161486,
+   "sha256": "6353d3b6589c66973ce9cfc134072bdf70b2bb16097d24a7f4af71399f67f9e0",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5011531\\thumb.jpg",
+   "bytes": 110037,
+   "sha256": "109d63a8d9af1d20b4f845df2b14613abd66463432c42bdf12e92a263ccba259",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\library\\FC2-5012681\\thumb.jpg",
+   "bytes": 138754,
+   "sha256": "0e36059f1f561d1f702b1bce1fdc912d492f444a8e792bd373ff02459f6a7ba5",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\fmt\\library\\FC2-4699133\\thumb.jpg",
+   "bytes": 267076,
+   "sha256": "cfd3ab6d79edb91f3782d2a2fdefd5abb5fa4f07f9d05b8b21891f65f4a9a26b",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\owner\\library\\FC2-4824605\\thumb.jpg",
+   "bytes": 31920,
+   "sha256": "d8f131e21fdbe4b404f4ef0285fe1564cf8769c954b6e376bb2df02bc8a5b3b6",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\owner\\library\\FC2-4916111\\thumb.jpg",
+   "bytes": 151171,
+   "sha256": "3b91d46617a819847efec727caa4b55ad644fb4c56f74849a49a4f9388a1818e",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\owner\\library\\FC2-4917715\\thumb.jpg",
+   "bytes": 42533,
+   "sha256": "81a07501fff5a1c5521d2477e0168096ae7fbc879ff3044e00a5fafe75ebce02",
+   "format_by_header": "jpeg"
+  },
+  {
+   "path": "work\\owner\\library\\FC2-4918854\\thumb.jpg",
+   "bytes": 23365,
+   "sha256": "e53e83a02ac8067f3431cd0841b938bc2fbd6fca1c16be5478563024af1b5b7e",
+   "format_by_header": "jpeg"
+  }
+ ]
+}

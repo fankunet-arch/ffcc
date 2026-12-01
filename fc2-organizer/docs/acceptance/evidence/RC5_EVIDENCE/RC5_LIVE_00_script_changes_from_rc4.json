@@ -1,0 +1,137 @@
+{
+ "build_fmt_samples.py": {
+  "rc4_sha256": "4c43bbe5b4f5ddaedef5731cd40a7cb7964680b2f1a50e6b4e6fc612caae390f",
+  "rc5_sha256": "c91bbdd30406eba38e07133d595135e741fe8375ef991a901059838978e5003c",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-4699133\", \"blocked_number_conflict\", \"分段 1（同目录有分段 2）\"",
+    "to": "\"FC2-4699133\", \"organize_multipart\", \"分段 1（同目录有分段 2）：rc5 起整理为 -cd1\"",
+    "occurrences": 1
+   },
+   {
+    "from": "\"FC2-4699133\", \"blocked_number_conflict\", \"分段 2\"",
+    "to": "\"FC2-4699133\", \"organize_multipart\", \"分段 2：rc5 起整理为 -cd2\"",
+    "occurrences": 1
+   }
+  ]
+ },
+ "build_samples.py": {
+  "rc4_sha256": "f0a92ab0966452e84e7b7e2e174f346bed4eacdd70639c43a8944db076cf8165",
+  "rc5_sha256": "cc098d263edb3fc8eb74680f24128f71b8d8751af3d60c71cb4933dd6d282064",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "cleanup_images.py": {
+  "rc4_sha256": "b131814e1f23e371c3088f742cc028190f020866e57d631eb8298d786d3e87d4",
+  "rc5_sha256": "63bb41362543184df625a50841ce5b5813a297ded6f7e6845f71d3e85833857c",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "compare_rc3.py": {
+  "rc4_sha256": "24f666a9f051997c9e8096fede8049786375b7e841428e6af4ba0df738dda995",
+  "rc5_sha256": "abda4a6de28823904c872b384c913a4b68959f06cd31db09c2f72dab6abf8808",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "fmt_check.py": {
+  "rc4_sha256": "6de9e39091cfb98b9e6dab595dbf3bde3f960c9b912ac3f411f409b8b4cbd387",
+  "rc5_sha256": "1b94ba7995d9f8f15d8731468444fba2632fcbd92402c68f0e869b1b0f371b77",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "gui_live_driver.py": {
+  "rc4_sha256": "137ba0e6b482677febc883d888b5bf9093b628e1cda792f6b637b54aacff682d",
+  "rc5_sha256": "94107d8e732853dd053afae95c9faca14fc15a979123e8fe54b932d379048cff",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "\"\"\"FFCC 1.0.0rc4 live test driver",
+    "to": "\"\"\"FFCC 1.0.0rc5 live test driver",
+    "occurrences": 1
+   }
+  ]
+ },
+ "launcher_smoke.py": {
+  "rc4_sha256": "e4d19a9513fac87b44dd9e5973bc532a518f4f211186edd8a53358e3bd0dbb27",
+  "rc5_sha256": "1800a4c97bbb7b474b8a96600ad66fe8c20cb56dcf9772ed968090608ac91e11",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "run_gui_phase.ps1": {
+  "rc4_sha256": "371fab460942851ee1c34d1ee38390b343447d13308c44ef0197b320dc06d206",
+  "rc5_sha256": "60fc3bd4ca65edcf00f62d545baceeb08c861cbdd29fa6ec964a9ac641290497",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ },
+ "run_install.py": {
+  "rc4_sha256": "a1b8ba3a1f9b82a3da0d7ccd9233caf3c3261da8e3a038c70c81f5c16399b788",
+  "rc5_sha256": "5aef01087516c842ddae3b0d0e15dec370d4492f94544ab6f80159090db153d4",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   },
+   {
+    "from": "1.0.0rc4\\FFCC-V1.0-Release",
+    "to": "1.0.0rc5\\FFCC-V1.0-Release",
+    "occurrences": 1
+   },
+   {
+    "from": "Install FFCC 1.0.0rc4",
+    "to": "Install FFCC 1.0.0rc5",
+    "occurrences": 1
+   }
+  ]
+ },
+ "score.py": {
+  "rc4_sha256": "5f327256caf9e112b7a5399b8c93df90655d2ad9df83ac4ff2ac57553484a1e4",
+  "rc5_sha256": "70270d5de4ccb172e47b5feb67f33907feb98b2f228c28a0258f9e1314faf2c5",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc4-20261201",
+    "to": "ffcc-live-test-rc5-20261201",
+    "occurrences": 1
+   }
+  ]
+ }
+}
