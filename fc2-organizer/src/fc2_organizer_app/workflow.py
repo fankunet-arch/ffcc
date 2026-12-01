@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,13 +39,14 @@ from fc2_organizer_app.companions import (
     scan_companions,
 )
 from fc2_organizer_app.engines import EngineBundle, build_engine
+from fc2_organizer_app.imaging import ensure_converting
 from fc2_organizer_app.journal import RunJournal, file_identity, release_active
 from fc2_organizer_app.locks import BusyError, directory_lock
 from fc2_organizer_app.settings import AppSettings, app_home
 
 __all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
            "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview",
-           "next_window"]
+           "next_window", "excluded_indices", "segment_suffix"]
 
 
 class WorkflowError(RuntimeError):
@@ -116,6 +118,28 @@ def distinct_numbers(name: str) -> list[str]:
     return seen
 
 
+# rc4 §7（EL-065）：番号之后紧跟的分段 / 序号后缀。例：``FC2PPV-1234567-1``、``FC2-1234567_2``、``FC2-1234567-cd1``、
+# ``FC2-1234567 part2``、``FC2-1234567 (1)``。只匹配 1–2 位数字且其后不再紧跟字母或数字，所以 ``-1080p``、
+# ``(720p)``、``[1920x1080]``、``-HD``、``-C``、``.uncensored``、年份等常见附加信息不受影响。
+_SEGMENT_AFTER_NUMBER_RE = re.compile(
+    r"\A(?:[\s._-]*(?:cd|dvd|disc|disk|part|pt|vol)[\s._-]*|[\s._-]+)[(\[]?([0-9]{1,2})[)\]]?(?![0-9A-Za-z])",
+    re.IGNORECASE)
+
+
+def segment_suffix(name: str) -> str | None:
+    """rc4 §7：文件名在（第一个）番号之后是否带有分段 / 序号后缀；返回原样的后缀文字，没有则 ``None``。
+
+    这样的文件可能只是多分段作品中的一段，也可能是重复副本，软件无法判断它是否是完整作品；现有架构不支持把多个分段
+    整理到同一作品（不建设多分段管理），因此这类条目一律不整理、源文件保留、提示人工处理。"""
+    from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
+    stem = os.path.splitext(name)[0]
+    match = _FC2_TOKEN_RE.search(stem)
+    if match is None:
+        return None
+    suffix = _SEGMENT_AFTER_NUMBER_RE.match(stem[match.end():])
+    return suffix.group(0).strip() if suffix is not None else None
+
+
 def _wlen(path: str) -> int:
     return len(path.encode("utf-16-le", "surrogatepass")) // 2
 
@@ -147,6 +171,12 @@ class PreviewRound:
     number_conflicts: dict[int, str] = field(default_factory=dict)  # rc3 F03：文件名含多个不同番号 → 不执行
     companion_notes: dict[int, list[str]] = field(default_factory=dict)  # rc3 R3-08：同目录未归属 / 歧义字幕
     consumed: bool = False               # rc3 R3-01：已交给执行器（执行或空选择）后不能再次执行
+    segment_suffixes: dict[int, str] = field(default_factory=dict)   # rc4 §7：番号后带分段 / 序号后缀 → 不执行
+
+
+def excluded_indices(round_: "PreviewRound") -> set[int]:
+    """不交给执行器的条目：目标路径过长（EL-011）、多个不同番号（rc3 F03）、分段 / 序号后缀（rc4 §7）。"""
+    return set(round_.path_too_long) | set(round_.number_conflicts) | set(round_.segment_suffixes)
 
 
 @dataclass
@@ -158,6 +188,7 @@ class RunResult:
     source_dir: str | None = None
     number_conflicts: dict[int, str] = field(default_factory=dict)
     companion_notes: dict[int, list[str]] = field(default_factory=dict)
+    segment_suffixes: dict[int, str] = field(default_factory=dict)
 
 
 class OrganizerSession:
@@ -185,7 +216,8 @@ class OrganizerSession:
             raise WorkflowError("请先选择目标媒体库目录")
         self.library_root = library_root
         self._bundle = engine_bundle
-        self._image_client = image_client
+        # rc4 §5（EL-059）：所有图片响应先经格式处理（PNG / WebP → JPEG），注入的客户端同样包装
+        self._image_client = ensure_converting(image_client)
         self._owns_image_client = image_client is None
         self._orchestrator: BatchOrchestrator | None = None
         self._journals: list[str] = []
@@ -202,7 +234,7 @@ class OrganizerSession:
         if self._bundle is None:
             self._bundle = build_engine(self.settings, self.home)
         if self._image_client is None:
-            self._image_client = HttpxImageClient()
+            self._image_client = ensure_converting(HttpxImageClient())
         config = OrchestrationConfig(metadata=BatchConfig(max_in_flight_items=self.settings.max_in_flight_items))
         self._orchestrator = BatchOrchestrator(self._bundle.engine, self._image_client, self.library_root,
                                                config=config)
@@ -268,7 +300,7 @@ class OrganizerSession:
         except (OrchestrationConsumedError, OrchestrationInputError) as exc:
             raise WorkflowError(_refusal_text(exc)) from None
         return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir,
-                         dict(round_.number_conflicts), dict(round_.companion_notes))
+                         dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes))
 
     def abandon(self) -> None:
         """会话放弃之前的执行结果（重新扫描 / 预览）：它们的执行记录从此可在“核验中断的整理”中处理（rc3 EL-032）。"""
@@ -304,6 +336,7 @@ class OrganizerSession:
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
         conflicts = {}
+        segments: dict[int, str] = {}
         notes: dict[int, list[str]] = {}
         loose = [(path, why) for path, why in scan.unattributed] + \
                 [(path, "可能属于多个视频，未自动移动") for path in ambiguous]
@@ -315,28 +348,35 @@ class OrganizerSession:
                 numbers = distinct_numbers(os.path.basename(item.source_path))
                 if len(numbers) > 1:
                     conflicts[item.index] = "、".join(numbers)
+                else:
+                    suffix = segment_suffix(os.path.basename(item.source_path))
+                    if suffix is not None:
+                        segments[item.index] = suffix
             here = by_dir.get(os.path.normcase(os.path.dirname(item.source_path)), [])
             stem = os.path.splitext(os.path.basename(item.source_path))[0].lower()
             mine = [entry for entry in here if entry.lower().startswith(stem + ".")]   # entry = 文件名（原因）
             if mine:
                 notes[item.index] = mine
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
-                            None, self.library_root, settings_key(self.settings), conflicts, notes)
+                            None, self.library_root, settings_key(self.settings), conflicts, notes,
+                            segment_suffixes=segments)
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
         if round_.consumed:
             raise WorkflowError(CONSUMED_TEXT)
         preview = round_.preview
-        excluded = set(round_.path_too_long) | set(round_.number_conflicts)
+        excluded = excluded_indices(round_)
         if excluded:
             # EL-011：目标路径超过 Windows 限制的条目不交给执行器（否则 P4 会以不准确的原因失败），在报告中给出明确原因；
-            # rc3 F03：文件名含多个不同番号的条目同样不执行（无法确定是哪部作品）
+            # rc3 F03：文件名含多个不同番号的条目同样不执行（无法确定是哪部作品）；
+            # rc4 §7：番号后带分段 / 序号后缀的条目不执行（无法确定是否完整作品），源文件保留
             allowed = set(selection) if selection is not None else {i.index for i in preview.items if i.executable}
             selection = tuple(sorted(allowed - excluded))
             if not selection:
-                raise WorkflowError("没有可以执行的条目：目标路径超过 Windows 260 字符限制，或文件名中含多个不同番号。"
-                                    "请缩短目标媒体库路径 / 启用长路径支持，或改正文件名后重试")
+                raise WorkflowError("没有可以执行的条目：目标路径超过 Windows 260 字符限制、文件名中含多个不同番号，"
+                                    "或文件名在番号后带分段 / 序号后缀。请缩短目标媒体库路径 / 启用长路径支持，"
+                                    "或人工确认后改正文件名再重试")
         entries = []
         for item in preview.items:
             if not item.executable or (selection is not None and item.index not in selection):
@@ -383,7 +423,7 @@ class OrganizerSession:
                 self._cancel = None
                 self._stop_requested = False
             run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
-                            dict(round_.number_conflicts), dict(round_.companion_notes))
+                            dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes))
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
@@ -455,7 +495,8 @@ class OrganizerSession:
         return RunResult(merged, outcomes, retry.journal_path, {**previous.path_too_long, **retry.path_too_long},
                          previous.source_dir or retry.source_dir,
                          {**previous.number_conflicts, **retry.number_conflicts},
-                         {**previous.companion_notes, **retry.companion_notes})
+                         {**previous.companion_notes, **retry.companion_notes},
+                         {**previous.segment_suffixes, **retry.segment_suffixes})
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):
@@ -515,8 +556,8 @@ def _has_residue(run: RunResult) -> bool:
 
 def executable_count(round_: PreviewRound) -> int:
     """实际会交给执行器的条目数：可整理且未被长路径排除（确认框与报告使用；G2-10）。"""
-    return sum(1 for item in round_.preview.items if item.executable and item.index not in round_.path_too_long
-               and item.index not in round_.number_conflicts)
+    excluded = excluded_indices(round_)
+    return sum(1 for item in round_.preview.items if item.executable and item.index not in excluded)
 
 
 def retryable_companions(run: RunResult) -> int:

@@ -32,7 +32,8 @@ def test_b04_download_failure_of_an_offered_image_is_partial(tmp_path):
     lab = Lab(tmp_path, [success_film(key, "FC2-PPV-1600001.mp4", "FC2-1600001", images=images)])
     _round, run = _organize(lab)
     row = _by_name(result_rows(run))["FC2-PPV-1600001.mp4"]
-    assert row.status_code == "PARTIAL" and "poster 下载失败" in row.gaps
+    # rc4 §5：缺口写明真实原因（这里是来源图床返回 404）
+    assert row.status_code == "PARTIAL" and "poster 未取得（服务器返回 HTTP 404）" in row.gaps
     assert row.status.startswith("部分成功")
 
 

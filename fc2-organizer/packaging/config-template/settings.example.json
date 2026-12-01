@@ -1,5 +1,5 @@
 {
-  "_说明": "复制为 %APPDATA%\\FFCC\\settings.json 后修改，或直接在图形界面「设置」中填写（推荐）。令牌不要写在本文件：放在同目录的 amane_token 文件（只含一行令牌）或在界面中输入。未知键会被忽略。",
+  "_说明": "复制为 %APPDATA%\\FFCC\\settings.json 后修改，或直接在图形界面「设置」中填写（推荐）。令牌不要写在本文件：放在同目录的 amane_token 文件（只含一行令牌）或在界面中输入。未知键会被忽略。javdb 自 1.0.0rc4 起默认关闭（按网络出口配额拒绝访问），需要时可改为 true 或在「设置」中启用。",
   "metadata_mode": "builtin",
   "amane_base_url": "http://127.0.0.1:8000",
   "amane_acknowledge_metadata_writes": false,
@@ -11,7 +11,7 @@
     },
     {
       "source_id": "javdb",
-      "enabled": true,
+      "enabled": false,
       "base_url": null
     },
     {

@@ -31,10 +31,14 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 sys.path.insert(0, str(ROOT / "src"))
 from fc2_organizer_app import __version__  # noqa: E402
-from fc2_organizer_app.runtime_check import VERIFIED_MATRIX  # noqa: E402
+from fc2_organizer_app.runtime_check import RUNTIME_ROOTS, VERIFIED_MATRIX  # noqa: E402
 
 APP_PACKAGES = ("fc2_metadata_core", "fc2_organizer", "fc2_amane_batch", "fc2_organizer_app")
-VENDOR = {**{name: name for name in VERIFIED_MATRIX}, "certifi": "certifi", "idna": "idna"}
+DEPENDENCY_MANIFEST = "FFCC_DEPENDENCIES.json"
+# rc4：传输矩阵以外、经本轮审核的闭包成员版本（构建环境不同则拒绝构建，保证发布物与审核 / 测试的版本一致）。
+# Pillow 12.3.0：13.0.0 的 PIL._typing 在 CPython 3.14 上无法导入（依赖 3.15 的延迟导入），选用 12.x 最新版（EL-070）。
+REVIEWED_VERSIONS = {"typing_extensions": "4.16.0", "pillow": "12.3.0"}
+_DIST_INFO_SKIP = ("RECORD", "INSTALLER", "REQUESTED", "direct_url.json")
 RUNTIME_FILES = ("python.exe", "pythonw.exe", "python3.dll", "python314.dll", "vcruntime140.dll", "vcruntime140_1.dll",
                  "LICENSE.txt")
 LIB_EXCLUDE = {"test", "site-packages", "idlelib", "turtledemo", "ensurepip", "venv", "__pycache__", "lib2to3",
@@ -86,18 +90,96 @@ def build_runtime(python_home: Path, target: Path) -> None:
     (target / "python314._pth").write_text("Lib\nDLLs\n..\\vendor\n..\\app\n", encoding="utf-8")
 
 
+def _normalize(name: str) -> str:
+    import re
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def dependency_closure(roots) -> dict[str, dict]:
+    """rc4（EL-057）：按各分发包 ``Requires-Dist`` 计算完整运行时依赖闭包。
+
+    环境标记用构建解释器求值——构建解释器就是随附运行时（main() 要求 CPython 3.14.10，``--python-home`` 默认为其安装目录），
+    所以 ``python_version < "3.15"`` 之类的标记与安装后完全一致；``extra == ...`` 的可选依赖不随附，记为 optional。"""
+    from pip._vendor.packaging.requirements import Requirement
+    from pip._vendor.packaging.markers import default_environment
+
+    environment = {**default_environment(), "extra": ""}
+    pending, graph = list(roots), {}
+    while pending:
+        name = pending.pop()
+        key = _normalize(name)
+        if key in graph:
+            continue
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            raise SystemExit(f"依赖闭包中的 {name} 没有安装在构建环境中，无法打包") from None
+        required, optional = [], []
+        for text in dist.requires or ():
+            requirement = Requirement(text)
+            marker = requirement.marker
+            if marker is not None and "extra" in str(marker):
+                optional.append(requirement.name)
+                continue
+            if marker is None or marker.evaluate(environment):
+                if requirement.specifier and not requirement.specifier.contains(
+                        metadata.version(requirement.name), prereleases=True):
+                    raise SystemExit(f"{dist.metadata['Name']} 要求 {text}，构建环境版本 {metadata.version(requirement.name)}")
+                required.append(requirement.name)
+                pending.append(requirement.name)
+        graph[key] = {"name": dist.metadata["Name"], "version": dist.version, "dist": dist,
+                      "requires": sorted(set(required)), "optional": sorted(set(optional))}
+    return graph
+
+
+def _top_level(files) -> list[str]:
+    tops = set()
+    for path in files:
+        parts = path.parts
+        if parts[0].endswith(".dist-info"):
+            continue
+        if len(parts) == 1:
+            if parts[0].endswith(".py"):
+                tops.add(parts[0][:-3])
+            elif parts[0].endswith(".pyd"):
+                tops.add(parts[0].split(".")[0])
+        elif parts[1] == "__init__.py":
+            tops.add(parts[0])
+    return sorted(tops)
+
+
 def build_vendor(target: Path) -> dict[str, str]:
-    versions = {}
-    for dist_name, package in VENDOR.items():
-        dist = metadata.distribution(dist_name)
-        versions[dist_name] = dist.version
-        base = Path(dist.locate_file(""))
-        copy_tree(base / package, target / package)
-        info = next(base.glob(f"{dist_name.replace('-', '_')}-{dist.version}.dist-info"))
-        copy_tree(info, target / info.name, skip=lambda rel: rel in ("RECORD", "INSTALLER", "REQUESTED", "direct_url.json"))
-    mismatched = {k: v for k, v in versions.items() if k in VERIFIED_MATRIX and VERIFIED_MATRIX[k] != v}
-    if mismatched:
-        raise SystemExit(f"构建环境的依赖不等于已验证矩阵：{mismatched}")
+    """复制依赖闭包中每个分发包的全部文件（按其 RECORD，而不是按包目录名猜测），并写入带 SHA-256 的依赖清单。"""
+    graph = dependency_closure(RUNTIME_ROOTS)
+    versions, manifest = {}, {"roots": list(RUNTIME_ROOTS), "python": sys.version.split()[0], "distributions": {}}
+    for key, entry in sorted(graph.items()):
+        dist = entry["dist"]
+        files = [Path(str(f)) for f in dist.files or ()]
+        if not files:
+            raise SystemExit(f"{entry['name']} 没有 RECORD 文件清单，无法完整打包")
+        copied = {}
+        for relative in files:
+            parts = relative.parts
+            if parts[0] == ".." or "__pycache__" in parts or relative.suffix == ".pyc":
+                continue
+            if parts[0].endswith(".dist-info") and relative.name in _DIST_INFO_SKIP:
+                continue
+            source = Path(dist.locate_file(relative))
+            out = target / relative
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, out)
+            copied[relative.as_posix()] = sha256(out)
+        versions[entry["name"]] = entry["version"]
+        manifest["distributions"][entry["name"]] = {
+            "version": entry["version"], "requires": entry["requires"], "optional": entry["optional"],
+            "top_level": _top_level([Path(p) for p in copied]), "files": copied}
+    reviewed = {**VERIFIED_MATRIX, **REVIEWED_VERSIONS}
+    mismatched = {k: v for k, v in versions.items() if k in reviewed and reviewed[k] != v}
+    absent = [k for k in reviewed if k not in versions]
+    if mismatched or absent:
+        raise SystemExit(f"构建环境的依赖不等于已验证矩阵：{mismatched} 缺少：{absent}")
+    (target / DEPENDENCY_MANIFEST).write_text(json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True),
+                                              encoding="utf-8")
     return versions
 
 
@@ -173,12 +255,17 @@ DOC_FILES = {
     "docs/review/RC3_ACCEPTANCE_REPORT.md": "docs/RC3_ACCEPTANCE_REPORT.md",
     "docs/review/RC3_FUNCTIONAL_REVIEW.md": "docs/RC3_FUNCTIONAL_REVIEW.md",
     "docs/review/RC3_PERFORMANCE_REPORT.md": "docs/RC3_PERFORMANCE_REPORT.md",
+    # rc4：真实联网生产测试（rc3）、来源评估与来源使用裁决
+    "docs/review/RC3_LIVE_NETWORK_TEST_REPORT_20261201.md": "docs/RC3_LIVE_NETWORK_TEST_REPORT_20261201.md",
+    "docs/review/METADATA_SOURCE_ASSESSMENT_20261201.md": "docs/METADATA_SOURCE_ASSESSMENT_20261201.md",
+    "docs/review/RC4_SOURCE_DECISION_RECORD.md": "docs/RC4_SOURCE_DECISION_RECORD.md",
 }
 REVIEW_GLOBS = ("docs/review/G0_*.md", "docs/review/G1_*.md", "docs/review/G2_*.md", "docs/review/G3_*.md",
-                "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md", "docs/review/RC3_INDEPENDENT_REVIEW*.md")
+                "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md", "docs/review/RC3_INDEPENDENT_REVIEW*.md",
+                "docs/review/RC4_INDEPENDENT_REVIEW*.md")
 EVIDENCE_GLOBS = ("docs/acceptance/evidence/P6_C1_*", "docs/acceptance/evidence/PHASE7_*",
                   "docs/acceptance/evidence/PHASE8_*", "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json",
-                  "docs/acceptance/evidence/RC3_*")
+                  "docs/acceptance/evidence/RC3_*", "docs/acceptance/evidence/RC4_*")
 REQUIRED_EVIDENCE = ("evidence/PHASE8_RC1_50ID", "evidence/P6_C1_V_FATAL_K1.json", "evidence/P6_C1_HOST_MATRIX.json",
                      "evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl",
                      "evidence/PHASE7_FS_SAFETY_EVIDENCE_RC2_20261130.jsonl",
@@ -271,6 +358,18 @@ def main() -> int:
                            capture_output=True, text=True, env=env)
     if check.returncode != 0:
         raise SystemExit(f"随附运行时自检失败：{check.stdout}{check.stderr}")
+    # rc4（EL-057 / EL-058）：随附运行时执行完整自检——依赖清单与文件哈希、全部子模块导入、本机真实套接字 HTTP 往返
+    # （生产元数据传输 + PNG / WebP → JPEG）。只导入 GUI 模块的旧自检发现不了延迟导入的依赖缺失。
+    report_path = work / "selfcheck.json"
+    selfcheck = subprocess.run([str(package / "runtime" / "python.exe"), "-B", "-m", "fc2_organizer_app", "selfcheck",
+                                "--json", str(report_path)], capture_output=True, env=env, cwd=str(work))
+    if selfcheck.returncode != 0:
+        if report_path.is_file():       # 子进程按控制台代码页输出；以它写出的 UTF-8 JSON 为准（EL-056 同类问题）
+            failed = [c for c in json.loads(report_path.read_text(encoding="utf-8"))["checks"] if c["verdict"] == "FAIL"]
+            raise SystemExit("随附运行时完整自检失败：\n" + json.dumps(failed, ensure_ascii=False, indent=1))
+        raise SystemExit("随附运行时完整自检未能运行：\n" + selfcheck.stderr.decode("mbcs" if os.name == "nt" else "utf-8",
+                                                                         "replace"))
+    build_selfcheck = json.loads(report_path.read_text(encoding="utf-8"))
 
     archive = release / f"FFCC-{args.label}-win-x64.zip"
     zip_dir(package, archive)
@@ -296,7 +395,8 @@ def main() -> int:
         verify_release_extras(release, copied, REQUIRED_EVIDENCE)
 
     files = sorted(p for p in release.rglob("*") if p.is_file())
-    info = {**version_info, "artifacts": {p.relative_to(release).as_posix(): sha256(p) for p in files}}
+    info = {**version_info, "build_selfcheck": {c["name"]: c["verdict"] for c in build_selfcheck["checks"]},
+            "artifacts": {p.relative_to(release).as_posix(): sha256(p) for p in files}}
     (release / "BUILD_INFO.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     files = sorted(p for p in release.rglob("*") if p.is_file())
     lines = [f"{sha256(p)}  {p.relative_to(release).as_posix()}" for p in files]

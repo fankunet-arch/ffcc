@@ -60,8 +60,23 @@ class SourceSetting:
     base_url: str | None = None
 
 
+# rc4 §6（来源管理裁决）：javdb 默认关闭（按出口 IP 配额 403，EL-060）；适配器、限流、熔断与人工启用能力保留。
+# 只影响“没有保存过来源配置”的情况：已保存的 settings.json 中的 sources（含 javdb 的 enabled 值）原样读取，不被覆盖。
+DEFAULT_DISABLED_SOURCES = frozenset({"javdb"})
+# rc4 §6：av123 的标题来自其英文页面，只作为缺失时的回退——无论来源顺序如何，标题字段的优先级中 av123 永远排在最后。
+FALLBACK_ONLY_TITLE_SOURCES = ("av123",)
+
+
 def _default_sources() -> tuple[SourceSetting, ...]:
-    return tuple(SourceSetting(source_id) for source_id in DEFAULT_SOURCE_ORDER)
+    return tuple(SourceSetting(source_id, enabled=source_id not in DEFAULT_DISABLED_SOURCES)
+                 for source_id in DEFAULT_SOURCE_ORDER)
+
+
+def title_priority(source_ids) -> tuple[str, ...]:
+    """标题字段的来源优先级：保持配置顺序，只把“仅作回退”的来源（av123 英文标题）移到最后。其它字段不受影响。"""
+    ids = tuple(source_ids)
+    return tuple(s for s in ids if s not in FALLBACK_ONLY_TITLE_SOURCES) + \
+        tuple(s for s in ids if s in FALLBACK_ONLY_TITLE_SOURCES)
 
 
 @dataclass(frozen=True, slots=True)

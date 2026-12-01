@@ -94,6 +94,10 @@ try {
     $py = Join-Path $newApp 'runtime\python.exe'
     $check = & $py -B -c "import tkinter, fc2_amane_batch, fc2_organizer_app.gui; from fc2_organizer_app.runtime_check import runtime_problems; import sys; p=runtime_problems(); print(p); sys.exit(1 if p else 0)" 2>&1
     if ($LASTEXITCODE -ne 0) { throw "新版本自检失败：$check" }
+    # rc4（EL-057 / EL-058）：完整安装自检（不联网）——依赖清单与文件哈希、全部子模块导入、本机 127.0.0.1 HTTP 往返、PNG / WebP 转换。
+    # 只导入图形界面模块的检查发现不了延迟导入的依赖缺失（rc2 / rc3 缺 typing_extensions 时上面的检查照样通过）。
+    $full = & $py -B -m fc2_organizer_app selfcheck 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "新版本完整自检失败：$($full -join [Environment]::NewLine)" }
     if ($env:FFCC_INSTALL_TEST_FAIL -eq 'after-check') { throw '测试注入：自检之后失败' }
 
     # 4. 切换：current -> previous（保留一个旧版本用于回滚），staging -> current

@@ -18,6 +18,7 @@ from fc2_organizer.execution import ExecutionStatus
 from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, ItemWarning, OrchestrationStage, PreviewState
 
 from fc2_organizer_app.companions import CompanionStatus
+from fc2_organizer_app.imaging import role_failure_text
 from fc2_organizer_app.workflow import PreviewRound, RunResult, film_in_library
 
 __all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT",
@@ -102,14 +103,18 @@ _ABSENT = {ItemWarning.POSTER_ABSENT: "poster", ItemWarning.FANART_ABSENT: "fana
 def _image_gaps(item) -> tuple[list[str], bool]:
     """返回 (缺口说明, 是否有“来源提供了但下载失败”的图片)。来源本身没有提供某种图片不算传输失败，但要写明。"""
     warnings = set(getattr(item, "warnings", ()) or ())
-    failed_roles = {f.role.value for f in getattr(item, "image_failures", ()) or ()}
+    failures = getattr(item, "image_failures", ()) or ()
+    failed_roles = {f.role.value for f in failures}
+    holder = getattr(item, "metadata", None)
+    meta = getattr(getattr(holder, "aggregation_result", None), "metadata", None)
     gaps: list[str] = []
     download_failed = False
     for warning, role in _ABSENT.items():
         if warning not in warnings:
             continue
         if role in failed_roles:
-            gaps.append(f"{_ROLE_TEXT[role]} 下载失败")
+            # rc4 §5：写明真实原因（例：WebP 图片已损坏 / HTTP 404），转换失败不被笼统地说成“下载失败”
+            gaps.append(f"{_ROLE_TEXT[role]} 未取得（{role_failure_text(failures, role, meta)}）")
             download_failed = True
         else:
             gaps.append(f"来源未提供 {_ROLE_TEXT[role]}")
@@ -125,6 +130,22 @@ def _image_gaps(item) -> tuple[list[str], bool]:
 
 NUMBER_CONFLICT_TEXT = "文件名中含多个不同的 FC2 番号（{numbers}），无法确定是哪部作品：本条不会被整理，请改正文件名"
 PATH_TOO_LONG_TEXT = "目标路径过长（{n} 字符，超过 Windows 260 字符限制）：请缩短目标媒体库路径或启用 Windows 长路径支持；本条不会被整理"
+SEGMENT_TEXT = ("文件名在番号后带有分段 / 序号后缀「{suffix}」，可能只是多分段作品中的一段或重复副本，无法确定是否为完整作品："
+                "本条不会被整理，源文件保留，请人工确认（完整的单个文件请去掉该后缀后重新预览）")
+
+
+def _excluded_reason(index: int, holder) -> str | None:
+    """rc3 F03 / EL-011 / rc4 §7：被排除、不交给执行器的条目的原因（优先级：多个番号 > 分段后缀 > 路径过长）。"""
+    conflict = holder.number_conflicts.get(index)
+    if conflict:
+        return NUMBER_CONFLICT_TEXT.format(numbers=conflict)
+    suffix = getattr(holder, "segment_suffixes", {}).get(index)
+    if suffix:
+        return SEGMENT_TEXT.format(suffix=suffix)
+    too_long = holder.path_too_long.get(index)
+    if too_long:
+        return PATH_TOO_LONG_TEXT.format(n=too_long)
+    return None
 
 
 def preview_rows(round_: PreviewRound) -> list[ReportRow]:
@@ -134,24 +155,18 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
     for item in round_.preview.items:
         title, sources = _field_sources(item.metadata)
         subs = round_.companions.get(item.index, [])
-        too_long = round_.path_too_long.get(item.index)
-        conflict = round_.number_conflicts.get(item.index)
+        excluded = _excluded_reason(item.index, round_)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
         gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
-        if conflict:
-            reason = NUMBER_CONFLICT_TEXT.format(numbers=conflict)
-        elif too_long:
-            reason = PATH_TOO_LONG_TEXT.format(n=too_long)
-        else:
-            reason = _reason(item.issue)
+        reason = excluded if excluded else _reason(item.issue)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status="阻塞" if too_long or conflict else state_text[item.state],
+            status="阻塞" if excluded else state_text[item.state],
             reason=reason,
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
             warnings=",".join(w.value for w in item.warnings), retryable="",
-            status_code="BLOCKED" if too_long or conflict else state_code[item.state], gaps="；".join(gaps)))
+            status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
     return rows
 
 
@@ -221,18 +236,16 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         title, sources = _field_sources(item.metadata)
         companions = by_item.get(item.index, [])
         kind = item.retry_kind.value
-        too_long = run.path_too_long.get(item.index)
-        conflict = run.number_conflicts.get(item.index)
-        code, gaps = _result_code(item, companions, bool(too_long or conflict))
+        excluded = _excluded_reason(item.index, run)
+        code, gaps = _result_code(item, companions, bool(excluded))
         gaps = gaps + [f"同目录字幕未归属：{note}" for note in run.companion_notes.get(item.index, [])]   # R3-08
-        status = "阻塞" if too_long or conflict else _result_status(item, companions)
+        status = "阻塞" if excluded else _result_status(item, companions)
         if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
-            status = "部分成功（来源提供的图片下载失败，可用“批量重刮 · 仅补图片”补齐）"
+            status = "部分成功（来源提供的图片未取得，原因见“缺口”；可用“批量重刮 · 仅补图片”补齐）"
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=status,
-            reason=(NUMBER_CONFLICT_TEXT.format(numbers=conflict) if conflict else
-                    PATH_TOO_LONG_TEXT.format(n=too_long) if too_long else _source_aware(_reason(item.issue), item)),
+            reason=excluded if excluded else _source_aware(_reason(item.issue), item),
             target_media_path=item.final_media_path or "", title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}" for c in companions),
             warnings=",".join(w.value for w in item.warnings),

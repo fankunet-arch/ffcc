@@ -14,6 +14,7 @@
 | 随附运行时 CPython 3.14.10 | SUPPORTED | 唯一受支持的运行时；启动时精确检查 3.14.10，不一致拒绝运行（`runtime_check.py`） |
 | 其他 Python 版本（含 3.14 其他补丁版本） | UNSUPPORTED | 启动检查拒绝；P6 的致命异常 / 取消结论只对已验证版本成立（L6-39） |
 | 依赖 httpx 0.27.2 / httpcore 1.0.9 / anyio 4.15.1 / h11 0.16.0 / sniffio 1.3.1 | SUPPORTED（固定） | 启动时逐个核对，不一致拒绝运行 |
+| 依赖闭包（rc4）：上列 + certifi / idna / typing_extensions 4.16.0 / Pillow 12.3.0 | SUPPORTED（固定） | 构建时按 Requires-Dist 计算；安装与 `selfcheck` 按 `vendor/FFCC_DEPENDENCIES.json` 核对版本与每个文件的 SHA-256 |
 
 ## 2. 文件系统
 
@@ -68,3 +69,13 @@ rc2 的元数据引擎（Core，CLOSED）与 8bc0137 相同，零 diff。
 | 真实来源（一次性低频探测，2026-12-01 00:41） | 观察值 | fc2db_net 可正常访问；javdb 可正常访问（与 2026-11-30 的 45/50 BLOCKED 不同：外部状态变化）；av123 可访问但无该测试作品 |
 | 冻结 50-ID 回归集 | 沿用 rc2（98%） | rc3 未修改来源 / 解析 / 聚合代码（Core 零 diff），按合同 D03 不要求重跑；98% 是 rc2 的历史真实基线 |
 | 磁盘写满 / 网络中断真实触发、无 Python 的全新虚拟机、Windows 10 | BLOCKED / UNVERIFIED（不变） | 本机无管理员权限，无其它系统环境 |
+
+## 6. rc4 更新（2026-12-01，1.0.0rc4）
+
+| 项 | 状态 | 依据 |
+|---|---|---|
+| rc2 / rc3 安装版联网 | **不可用**（EL-057） | 发布包缺 typing_extensions；rc4 修复 |
+| rc4 安装版联网（安装包自带运行时，隔离开发环境） | 见 `RC4_INSTALL_VERIFICATION_REPORT.md` / `RC4_LIVE_PRODUCTION_TEST_REPORT.md` | 构建后用实际发布包执行（发布门禁 G1–G8 + 真实联网生产复测） |
+| 图片格式 | JPEG / PNG / WebP SUPPORTED；GIF / AVIF / 其它 UNSUPPORTED（明确报告） | `tests/app_rc4/test_rc4_imaging.py`（合成图片）+ 真实联网复测 |
+| 来源默认值 | fc2db_net 启用（主要）、av123 启用（补充，英文标题仅作回退）、javdb 关闭 | Owner 合同 FFCC-RC4-LIVE-FIX-20261201 §6；`RC4_SOURCE_DECISION_RECORD.md` |
+| 分段 / 序号后缀文件 | BLOCKED（安全保护，不整理） | 合同 §7；多分段整理 UNSUPPORTED |

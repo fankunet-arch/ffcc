@@ -9,10 +9,14 @@ from __future__ import annotations
 import sys
 from importlib import metadata
 
-__all__ = ["VERIFIED_MATRIX", "VERIFIED_PYTHON", "runtime_problems"]
+__all__ = ["VERIFIED_MATRIX", "VERIFIED_PYTHON", "RUNTIME_ROOTS", "runtime_problems"]
 
 VERIFIED_PYTHON = (3, 14, 10)   # G3-10：与兼容矩阵一致，精确到补丁版本
 VERIFIED_MATRIX = {"httpx": "0.27.2", "httpcore": "1.0.9", "anyio": "4.15.1", "h11": "0.16.0", "sniffio": "1.3.1"}
+# rc4（EL-057）：应用直接使用的第三方分发包（根依赖）。安装包随附的是它们按 Requires-Dist（含环境标记）计算出的**完整依赖闭包**，
+# 由构建器自动计算，不再手写清单（rc2 / rc3 的手写清单漏掉了 anyio 在 Python < 3.15 上需要的 typing_extensions）。
+# pillow：rc4 §5 的 PNG / WebP → JPEG 转换（MIT-CMU 许可）。
+RUNTIME_ROOTS = ("httpx", "pillow")
 
 
 def runtime_problems() -> list[str]:

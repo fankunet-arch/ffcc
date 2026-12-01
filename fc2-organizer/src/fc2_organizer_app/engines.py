@@ -19,7 +19,7 @@ from fc2_metadata_core.http.httpx_client import HttpxTransport
 from fc2_metadata_core.resource_control import SourceResourceGovernor
 from fc2_metadata_core.sources.adapters import build_default_registry
 
-from fc2_organizer_app.settings import AppSettings, SettingsError, read_token
+from fc2_organizer_app.settings import AppSettings, SettingsError, read_token, title_priority
 
 __all__ = ["EngineError", "ProgressEngine", "EngineBundle", "build_engine", "SourceTestResult", "classify_source_result",
            "run_source_test", "load_source_tests", "record_source_test", "seconds_until_retest", "default_source_url",
@@ -69,6 +69,8 @@ def _builtin(settings: AppSettings) -> EngineBundle:
             for s in settings.sources
         ],
         max_concurrency=DEFAULT_MAX_CONCURRENCY,
+        # rc4 §6：标题优先保留可靠的原始标题；av123 的英文标题只在其它已启用来源都没有标题时使用
+        field_priority={"title": title_priority(s.source_id for s in settings.sources)},
     )
     transport = HttpxTransport()
     engine = MultiSourceEngine(config, build_default_registry(), transport, governor=SourceResourceGovernor())

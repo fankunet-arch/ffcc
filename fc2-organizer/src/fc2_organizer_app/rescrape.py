@@ -40,6 +40,7 @@ from fc2_organizer.orchestration.stages import (
 )
 from fc2_organizer.planning import OutputPolicy
 
+from fc2_organizer_app.imaging import ensure_converting, role_failure_text
 from fc2_organizer_app.locks import BusyError, directory_lock
 
 __all__ = ["MODES", "MODE_TEXT", "LibraryEntry", "LibraryScan", "RescrapeOutcome", "RescrapeError",
@@ -293,8 +294,14 @@ def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisition
     failed_roles = {f.role.value for f in (images.failures if images is not None else ())}
     not_offered = wanted - offered
     download_failed = {role for role in not_offered if role in failed_roles or (image_error and role != "nfo")}
+    meta = getattr(record, "metadata", None)      # 发布记录中的元数据：候选图片地址的来源
     for role in sorted(not_offered):
-        outcome.gaps.append(f"{role} 下载失败" if role in download_failed else f"来源未提供 {role}")
+        if role in failed_roles:      # rc4 §5：写明真实原因（格式转换失败 / HTTP 状态 / 超时 ...）
+            outcome.gaps.append(f"{role} 未取得（{role_failure_text(images.failures, role, meta)}）")
+        elif role in download_failed:
+            outcome.gaps.append(f"{role} 下载失败")
+        else:
+            outcome.gaps.append(f"来源未提供 {role}")
     if outcome.written:
         outcome.status_code = "PARTIAL" if failures or not_offered else "SUCCESS"
     elif failures or download_failed:
@@ -318,6 +325,7 @@ async def rescrape(scan_entries, *, engine, image_client, mode: str = "missing",
         raise RescrapeError("未知的重刮模式")
     policy = policy or OutputPolicy()
     stop = stop or threading.Event()
+    image_client = ensure_converting(image_client)     # rc4 §5（EL-059）：PNG / WebP → JPEG
     entries = [e for e in scan_entries if selected is None or e.index in selected]
     results: dict[int, RescrapeOutcome] = {}
     work: list[LibraryEntry] = []

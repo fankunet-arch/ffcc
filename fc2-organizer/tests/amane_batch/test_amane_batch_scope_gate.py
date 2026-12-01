@@ -36,13 +36,19 @@ ALLOWED = (
     # FFCC-RC3（EL-052）：rc3 合同授权的新增面——应用层测试、rc3 工具、rc3 报告与证据（核心包仍为零 diff）
     r"tests/app_rc3/.+", r"tools/rc3_(mutation_check|scale_bench|gui_bench|gui_screenshots)\.py",
     r"docs/review/RC3_.+", r"docs/acceptance/evidence/RC3_EVIDENCE/.+",
+    # FFCC-RC4-LIVE-FIX-20261201：rc4 合同授权的新增面——应用层测试、rc4 发布门禁工具、rc4 报告与证据（核心包仍为零 diff）
+    r"tests/app_rc4/.+", r"tools/rc4_(release_gate|finalize_release)\.py",
+    r"docs/review/RC4_.+", r"docs/acceptance/evidence/RC4_EVIDENCE/.+",
+    # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
+    r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
 )
 ZERO_DIFF = (
     r"src/fc2_metadata_core/.+", r"src/fc2_organizer/.+", r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
-    r"docs/specifications/(?!PHASE6_C1_).+", r"docs/review/(?!V1_|G\d_|g\d_|RC3_).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/).+",
+    r"docs/specifications/(?!PHASE6_C1_).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/).+",
 )
 
 
@@ -82,7 +88,8 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
     for name in AUTHORIZED_TEST_FILES:
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
-    other_tests = [n for n in changed() if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3)/", n)]
+    other_tests = [n for n in changed()
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -137,6 +144,27 @@ def test_el052_rc3_extension_does_not_open_closed_scopes():
         assert zero(name), name
     for name in ("tests/unit/execution/test_execution_executor.py", "tools/rc3_anything_else.py",
                  "tools/run_amane_compat_gate.py", "docs/acceptance/evidence/RC3_OTHER.json"):
+        assert not allowed(name), name
+
+
+def test_rc4_extension_does_not_open_closed_scopes():
+    """rc4 红孪生：只接受 rc4 的新增面；rc4 的修复全部在应用层，核心包（含图片 / 番号 / 来源适配器）仍必须零 diff。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("tests/app_rc4/test_rc4_imaging.py", "tools/rc4_release_gate.py", "tools/rc4_finalize_release.py",
+                 "docs/review/RC4_LIVE_PRODUCTION_TEST_REPORT.md", "docs/acceptance/evidence/RC4_EVIDENCE/x.json",
+                 "src/fc2_organizer_app/imaging.py", "src/fc2_organizer_app/selfcheck.py"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_organizer/images/jpeg.py", "src/fc2_organizer/images/acquisition.py",
+                 "src/fc2_metadata_core/sources/adapters/av123.py", "src/fc2_metadata_core/aggregation/defaults.py",
+                 "src/fc2_metadata_core/normalize/fc2_number.py"):
+        assert zero(name), name
+    for name in ("tools/rc4_anything_else.py", "tests/unit/images/test_images_jpeg.py",
+                 "docs/acceptance/evidence/RC4_OTHER.json"):
         assert not allowed(name), name
 
 

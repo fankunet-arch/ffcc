@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import json
 import os
 import sys
 from dataclasses import replace
@@ -498,7 +499,25 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("sources", help="列出来源及最近测试结果；--test 进行低频可用性测试")
     p.add_argument("--test", nargs="*", metavar="SOURCE", help="测试指定来源（不写则测试全部已启用来源）")
     sub.add_parser("gui", help="打开图形界面")
+    p = sub.add_parser("selfcheck", help="安装自检：依赖完整性、受控 HTTP 功能测试、图片格式处理；--network 另做真实联网测试")
+    p.add_argument("--network", action="store_true", help="同时进行真实联网测试（连接来源网站并做一次来源测试）")
+    p.add_argument("--json", metavar="PATH", help="把自检结果写入 JSON 文件")
     return parser
+
+
+def cmd_selfcheck(args, home: Path) -> int:
+    """rc4 §4（EL-058）：逐项输出 PASS / FAIL / SKIP；任何一项 FAIL 退出码为 1。"""
+    from fc2_organizer_app.selfcheck import results_json, run_selfcheck
+    results = run_selfcheck(network=args.network, home=home)
+    for result in results:
+        print(f"[{result.verdict}] {result.name}: {result.summary}（{result.elapsed_ms:.0f} ms）")
+        for line in result.details:
+            print(f"        {line}")
+    report = results_json(results)
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("自检结论：" + ("通过" if report["ok"] else "未通过"))
+    return 0 if report["ok"] else 1
 
 
 def _safe_console() -> None:
@@ -514,6 +533,8 @@ def main(argv: list[str] | None = None) -> int:
     _safe_console()
     args = build_parser().parse_args(argv)
     home = Path(args.home) if args.home else app_home()
+    if args.command == "selfcheck":     # 自检自己报告运行时问题，不因启动检查失败而提前退出
+        return cmd_selfcheck(args, home)
     from fc2_organizer_app.runtime_check import runtime_problems
     problems = runtime_problems()
     if problems and args.command == "gui":

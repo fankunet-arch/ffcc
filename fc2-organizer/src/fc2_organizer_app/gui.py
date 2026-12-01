@@ -65,6 +65,7 @@ from fc2_organizer_app.workflow import (
     OrganizerSession,
     WorkflowError,
     check_paths,
+    excluded_indices,
     executable_count,
     next_window,
     retryable_companions,
@@ -548,9 +549,9 @@ class OrganizerApp:
         if not self.preview_valid():   # 对话框打开期间不可能改变（任务未开始前输入框可用）：再核对一次
             return
         session, base = self.session, self.base_run
+        excluded = excluded_indices(round_)
         sources = [item.source_path for item in round_.preview.items
-                   if item.executable and item.index not in round_.path_too_long
-                   and item.index not in round_.number_conflicts]
+                   if item.executable and item.index not in excluded]
 
         async def work():
             run = await session.execute(round_)
