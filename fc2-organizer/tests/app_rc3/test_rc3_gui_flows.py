@@ -74,7 +74,7 @@ def test_b01_settings_change_invalidates_the_preview(tmp_path, monkeypatch):
         app.on_preview()
         pump(root, app)
         assert enabled(app, "organize")
-        sources = tuple(replace(s, enabled=s.source_id != "javdb") for s in app.settings.sources)
+        sources = tuple(replace(s, enabled=(not s.enabled) if s.source_id == "javdb" else s.enabled) for s in app.settings.sources)
         app.settings = replace(app.settings, sources=sources)
         app._on_paths_changed()
         assert not enabled(app, "organize")

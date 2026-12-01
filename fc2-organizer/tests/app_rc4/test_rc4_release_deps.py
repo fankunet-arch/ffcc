@@ -33,8 +33,12 @@ def test_closure_contains_typing_extensions_and_excludes_extras():
     assert "typing-extensions" in names                       # anyio：python_version < "3.15"（随附运行时 3.14.10）
     assert {"httpx", "httpcore", "anyio", "h11", "sniffio", "certifi", "idna", "pillow"} <= names
     assert not names & {"click", "h2", "trio", "socksio", "brotli", "rich", "exceptiongroup", "olefile"}
-    assert set(_build_tool().REVIEWED_VERSIONS) <= {graph[k]["name"].lower().replace("-", "_") for k in graph} | {
-        "typing_extensions"}
+    tool = _build_tool()
+    reviewed = {tool._normalize(k) for k in {**VERIFIED_MATRIX, **tool.REVIEWED_VERSIONS}}
+    assert set(graph) == reviewed                              # R4-10：闭包 = 审核清单，没有未审核成员
+    for key, entry in graph.items():
+        assert {tool._normalize(k): v for k, v in {**VERIFIED_MATRIX, **tool.REVIEWED_VERSIONS}.items()}[key] == \
+            entry["version"], key
     old_hand_written = {*VERIFIED_MATRIX, "certifi", "idna"}
     assert "typing_extensions" not in old_hand_written         # 这正是 rc2 / rc3 漏掉的那一个
 
@@ -94,6 +98,34 @@ def test_import_sweep_tolerates_only_declared_optional_dependencies(tmp_path, mo
     _fake_vendor(tmp_path, monkeypatch, missing_import="ffcc_absent_optional_dep", optional=["ffcc-absent-optional-dep"])
     result = selfcheck.check_imports()
     assert result.ok is True and any("可选依赖" in d for d in result.details)
+
+
+def test_r4_04_a_dependency_required_elsewhere_is_never_tolerated_as_optional(tmp_path, monkeypatch):
+    vendor = _fake_vendor(tmp_path, monkeypatch, missing_import="ffcc_absent_optional_dep",
+                          optional=["ffcc-absent-optional-dep"])
+    data = json.loads((vendor / selfcheck.MANIFEST_NAME).read_text(encoding="utf-8"))
+    data["distributions"]["other"] = {"version": "0", "requires": ["ffcc_absent_optional_dep"], "optional": [],
+                                      "top_level": [], "files": {}}
+    (vendor / selfcheck.MANIFEST_NAME).write_text(json.dumps(data), encoding="utf-8")
+    result = selfcheck.check_imports()
+    assert result.ok is False and any("ffcc_absent_optional_dep" in d for d in result.details)
+
+
+def test_r4_05_a_package_without_its_manifest_fails_instead_of_skipping(tmp_path, monkeypatch):
+    (tmp_path / "app" / "runtime").mkdir(parents=True)
+    (tmp_path / "app" / "vendor").mkdir()
+    monkeypatch.setattr(selfcheck.sys, "executable", str(tmp_path / "app" / "runtime" / "python.exe"))
+    monkeypatch.setattr(selfcheck, "find_manifest", lambda: None)
+    assert selfcheck.check_dependencies().ok is False
+    assert selfcheck.check_imports().ok is False
+
+
+def test_r4_02_local_http_ignores_proxy_settings(monkeypatch):
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "all_proxy"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")        # 不可达的代理：本机往返不得经过它
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    assert selfcheck.check_local_http().ok is True
 
 
 def test_local_http_roundtrip_uses_real_sockets_and_converts_images():

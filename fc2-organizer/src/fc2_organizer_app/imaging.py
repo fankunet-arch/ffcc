@@ -35,7 +35,9 @@ JPEG, PNG, WEBP = "jpeg", "png", "webp"
 FORMAT_LABEL = {JPEG: "JPEG", PNG: "PNG", WEBP: "WebP", "gif": "GIF", "avif": "AVIF", "bmp": "BMP", "html": "HTML",
                 "unknown": "未知格式"}
 MAX_CONVERT_SIDE = 20_000            # 与 P4 的 JPEG 宽高上限一致
-MAX_CONVERT_PIXELS = 40_000_000      # 转换时的解码像素上限（RGBA 约 160 MB 内存）；封面通常不到 4 百万像素
+# R4-07：转换时的解码像素上限 1600 万（约 4000×4000；RGBA 约 64 MB，含中间副本的峰值约 200 MB）；封面通常不到 100 万像素。
+# 同一进程内同时只做一个转换（_CONVERT_SLOT），并发条目数再高，转换内存也不叠加。
+MAX_CONVERT_PIXELS = 16_000_000
 JPEG_QUALITY = 90
 _IMAGE_DECLARED = frozenset({"", "application/octet-stream", "image/jpeg", "image/jpg", "image/pjpeg", "image/png",
                              "image/x-png", "image/apng", "image/webp"})
@@ -87,6 +89,14 @@ def convert_to_jpeg(content: bytes, fmt: str) -> bytes:
         from PIL import Image
     except ImportError:
         raise ImageConversionError("decoder_missing") from None
+    with _CONVERT_SLOT:
+        return _convert_locked(Image, content, fmt)
+
+
+_CONVERT_SLOT = threading.Lock()
+
+
+def _convert_locked(Image, content: bytes, fmt: str) -> bytes:
     try:
         with Image.open(io.BytesIO(content), formats=[fmt.upper()]) as image:
             width, height = image.size
@@ -110,9 +120,20 @@ def convert_to_jpeg(content: bytes, fmt: str) -> bytes:
     return buffer.getvalue()
 
 
+_SIXTEEN_BIT = ("I;16", "I;16B", "I;16L", "I;16N")
+
+
 def _flatten(image):
-    """转为 RGB：带透明度的图片合成到白色背景（JPEG 不支持透明）。"""
+    """转为 RGB：带透明度的图片合成到白色背景（JPEG 不支持透明）；16 位灰度按比例缩到 8 位（R4-08：不能截断成纯白）。"""
     from PIL import Image
+    if image.mode in _SIXTEEN_BIT or image.mode == "I":
+        low, high = image.getextrema()
+        if low < 0 or high > 65535:
+            raise ImageConversionError("corrupt")
+        scale = 1 / 257 if (image.mode in _SIXTEEN_BIT or high > 255) else 1
+        return image.convert("I").point(lambda value: value * scale).convert("L").convert("RGB")
+    if image.mode == "F":
+        raise ImageConversionError("unsupported")
     has_alpha = image.mode in ("RGBA", "LA", "PA", "RGBa", "La") or (
         image.mode == "P" and "transparency" in image.info)
     if has_alpha:
@@ -142,6 +163,11 @@ def _record(url: str, reason: str | None, fmt: str, stat: str) -> None:
             _notes.popitem(last=False)
 
 
+def _forget(url: str) -> None:
+    with _lock:
+        _notes.pop(url, None)
+
+
 def failure_note(url: str) -> tuple[str, str] | None:
     """该地址最近一次的格式处理失败原因 ``(reason, format)``；没有失败记录返回 ``None``。"""
     with _lock:
@@ -162,7 +188,7 @@ def reset_conversion_records() -> None:
 
 _REASON_TEXT = {
     "corrupt": "{fmt} 图片已损坏或无法解码，未生成文件",
-    "too_large": "{fmt} 图片尺寸超过转换上限（宽高各 ≤ 20000、总像素 ≤ 4000 万），未转换",
+    "too_large": "{fmt} 图片尺寸超过转换上限（宽高各 ≤ 20000、总像素 ≤ 1600 万），未转换",
     "decoder_missing": "缺少图片解码组件 Pillow（安装包不完整，请重新安装），{fmt} 图片未转换",
     "encode_failed": "{fmt} 图片无法编码为 JPEG，未生成文件",
     "unsupported": "图片格式不受支持（{fmt}；只支持 JPEG / PNG / WebP）",
@@ -236,6 +262,7 @@ class ConvertingImageClient:
         await self.aclose()
 
     async def get(self, url: str, *, deadline_seconds: float, max_redirects: int, max_bytes: int):
+        _forget(url)      # R4-06：每次请求先清除该地址以前的格式处理原因，报告只反映本次结果
         response = await self._inner.get(url, deadline_seconds=deadline_seconds, max_redirects=max_redirects,
                                          max_bytes=max_bytes)
         if type(response) is not ImageHttpResponse or response.status_code != 200 or not response.content:

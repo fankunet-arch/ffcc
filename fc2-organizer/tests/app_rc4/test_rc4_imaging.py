@@ -185,6 +185,27 @@ def test_converted_output_obeys_the_per_image_byte_cap():
     assert response.content_type is None and imaging.failure_note("u/png") == ("too_large", "png")
 
 
+def test_r4_06_a_later_outcome_replaces_an_old_failure_reason():
+    inner = _Inner({"u/x": _ok("image/webp", img.truncated(img.webp((300, 200))))})
+    client = ConvertingImageClient(inner)
+    _get(client, "u/x")
+    assert imaging.failure_note("u/x") == ("corrupt", "webp")
+    inner.responses["u/x"] = ImageHttpResponse(404, "text/html", b"")
+    _get(client, "u/x")
+    assert imaging.failure_note("u/x") is None                               # 报告按 P4 的 http_status 说明
+
+
+def test_r4_08_sixteen_bit_grayscale_is_scaled_not_clipped():
+    image = Image.frombytes("I;16", (32, 32), (30000).to_bytes(2, "little") * (32 * 32))
+    assert image.getextrema() == (30000, 30000)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    out = convert_to_jpeg(buffer.getvalue(), "png")
+    with Image.open(io.BytesIO(out)) as converted:
+        r, g, b = converted.convert("RGB").getpixel((10, 10))
+    assert 100 < r < 140 and r == g == b                                     # 30000 / 65535 ≈ 0.46 → 约 117
+
+
 def test_wrapping_is_idempotent_and_close_is_delegated():
     inner = _Inner({})
     client = ensure_converting(inner)

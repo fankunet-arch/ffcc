@@ -111,8 +111,9 @@ def main() -> int:
     sums = check_sums(release)
     gate.record("G1", "发布目录 = SHA256SUMS（无清单外文件）", sums["consistent"], **sums)
     history = {str(h): check_sums(Path(h)) for h in args.history}
-    gate.record("G2", "历史发布目录未被改动", all(h["mismatching"] == [] and h["missing"] == [] for h in history.values()),
-                history=history)
+    # R4-09：没有指定历史发布目录时不能“空集合即通过”
+    gate.record("G2", "历史发布目录未被改动", bool(history) and all(h["mismatching"] == [] and h["missing"] == []
+                                                          for h in history.values()), history=history)
 
     # G3 安装
     install, home = work / "install", work / "home"

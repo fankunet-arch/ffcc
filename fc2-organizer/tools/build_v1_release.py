@@ -37,7 +37,8 @@ APP_PACKAGES = ("fc2_metadata_core", "fc2_organizer", "fc2_amane_batch", "fc2_or
 DEPENDENCY_MANIFEST = "FFCC_DEPENDENCIES.json"
 # rc4：传输矩阵以外、经本轮审核的闭包成员版本（构建环境不同则拒绝构建，保证发布物与审核 / 测试的版本一致）。
 # Pillow 12.3.0：13.0.0 的 PIL._typing 在 CPython 3.14 上无法导入（依赖 3.15 的延迟导入），选用 12.x 最新版（EL-070）。
-REVIEWED_VERSIONS = {"typing_extensions": "4.16.0", "pillow": "12.3.0"}
+# R4-10：闭包中的每个成员都必须在审核清单中（传输矩阵 + 本表）；出现未审核的新分发包或版本不同则拒绝构建。
+REVIEWED_VERSIONS = {"typing_extensions": "4.16.0", "pillow": "12.3.0", "certifi": "2026.11.20", "idna": "3.20"}
 _DIST_INFO_SKIP = ("RECORD", "INSTALLER", "REQUESTED", "direct_url.json")
 RUNTIME_FILES = ("python.exe", "pythonw.exe", "python3.dll", "python314.dll", "vcruntime140.dll", "vcruntime140_1.dll",
                  "LICENSE.txt")
@@ -173,11 +174,13 @@ def build_vendor(target: Path) -> dict[str, str]:
         manifest["distributions"][entry["name"]] = {
             "version": entry["version"], "requires": entry["requires"], "optional": entry["optional"],
             "top_level": _top_level([Path(p) for p in copied]), "files": copied}
-    reviewed = {**VERIFIED_MATRIX, **REVIEWED_VERSIONS}
-    mismatched = {k: v for k, v in versions.items() if k in reviewed and reviewed[k] != v}
-    absent = [k for k in reviewed if k not in versions]
-    if mismatched or absent:
-        raise SystemExit(f"构建环境的依赖不等于已验证矩阵：{mismatched} 缺少：{absent}")
+    reviewed = {_normalize(k): v for k, v in {**VERIFIED_MATRIX, **REVIEWED_VERSIONS}.items()}
+    found = {_normalize(k): v for k, v in versions.items()}
+    mismatched = {k: v for k, v in found.items() if k in reviewed and reviewed[k] != v}
+    absent = [k for k in reviewed if k not in found]
+    unreviewed = sorted(k for k in found if k not in reviewed)
+    if mismatched or absent or unreviewed:
+        raise SystemExit(f"构建环境的依赖不等于已审核清单：版本不同 {mismatched}；缺少 {absent}；未审核 {unreviewed}")
     (target / DEPENDENCY_MANIFEST).write_text(json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True),
                                               encoding="utf-8")
     return versions

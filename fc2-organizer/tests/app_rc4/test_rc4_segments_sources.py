@@ -30,6 +30,8 @@ from app_v1._support import Lab, success_film
     ("FC2-1234567.pt1.mp4", ".pt1"),
     ("FC2-1234567 (1).mp4", "(1)"),
     ("FC2-1234567 [2].mp4", "[2]"),
+    ("FC2-1234567-1 タイトル.mp4", "-1"),
+    ("FC2-1234567 - 2.mp4", "- 2"),
 ])
 def test_segment_like_suffixes_are_detected(name, suffix):
     assert segment_suffix(name) == suffix
@@ -45,6 +47,10 @@ def test_segment_like_suffixes_are_detected(name, suffix):
     # 其它常见附加信息
     "FC2-PPV-1234567 2026.mp4", "FC2-PPV-1234567_60fps.mp4", "FC2-1234567 4K.mp4", "FC2-1234567-2160p.mp4",
     "FC2-1234567-uncensored-leak.mp4", "hhd800.com@video.mp4", "no number here-1.mp4",
+    # R4-03：以数字开头的日文 / 中文标题、小数
+    "FC2-PPV-1234567 18歳の女の子.mp4", "FC2-PPV-1234567 20歳.mp4", "FC2-PPV-1234567 2人目.mp4", "FC2-PPV-1234567 10代.mp4",
+    "FC2-PPV-1234567 1日目.mp4", "FC2-PPV-1234567 2時間.mp4", "FC2-PPV-1234567 2.5次元.mp4", "FC2-PPV-1234567 1.5h.mp4",
+    "FC2-PPV-1234567_3P.mp4", "FC2-PPV-1234567 2nd.mp4",
 ])
 def test_common_names_are_not_treated_as_segments(name):
     assert segment_suffix(name) is None

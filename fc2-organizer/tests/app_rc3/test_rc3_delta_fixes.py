@@ -106,7 +106,7 @@ def test_r3d_04_subtitle_retry_is_offered_even_after_a_settings_change(tmp_path,
         assert app.run is not None
         monkeypatch.setattr(gui, "retryable_companions", lambda run: 1)
         monkeypatch.setattr(app.session, "retry_companions", lambda run: retried.append(run) or [])
-        app.settings = replace(app.settings, sources=tuple(replace(s, enabled=s.source_id != "javdb")
+        app.settings = replace(app.settings, sources=tuple(replace(s, enabled=(not s.enabled) if s.source_id == "javdb" else s.enabled)
                                                            for s in app.settings.sources))
         app.on_retry()
         pump(root, app)

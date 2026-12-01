@@ -97,7 +97,7 @@ def check_runtime() -> CheckResult:
 def check_dependencies() -> CheckResult:
     path, manifest = _load_manifest()
     if manifest is None:
-        return CheckResult("dependencies", None, "没有依赖清单（开发环境运行，不是安装包）：跳过")
+        return _missing_manifest("dependencies")
     vendor = path.parent
     problems: list[str] = []
     dists = manifest["distributions"]
@@ -131,16 +131,36 @@ def check_dependencies() -> CheckResult:
 # ---------------------------------------------------------------- 3. 全部子模块导入
 
 def _optional_names(manifest: dict | None) -> set[str]:
+    """只在某个分发包中声明为可选、且**没有任何**分发包把它列为必需依赖的名字（R4-04：anyio 对 httpcore 可选、对 httpx 必需）。"""
     optional: set[str] = set()
+    required: set[str] = set()
     for entry in (manifest or {}).get("distributions", {}).values():
         optional.update(normalize_name(n) for n in entry.get("optional", []))
-    return optional
+        required.update(normalize_name(n) for n in entry.get("requires", []))
+    required.update(normalize_name(r) for r in (manifest or {}).get("roots", []))
+    return optional - required
+
+
+def packaged_vendor() -> Path | None:
+    """安装包布局（``<应用>\\runtime\\python.exe`` 旁有 ``vendor\\``）时返回 vendor 目录；开发环境返回 ``None``。"""
+    vendor = Path(sys.executable).resolve().parent.parent / "vendor"
+    if Path(sys.executable).resolve().parent.name.lower() == "runtime" and vendor.is_dir():
+        return vendor
+    return None
+
+
+def _missing_manifest(name: str) -> CheckResult:
+    """R4-05：安装包中缺少依赖清单是缺陷（FAIL），只有开发环境运行才跳过。"""
+    vendor = packaged_vendor()
+    if vendor is not None:
+        return CheckResult(name, False, f"安装包中缺少依赖清单 {MANIFEST_NAME}（{vendor}）：安装包不完整，请重新安装")
+    return CheckResult(name, None, "没有依赖清单（开发环境运行，不是安装包）：跳过")
 
 
 def check_imports() -> CheckResult:
     path, manifest = _load_manifest()
     if manifest is None:
-        return CheckResult("imports", None, "没有依赖清单（开发环境运行）：跳过")
+        return _missing_manifest("imports")
     optional = _optional_names(manifest)
     modules: list[str] = []
     for entry in manifest["distributions"].values():
@@ -240,7 +260,9 @@ async def _local_roundtrip(base: str, routes) -> list[str]:
     from fc2_organizer_app.imaging import ConvertingImageClient
 
     details = []
-    transport = HttpxTransport(timeout_seconds=10.0)
+    # R4-02：本机往返必须直连。显式传入 transport 时 httpx 不读取代理环境变量 / Windows 系统代理（allow_env_proxies=False），
+    # 否则用户配置的代理会把 127.0.0.1 的请求转出去，把“代理设置”误判成“安装包不完整”。生产代码路径（HttpxTransport）不变。
+    transport = HttpxTransport(timeout_seconds=10.0, transport=httpx.AsyncHTTPTransport())
     try:
         response = await transport.get(base + "/page.html")
         title = re.search(r"<h1 id='t'>(.*?)</h1>", response.text)

@@ -193,7 +193,7 @@ def test_r3_09_retry_after_a_settings_change_is_refused(tmp_path, monkeypatch):
         app.on_organize()
         pump(root, app)
         assert enabled(app, "retry")
-        app.settings = replace(app.settings, sources=tuple(replace(s, enabled=s.source_id != "javdb")
+        app.settings = replace(app.settings, sources=tuple(replace(s, enabled=(not s.enabled) if s.source_id == "javdb" else s.enabled)
                                                            for s in app.settings.sources))
         app.on_retry()
         assert not app.busy and any("设置已改变" in t for k, t in dialogs.log if k == "showwarning")
