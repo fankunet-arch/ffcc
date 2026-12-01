@@ -59,7 +59,7 @@ rc2 的元数据引擎（Core，CLOSED）与 8bc0137 相同，零 diff。
 
 | 项 | 状态 | 依据 |
 |---|---|---|
-| Windows 11 Pro x64 安装 / 升级（rc2 → rc3）/ 卸载 | 见 `RC3_EVIDENCE/RC3_INSTALL_CYCLE.jsonl` | rc3 真实安装循环（发布后补充；结果以证据为准） |
+| Windows 11 Pro x64 安装 / 升级（rc2 → rc3）/ 卸载 | SUPPORTED（20/20） | `RC3_EVIDENCE/RC3_INSTALL_CYCLE.jsonl`：真实 rc2 发布物安装 → 篡改拒绝 → 失败恢复 → 升级到 rc3（配置与媒体哈希不变）→ 卸载；Windows PowerShell 5.1.26100；第 1 次 19/20 为验证工具解码问题（EL-056） |
 | 大目录（> 2000 个媒体文件） | SUPPORTED（分批） | 合成 5000 个文件分 5 批完成（`RC3_SCALE_BENCH.jsonl`）；rc2 对同一目录整批失败 |
 | 已入库媒体库的批量重刮（仅补缺失 / 候选稿） | SUPPORTED（合成媒体库） | `tests/app_rc3/test_rc3_rescrape.py`；真实媒体库：UNVERIFIED（F25） |
 | 多实例（同一目录同时两个窗口 / 命令） | SUPPORTED（互斥） | 操作系统字节锁；第二个写入者被拒绝并说明原因 |

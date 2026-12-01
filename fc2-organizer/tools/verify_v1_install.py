@@ -33,10 +33,22 @@ def env(**extra):
     return base
 
 
+def decode(raw: bytes) -> str:
+    """子进程输出解码（rc3 EL-056）：Windows PowerShell 5.1 / 未设编码变量的 Python 向管道输出时使用控制台 / OEM 代码页
+    （中文 Windows 为 936），不是 UTF-8。先按 UTF-8 严格解码，失败再按控制台 / OEM 代码页解码；不依赖父进程的代码页设置。"""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        page = kernel32.GetConsoleOutputCP() or kernel32.GetOEMCP()
+        return raw.decode(f"cp{page}", "replace")
+
+
 def ps(script: Path, *args: str, **extra):
     completed = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), *args],
                                capture_output=True, env=env(**extra), timeout=600)
-    text = (completed.stdout + completed.stderr).decode("utf-8", "replace")
+    text = decode(completed.stdout + completed.stderr)
     return completed.returncode, text
 
 
@@ -82,12 +94,12 @@ def main() -> int:
     def cli(*cli_args, **extra):
         completed = subprocess.run([str(root / "current" / "runtime" / "python.exe"), "-m", "fc2_organizer_app",
                                     "--home", str(home), *cli_args], capture_output=True, env=env(**extra), timeout=300)
-        return completed.returncode, (completed.stdout + completed.stderr).decode("utf-8", "replace")
+        return completed.returncode, decode(completed.stdout + completed.stderr)
 
     # 1. 全新安装：走用户实际使用的 install.cmd（cmd → Windows PowerShell 5.1；末尾 pause 由标准输入回车结束）
     completed = subprocess.run(["cmd.exe", "/c", str(rel_a / "install.cmd"), "-InstallRoot", str(root)],
                                input=b"\r\n", capture_output=True, env=env(), timeout=600)
-    code, text = completed.returncode, (completed.stdout + completed.stderr).decode("utf-8", "replace")
+    code, text = completed.returncode, decode(completed.stdout + completed.stderr)
     record("fresh-install", code == 0 and label(root) and (root / "install.json").exists() and SHORTCUT.exists(),
            exit=code, label=label(root), shortcut=SHORTCUT.exists(), tail=text[-300:])
     label_a = label(root)

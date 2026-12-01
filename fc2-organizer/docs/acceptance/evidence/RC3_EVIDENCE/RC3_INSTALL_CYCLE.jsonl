@@ -1,0 +1,21 @@
+{"step": "fresh-install", "ok": true, "exit": 0, "label": "1.0.0rc2", "shortcut": true, "tail": "rograms\\FFCC\\current\n图形界面：开始菜单「FC2 Organizer」或 C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3b\\Programs\\FFCC\\current\\FFCC.cmd\n命令行：C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3b\\Programs\\FFCC\\current\\ffcc-cli.cmd\n配置目录（安装 / 升级 / 卸载都不会改动）：C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC\n请按任意键继续. . . \r\n"}
+{"step": "cli-version", "ok": true, "exit": 0, "out": "FC2 Organizer 1.0.0rc2"}
+{"step": "config-init", "ok": true, "exit": 0, "tail": "据模式：builtin（builtin = 内置多来源引擎；amane = 经 Amane 宿主）\r\n目标媒体库：C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3b\\媒体 Películas\\library\r\nAmane 地址：http://127.0.0.1:8000；token：未配置；已同意写入 Amane 元数据库：否\r\n并发条目数：4；单来源超时：20.0 秒\r\n  来源 fc2db_net  启用  （默认地址）\r\n  来源 javdb      启用  （默认地址）\r\n  来源 av123      启用  （默认地址）\r\n"}
+{"step": "cli-scan-unicode-paths", "ok": true, "exit": 0, "tail": "[   0] FC2-1234567    FC2-PPV-1234567 中文 canción.mp4\r\n共 1 个媒体文件；识别番号 1 个；扫描问题 0 个。\r\n"}
+{"step": "gui-start-exit", "ok": true, "exit": 0, "seconds": 4.9}
+{"step": "tampered-package-rejected", "ok": true, "exit": 1, "label": "1.0.0rc2"}
+{"step": "install-failure-recovery-after-check", "ok": true, "exit": 1, "label": "1.0.0rc2", "leftovers": []}
+{"step": "install-failure-recovery-during-swap", "ok": true, "exit": 1, "label": "1.0.0rc2", "leftovers": []}
+{"step": "still-runs-after-failed-installs", "ok": true, "exit": 0}
+{"step": "upgrade", "ok": true, "exit": 0, "current": "1.0.0rc3", "previous": "1.0.0rc2"}
+{"step": "config-preserved-after-upgrade", "ok": true, "exit": 0}
+{"step": "media-untouched-after-upgrade", "ok": true}
+{"step": "install-refuses-foreign-nonempty-root", "ok": true, "exit": 1}
+{"step": "uninstall-refuses-foreign-root", "ok": true, "exit": 1}
+{"step": "install-refuses-foreign-program-dirs", "ok": true, "exit": 1}
+{"step": "uninstall-keeps-foreign-program-dirs", "ok": true, "exit": 0}
+{"step": "uninstall-refuses-unknown-dir", "ok": true, "exit": 1}
+{"step": "uninstall", "ok": true, "exit": 0, "shortcut": false, "tail": "安装目录中还有不属于本软件程序文件的内容，已原样保留：C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3b\\Programs\\FFCC\n卸载完成。本软件的程序文件已删除。\n已保留（如需可手动删除）：配置目录 C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC；你的媒体文件与媒体库未被改动。\n"}
+{"step": "config-preserved-after-uninstall", "ok": true}
+{"step": "media-untouched-after-uninstall", "ok": true}
+{"step": "summary", "passed": 20, "total": 20, "release_a": "1.0.0rc2", "release_b": "1.0.0rc3", "windows_powershell": "5.1.26100.9818", "at": "2026-12-01T00:55:18Z"}

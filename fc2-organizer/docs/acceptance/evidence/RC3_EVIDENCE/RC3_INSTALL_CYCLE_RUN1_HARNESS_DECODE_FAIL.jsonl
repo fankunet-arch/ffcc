@@ -1,0 +1,21 @@
+{"step": "fresh-install", "ok": true, "exit": 0, "label": "1.0.0rc2", "shortcut": true, "tail": "�ν��棺��ʼ�˵���FC2 Organizer���� C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3\\Programs\\FFCC\\current\\FFCC.cmd\n�����У�C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3\\Programs\\FFCC\\current\\ffcc-cli.cmd\n����Ŀ¼����װ / ���� / ж�ض�����Ķ�����C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC\n�밴���������. . . \r\n"}
+{"step": "cli-version", "ok": true, "exit": 0, "out": "FC2 Organizer 1.0.0rc2"}
+{"step": "config-init", "ok": true, "exit": 0, "tail": " ������\r\nĿ��ý��⣺C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3\\ý�� Pel��culas\\library\r\nAmane ��ַ��http://127.0.0.1:8000��token��δ���ã���ͬ��д�� Amane Ԫ���ݿ⣺��\r\n������Ŀ����4������Դ��ʱ��20.0 ��\r\n  ��Դ fc2db_net  ����  ��Ĭ�ϵ�ַ��\r\n  ��Դ javdb      ����  ��Ĭ�ϵ�ַ��\r\n  ��Դ av123      ����  ��Ĭ�ϵ�ַ��\r\n"}
+{"step": "cli-scan-unicode-paths", "ok": true, "exit": 0, "tail": "[   0] FC2-1234567    FC2-PPV-1234567 ���� canci��n.mp4\r\n�� 1 ��ý���ļ���ʶ�𷬺� 1 ����ɨ������ 0 ����\r\n"}
+{"step": "gui-start-exit", "ok": true, "exit": 0, "seconds": 4.9}
+{"step": "tampered-package-rejected", "ok": false, "exit": 1, "label": "1.0.0rc2"}
+{"step": "install-failure-recovery-after-check", "ok": true, "exit": 1, "label": "1.0.0rc2", "leftovers": []}
+{"step": "install-failure-recovery-during-swap", "ok": true, "exit": 1, "label": "1.0.0rc2", "leftovers": []}
+{"step": "still-runs-after-failed-installs", "ok": true, "exit": 0}
+{"step": "upgrade", "ok": true, "exit": 0, "current": "1.0.0rc3", "previous": "1.0.0rc2"}
+{"step": "config-preserved-after-upgrade", "ok": true, "exit": 0}
+{"step": "media-untouched-after-upgrade", "ok": true}
+{"step": "install-refuses-foreign-nonempty-root", "ok": true, "exit": 1}
+{"step": "uninstall-refuses-foreign-root", "ok": true, "exit": 1}
+{"step": "install-refuses-foreign-program-dirs", "ok": true, "exit": 1}
+{"step": "uninstall-keeps-foreign-program-dirs", "ok": true, "exit": 0}
+{"step": "uninstall-refuses-unknown-dir", "ok": true, "exit": 1}
+{"step": "uninstall", "ok": true, "exit": 0, "shortcut": false, "tail": "��װĿ¼�л��в����ڱ����������ļ������ݣ���ԭ��������C:\\Users\\ctgVD\\.claude\\jobs\\fd04f65b\\tmp\\install-rc3\\Programs\\FFCC\nж����ɡ��������ĳ����ļ���ɾ����\n�ѱ�����������ֶ�ɾ����������Ŀ¼ C:\\Users\\ctgVD\\AppData\\Roaming\\FFCC�����ý���ļ���ý���δ���Ķ���\n"}
+{"step": "config-preserved-after-uninstall", "ok": true}
+{"step": "media-untouched-after-uninstall", "ok": true}
+{"step": "summary", "passed": 19, "total": 20, "release_a": "1.0.0rc2", "release_b": "1.0.0rc3", "windows_powershell": "5.1.26100.9818", "at": "2026-12-01T00:52:47Z"}
