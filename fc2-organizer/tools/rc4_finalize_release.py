@@ -58,20 +58,29 @@ def main() -> int:
     if bad or present != set(sums):
         raise SystemExit(f"发布目录与 SHA256SUMS 不一致：不一致 {bad[:5]}，清单外 {sorted(present - set(sums))[:5]}")
     target = release / "post-build"
-    target.mkdir(exist_ok=True)
+    copied: list[Path] = []
     for doc in args.doc:
-        source = Path(doc)
-        out = target / source.name
+        out = target / Path(doc).name
         if out.exists():
             raise SystemExit(f"{out} 已存在：拒绝覆盖")
-        shutil.copyfile(source, out)
-    files = sorted(p for p in release.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
-    lines = [f"{sha256(p)}  {p.relative_to(release).as_posix()}" for p in files]
-    (release / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    after = listed(release)
+    target.mkdir(exist_ok=True)
+    for doc in args.doc:
+        out = target / Path(doc).name
+        shutil.copyfile(doc, out)
+        copied.append(out)
+    # 只排除根目录的 SHA256SUMS 本身（amane-plugin/SHA256SUMS 等子目录中的同名文件是正式文件）。先计算、核对，再写入。
+    files = sorted(p for p in release.rglob("*") if p.is_file() and p.relative_to(release).as_posix() != "SHA256SUMS")
+    after = {p.relative_to(release).as_posix(): sha256(p) for p in files}
     changed = [n for n, d in sums.items() if after.get(n) != d]
     if changed:
-        raise SystemExit(f"内部错误：原有文件的哈希发生变化 {changed}")
+        for out in copied:
+            out.unlink()
+        if target.exists() and not any(target.iterdir()):
+            target.rmdir()
+        raise SystemExit(f"内部错误：原有文件的哈希发生变化 {changed}（已撤销本次复制，SHA256SUMS 未改动）")
+    lines = [f"{digest}  {name}" for name, digest in after.items()]
+    (release / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    after = listed(release)
     print(json.dumps({"release": str(release), "package_sha256": actual, "entries": len(after),
                       "added": sorted(set(after) - set(sums))}, ensure_ascii=False, indent=1))
     return 0
