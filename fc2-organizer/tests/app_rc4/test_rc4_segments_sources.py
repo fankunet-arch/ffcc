@@ -86,9 +86,11 @@ def test_a_lone_segment_is_blocked_kept_and_explained_while_normal_files_organiz
     assert not [n for n in lab.tree(lab.library) if n.startswith("FC2-1713543")]
 
 
-def test_two_segments_of_one_work_are_both_kept(tmp_path):
+def test_two_segments_of_one_work_with_a_gap_are_both_kept(tmp_path):
+    # rc4 原用例是完整的 -1 / -2（当时全部阻塞）；rc5（Owner 裁决 A）起完整分段组会被整理，见 tests/app_rc5。
+    # 这里改为仍必须阻塞的情况：缺第 2 段。
     films = [success_film("a", "x@FC2PPV-4699133-1.mp4", "FC2-4699133"),
-             success_film("b", "x@FC2PPV-4699133-2.mp4", "FC2-4699133")]
+             success_film("b", "x@FC2PPV-4699133-3.mp4", "FC2-4699133")]
     lab = Lab(tmp_path, films)
     sources = sorted(lab.src.iterdir())
     before = {p: _digest(p) for p in sources}
@@ -97,10 +99,11 @@ def test_two_segments_of_one_work_are_both_kept(tmp_path):
         async with lab.session() as session:
             discovery = session.scan(str(lab.src))
             round_ = await session.preview(discovery.items, discovery=discovery)
-            assert executable_count(round_) == 0          # 两段同号：P4 已按“同号”阻塞（不是 READY）
+            assert executable_count(round_) == 0          # 不是完整分段组：P4 按“同号”阻塞（不是 READY）
             return round_, await session.execute(round_)
     round_, run = lab.run(scenario())
     assert {r.status_code for r in preview_rows(round_)} == {"BLOCKED"}
+    assert all("缺第 2 段" in r.reason for r in preview_rows(round_))
     assert {r.status_code for r in result_rows(run)} == {"BLOCKED"}
     assert {p: _digest(p) for p in sources} == before
     assert lab.tree(lab.library) == []
@@ -110,7 +113,9 @@ def test_two_segments_of_one_work_are_both_kept(tmp_path):
 
 def test_javdb_is_off_by_default_but_kept_and_enableable():
     settings = AppSettings()
-    assert {s.source_id: s.enabled for s in settings.sources} == {"fc2db_net": True, "javdb": False, "av123": True}
+    # rc5：新增 ppvdatabank（默认启用）与 javarchive（最后兜底，默认启用，可停用）
+    assert {s.source_id: s.enabled for s in settings.sources} == {"fc2db_net": True, "ppvdatabank": True,
+                                                                   "javdb": False, "av123": True, "javarchive": True}
     enabled = AppSettings(sources=tuple(SourceSetting(s.source_id, True) for s in settings.sources)).validated()
     assert all(s.enabled for s in enabled.sources)                         # 人工启用仍可用
 

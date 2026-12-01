@@ -39,6 +39,8 @@ ALLOWED = (
     # FFCC-RC4-LIVE-FIX-20261201：rc4 合同授权的新增面——应用层测试、rc4 发布门禁工具、rc4 报告与证据（核心包仍为零 diff）
     r"tests/app_rc4/.+", r"tools/rc4_(release_gate|finalize_release)\.py",
     r"docs/review/RC4_.+", r"docs/acceptance/evidence/RC4_EVIDENCE/.+",
+    # rc5（Owner 2026-12-01 真实批次反馈：多分段整理、验证页识别、新增来源）：应用层测试、rc5 报告与证据
+    r"tests/app_rc5/.+", r"docs/review/RC5_.+", r"docs/acceptance/evidence/RC5_EVIDENCE/.+",
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
@@ -47,8 +49,8 @@ ZERO_DIFF = (
     r"src/fc2_metadata_core/.+", r"src/fc2_organizer/.+", r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/).+",
 )
 
 
@@ -89,7 +91,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 

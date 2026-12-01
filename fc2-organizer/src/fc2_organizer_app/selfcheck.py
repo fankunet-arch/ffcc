@@ -53,10 +53,15 @@ class CheckResult:
     summary: str
     details: list[str] = field(default_factory=list)
     elapsed_ms: float = 0.0
+    warning: str = ""        # rc5：通过但有需要用户知道的问题（例如某个来源要求浏览器验证、访问受限）
 
     @property
     def verdict(self) -> str:
-        return "SKIP" if self.ok is None else ("PASS" if self.ok else "FAIL")
+        if self.ok is None:
+            return "SKIP"
+        if not self.ok:
+            return "FAIL"
+        return "WARN" if self.warning else "PASS"
 
 
 def _timed(name: str, function, *args) -> CheckResult:
@@ -337,13 +342,19 @@ async def _network(home: Path | None) -> CheckResult:
         verdicts[source.source_id] = result.verdict
         details.append(f"来源 {source.source_id}：{result.text}（{result.detail}，{result.elapsed_ms:.0f} ms）")
     working = [s for s, v in verdicts.items() if v == "ok"]
+    restricted = [s for s, v in verdicts.items() if v == "restricted"]
     if working:
         summary = f"真实联网正常：可用来源 {', '.join(working)}"
     elif reachable:
         summary = "程序可以联网，但没有来源返回可用数据（来源侧问题，不是程序缺陷）"
     else:
         summary = "无法连接任何来源网站（本机网络 / 防火墙 / 来源不可达；本机 HTTP 自检结果见 local_http）"
-    return CheckResult("network", bool(working), summary, details)
+    warning = ""
+    if restricted:   # rc5：不能把“主要来源被拦”藏在“通过”里
+        warning = (f"来源 {', '.join(restricted)} 访问受限：网站对本网络要求浏览器验证（如 Cloudflare）或拒绝访问，"
+                   "FFCC 不绕过。只在这些来源收录的作品会取不到资料；可换一个网络或稍后重试，其它来源照常使用")
+        details.append("警告：" + warning)
+    return CheckResult("network", bool(working), summary, details, warning=warning)
 
 
 # ---------------------------------------------------------------- 汇总

@@ -86,6 +86,10 @@
 | EL-071 | 流程（门禁未执行） | RC4 全量回归 | rc3 真实联网测试的文档提交 b1e80b5 新增 `docs/review/METADATA_SOURCE_ASSESSMENT_20261201.md`，不在 V-SCOPE 允许清单内；该提交没有跑全量回归，门禁失败无人发现 | FIXED（rc4 在 V-SCOPE 中逐文件登记该报告） |
 | EL-072 | 测试方法（隐含假设） | RC4 全量回归（UTF-8 第 1 次：9349 通过 / 2 失败） | 3 个 rc3 GUI 测试用“停用 javdb”来制造设置变化；javdb 改为默认关闭后该操作不改变任何设置，2 个测试失败（预览未失效属正确行为） | FIXED（测试改为翻转 javdb 的当前状态；产品未改） |
 | EL-073 | 工具缺陷（我方，发布收尾） | RC4 发布收尾 | `rc4_finalize_release.py` 首版排除所有名为 SHA256SUMS 的文件，漏掉正式文件 `amane-plugin/SHA256SUMS`；工具的事后核对发现并中止，但此前已复制报告、改写根 SHA256SUMS | FIXED（先核对后写入、失败撤销；发布目录按构建器算法恢复，94 项与 BUILD_INFO 一致；再收尾） |
+| EL-074 | 需求 / 设计缺口（我方）**P1** | Owner 用 rc4 整理真实下载目录 | 真实目录中多分段（`-1/-2/-3`、`cd1/cd2`）与同号文件很常见；rc4 一律整组阻塞，Owner 的 10 个文件 0 个成功 | FIXED（rc5：完整分段组整理为 `-cd1..cdN`，不完整写明原因与改名方法） |
+| EL-075 | 程序（来源分类）P2 | Owner 真实批次 | fc2db.net 对 Owner 网络返回 Cloudflare 新版验证页（标题 “One moment, please...”），Core 只认识旧标题，被报成“解析失败（网站结构可能已变化）”，不熔断、原因误导 | FIXED（rc5：应用层识别 → 访问受限，不绕过） |
+| EL-076 | 测试方法（自检结论过宽）P3 | Owner 自检 | 主要来源受限时 `selfcheck --network` 仍显示“通过” | FIXED（rc5：`[WARN]` + 影响说明） |
+| EL-077 | 外部来源 / 覆盖 P2 | Owner 真实批次 | 在 Owner 网络上 fc2db.net 不可用时，只有 fc2db 收录的作品（FC2-4824605）没有任何来源 | FIXED（rc5：新增 ppvdatabank、javarchive 最后兜底；Owner 批次模拟复测 4/5 可整理，剩余 1 部为两份无后缀的同号文件，需人工确认） |
 
 ---
 

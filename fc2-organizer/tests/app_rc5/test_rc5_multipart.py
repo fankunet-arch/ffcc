@@ -1,0 +1,188 @@
+"""rc5（Owner 裁决 A，2026-12-01）：完整的多分段作品整理为 <番号>\\<番号>-cd1..cdN；不完整的同号文件照旧阻塞并说明原因。
+
+样本文件名取自 Owner 2026-12-01 18:46 的真实批次（内容为合成字节）。"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+
+import pytest
+
+from fc2_organizer_app import workflow
+from fc2_organizer_app.journal import EntryState, finish_companions, verify_run
+from fc2_organizer_app.multipart import analyse, segment_info
+from fc2_organizer_app.report import preview_rows, result_rows
+from fc2_organizer_app.rescrape import scan_library
+from fc2_organizer_app.workflow import executable_count, next_window
+
+from app_v1._support import Lab, success_film
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class _Item:
+    def __init__(self, path):
+        self.source_path = path
+
+
+# ---------------------------------------------------------------- 识别
+
+@pytest.mark.parametrize("names,complete", [
+    (["489155.com@FC2PPV-4916111-1.mp4", "489155.com@FC2PPV-4916111-2.mp4"], True),
+    (["FC2-4917715-cd1.mp4", "FC2-4917715-cd2.mp4"], True),
+    (["a@FC2PPV-4918854-3.mp4", "a@FC2PPV-4918854-1.mp4", "a@FC2PPV-4918854-2.mp4"], True),
+    (["x@FC2PPV-4699133-1.mp4", "x@FC2PPV-4699133-3.mp4"], False),                   # 缺第 2 段
+    (["FC2-4825061.mp4", "【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4"], False),     # 都没有分段后缀
+    (["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"], False),                          # 写法不一致
+    (["FC2-1700001-1.mp4", "FC2-1700001-2.mkv"], False),                            # 扩展名不同
+    (["FC2-1700001.mp4", "FC2-1700001-2.mp4"], False),                              # 完整版与分段并存
+    (["FC2-1700001-2.mp4", "FC2-1700001-3.mp4"], False),                            # 缺第 1 段
+])
+def test_complete_sets_are_recognised_and_nothing_else(tmp_path, names, complete):
+    items = [_Item(str(tmp_path / n)) for n in names]
+    analysis = analyse(items)
+    assert bool(analysis.sets) is complete
+    if complete:
+        (part_set,) = analysis.sets.values()
+        assert [segment_info(os.path.basename(p))[1] for p in part_set.members] == list(range(1, len(names) + 1))
+        assert len(analysis.items) == 1 and not analysis.notes
+    else:
+        assert len(analysis.items) == len(names) and len(analysis.notes) == len(names)
+
+
+def test_parts_in_different_directories_are_not_a_set(tmp_path):
+    items = [_Item(str(tmp_path / "a" / "FC2-1700001-1.mp4")), _Item(str(tmp_path / "b" / "FC2-1700001-2.mp4"))]
+    analysis = analyse(items)
+    assert not analysis.sets and all("不在同一个目录" in n for n in analysis.notes.values())
+
+
+def test_a_window_never_splits_a_set(tmp_path):
+    items = [_Item(str(tmp_path / n)) for n in ("FC2-1700001-1.mp4", "FC2-1700002.mp4", "FC2-1700001-2.mp4")]
+    window, remaining = next_window(items, set(), 1)
+    assert [os.path.basename(i.source_path) for i in window] == ["FC2-1700001-1.mp4", "FC2-1700001-2.mp4"]
+    assert remaining == 1
+
+
+# ---------------------------------------------------------------- 真实 P4 链路（Owner 的批次命名）
+
+OWNER_BATCH = [
+    ("a", "FC2 4825061 ハーフ美人妻/FC2-4825061.mp4", "FC2-4825061"),
+    ("b", "FC2 4825061 ハーフ美人妻/【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4", "FC2-4825061"),
+    ("c", "FC2-PPV-4916111 海で/489155.com@FC2PPV-4916111-1.mp4", "FC2-4916111"),
+    ("d", "FC2-PPV-4916111 海で/489155.com@FC2PPV-4916111-2.mp4", "FC2-4916111"),
+    ("e", "FC2-PPV-4917715 露出デート/FC2-4917715-cd1.mp4", "FC2-4917715"),
+    ("f", "FC2-PPV-4917715 露出デート/FC2-4917715-cd2.mp4", "FC2-4917715"),
+    ("g", "FC2-PPV-4918854 廃版/489155.com@FC2PPV-4918854-1.mp4", "FC2-4918854"),
+    ("h", "FC2-PPV-4918854 廃版/489155.com@FC2PPV-4918854-2.mp4", "FC2-4918854"),
+    ("i", "FC2-PPV-4918854 廃版/489155.com@FC2PPV-4918854-3.mp4", "FC2-4918854"),
+]
+
+
+def _owner_lab(tmp_path) -> Lab:
+    lab = Lab(tmp_path, [success_film(k, rel, n) for k, rel, n in OWNER_BATCH])
+    lab.write("FC2-PPV-4918854 廃版/489155.com@FC2PPV-4918854-2.srt")        # 第 2 段的字幕跟随第 2 段
+    lab.write("FC2-PPV-4918854 廃版/489155.com@FC2PPV-4918854-1.zh.srt")     # 第 1 段的字幕跟随第 1 段
+    return lab
+
+
+def _organize(lab: Lab):
+    async def scenario():
+        async with lab.session() as session:
+            discovery = session.scan(str(lab.src))
+            round_ = await session.preview(discovery.items, discovery=discovery)
+            return round_, await session.execute(round_)
+    return lab.run(scenario())
+
+
+def test_owner_batch_complete_sets_are_organised_as_cd_parts(tmp_path):
+    lab = _owner_lab(tmp_path)
+    before = {rel: _sha(lab.src / rel) for _k, rel, _n in OWNER_BATCH}
+    round_, run = _organize(lab)
+    assert executable_count(round_) == 3
+    preview = {Path(r.source_path).name: r for r in preview_rows(round_)}
+    assert preview["489155.com@FC2PPV-4918854-1.mp4"].target_media_path.endswith("FC2-4918854-cd1.mp4")
+    assert "共 3 段" in preview["489155.com@FC2PPV-4918854-1.mp4"].gaps
+    rows = {r.number: r for r in result_rows(run)}
+    for number, count in (("FC2-4916111", 2), ("FC2-4917715", 2), ("FC2-4918854", 3)):
+        row = rows[number]
+        assert row.status_code == "SUCCESS", (number, row.gaps)
+        assert f"{count} / {count} 段已入库" in row.gaps
+        folder = lab.library / number
+        assert not (folder / f"{number}.mp4").exists()
+        for k in range(1, count + 1):
+            assert (folder / f"{number}-cd{k}.mp4").is_file()
+        assert (folder / f"{number}.nfo").is_file()
+    # 字节原样、源文件已移出
+    for _k, rel, number in OWNER_BATCH[2:]:
+        k = segment_info(os.path.basename(rel))[1]
+        assert _sha(lab.library / number / f"{number}-cd{k}.mp4") == before[rel]
+        assert not (lab.src / rel).exists()
+    assert (lab.library / "FC2-4918854" / "FC2-4918854-cd2.srt").is_file()
+    assert (lab.library / "FC2-4918854" / "FC2-4918854-cd1.zh.srt").is_file()
+    # 不完整（两份同号、都没有分段后缀）：阻塞、原样保留、写明原因
+    dup = rows["FC2-4825061"]
+    assert dup.status_code == "BLOCKED" and "没有分段后缀" in dup.reason
+    for _k, rel, _n in OWNER_BATCH[:2]:
+        assert _sha(lab.src / rel) == before[rel]
+
+
+def test_rename_failure_keeps_parts_in_place_and_retry_completes(tmp_path, monkeypatch):
+    lab = Lab(tmp_path, [success_film("p", "FC2-1700101-1.mp4", "FC2-1700101"),
+                         success_film("q", "FC2-1700101-2.mp4", "FC2-1700101")])
+    real = workflow.rename_part_one
+    monkeypatch.setattr(workflow, "rename_part_one", lambda published, target: "模拟：改名失败")
+    round_, run = _organize(lab)
+    row = result_rows(run)[0]
+    assert row.status_code == "PARTIAL" and "未入库" in row.gaps
+    assert (lab.src / "FC2-1700101-2.mp4").exists()                         # 第 2 段保留在原处
+    assert (lab.library / "FC2-1700101" / "FC2-1700101.mp4").exists()       # 第 1 段如实停留在 P4 发布的位置
+    monkeypatch.setattr(workflow, "rename_part_one", real)
+
+    async def retry():
+        async with lab.session() as session:
+            return session.retry_companions(run)
+    outcomes = lab.run(retry())
+    assert all(o.status.value == "moved" for o in outcomes)
+    assert (lab.library / "FC2-1700101" / "FC2-1700101-cd1.mp4").is_file()
+    assert (lab.library / "FC2-1700101" / "FC2-1700101-cd2.mp4").is_file()
+    assert not (lab.library / "FC2-1700101" / "FC2-1700101.mp4").exists()
+
+
+def test_an_interrupted_multipart_organize_is_verified_and_finished(tmp_path, monkeypatch):
+    lab = Lab(tmp_path, [success_film("p", "FC2-1700201-1.mp4", "FC2-1700201"),
+                         success_film("q", "FC2-1700201-2.mp4", "FC2-1700201")])
+    monkeypatch.setattr(workflow, "rename_part_one", lambda published, target: "模拟：程序在改名前被中断")
+
+    async def scenario():
+        async with lab.session() as session:
+            discovery = session.scan(str(lab.src))
+            round_ = await session.preview(discovery.items, discovery=discovery)
+            run = await session.execute(round_)
+            session.abandon()                      # 会话结束：记录可由“核验中断的整理”处理
+            return run
+    run = lab.run(scenario())
+    monkeypatch.undo()
+    (entry,) = verify_run(Path(run.journal_path))
+    assert entry.state is EntryState.COMPLETED_WITH_GAPS
+    assert any("尚未改名" in m for m in entry.missing_artifacts)
+    assert entry.pending_companions == (str(lab.src / "FC2-1700201-2.mp4"),)
+    results = finish_companions(Path(run.journal_path))
+    assert ("moved" in {r for _s, r in results})
+    (entry,) = verify_run(Path(run.journal_path))
+    assert entry.state is EntryState.COMPLETED
+    assert sorted(os.listdir(lab.library / "FC2-1700201"))[:2] == ["FC2-1700201-cd1.mp4", "FC2-1700201-cd2.mp4"]
+
+
+def test_rescrape_treats_a_cd_folder_as_one_organised_work(tmp_path):
+    lab = Lab(tmp_path, [success_film("p", "FC2-1700301-1.mp4", "FC2-1700301"),
+                         success_film("q", "FC2-1700301-2.mp4", "FC2-1700301")])
+    _organize(lab)
+    scan = scan_library(str(lab.library))
+    entries = [e for e in scan.entries if e.number == "FC2-1700301"]
+    assert len(entries) == 1 and entries[0].state == "organized"
+    assert entries[0].media_path.endswith("FC2-1700301-cd1.mp4")
+    assert not entries[0].missing                                          # NFO 与图片都在：完整

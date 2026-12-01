@@ -19,7 +19,9 @@ from fc2_metadata_core.http.httpx_client import HttpxTransport
 from fc2_metadata_core.resource_control import SourceResourceGovernor
 from fc2_metadata_core.sources.adapters import build_default_registry
 
+from fc2_organizer_app.challenge import ChallengeAwareTransport
 from fc2_organizer_app.settings import AppSettings, SettingsError, read_token, title_priority
+from fc2_organizer_app.sources import FALLBACK_ONLY_SOURCES, build_registry
 
 __all__ = ["EngineError", "ProgressEngine", "EngineBundle", "build_engine", "SourceTestResult", "classify_source_result",
            "run_source_test", "load_source_tests", "record_source_test", "seconds_until_retest", "default_source_url",
@@ -61,20 +63,44 @@ class EngineBundle:
             await close()
 
 
-def _builtin(settings: AppSettings) -> EngineBundle:
-    config = AggregationConfig.create(
-        sources=[
-            SourceConfig(source_id=s.source_id, enabled=s.enabled, base_url=s.base_url,
-                         deadline_seconds=settings.source_deadline_seconds)
-            for s in settings.sources
-        ],
+class FallbackEngine:
+    """rc5：常规来源聚合没有取得元数据时，才查询“最后兜底”来源（JavArchive）；常规结果有元数据时从不访问兜底来源。"""
+
+    def __init__(self, main, fallback) -> None:
+        self._main = main
+        self._fallback = fallback
+
+    async def aggregate(self, number: str):
+        result = await self._main.aggregate(number)
+        if result.metadata is not None or self._fallback is None:
+            return result
+        rescue = await self._fallback.aggregate(number)
+        return rescue if rescue.metadata is not None else result
+
+
+def _config(settings: AppSettings, enabled_ids: set[str]) -> AggregationConfig:
+    return AggregationConfig.create(
+        sources=[SourceConfig(source_id=s.source_id, enabled=s.enabled and s.source_id in enabled_ids,
+                              base_url=s.base_url, deadline_seconds=settings.source_deadline_seconds)
+                 for s in settings.sources],
         max_concurrency=DEFAULT_MAX_CONCURRENCY,
-        # rc4 §6：标题优先保留可靠的原始标题；av123 的英文标题只在其它已启用来源都没有标题时使用
+        # rc4 §6 / rc5：标题优先卖家日文原文（fc2db_net、ppvdatabank）；av123 的英文标题只在其它来源都没有标题时使用
         field_priority={"title": title_priority(s.source_id for s in settings.sources)},
     )
-    transport = HttpxTransport()
-    engine = MultiSourceEngine(config, build_default_registry(), transport, governor=SourceResourceGovernor())
-    return EngineBundle(engine=ProgressEngine(engine), mode="builtin", _closers=(transport.aclose,))
+
+
+def _builtin(settings: AppSettings) -> EngineBundle:
+    transport = ChallengeAwareTransport(HttpxTransport())   # rc5：Cloudflare 验证页 → 访问受限（不绕过）
+    enabled = {s.source_id for s in settings.sources if s.enabled}
+    regular = enabled - set(FALLBACK_ONLY_SOURCES)
+    rescue = enabled & set(FALLBACK_ONLY_SOURCES)
+    registry = build_registry()
+    main = MultiSourceEngine(_config(settings, regular or rescue), registry, transport,
+                             governor=SourceResourceGovernor())
+    fallback = MultiSourceEngine(_config(settings, rescue), registry, transport, governor=SourceResourceGovernor()) \
+        if regular and rescue else None
+    return EngineBundle(engine=ProgressEngine(FallbackEngine(main, fallback)), mode="builtin",
+                        _closers=(transport.aclose,))
 
 
 def _amane(settings: AppSettings, home: Path | None) -> EngineBundle:
@@ -142,7 +168,7 @@ VERDICT_TEXT = {
     "ok": "可正常访问",
     "incomplete": "可访问，但返回数据不完整（缺标题或图片）",
     "not_found": "可访问，但没有该测试作品",
-    "restricted": "访问受限（被拦截 / 限流 / 熔断）",
+    "restricted": "访问受限（要求浏览器验证 / 被拦截 / 限流 / 熔断；FFCC 不绕过，可换网络或稍后重试）",
     "timeout": "超时",
     "network": "无法连接（网络 / DNS / TLS / 服务器错误）",
     "parse": "解析失败（网站结构可能已变化）",
@@ -190,7 +216,7 @@ def classify_source_result(source_result) -> tuple[str, str]:
 
 def default_source_url(source_id: str) -> str:
     try:
-        adapter = build_default_registry().create(source_id)
+        adapter = build_registry().create(source_id)
         return str(getattr(adapter, "default_base_url", "") or getattr(adapter, "base_url", "") or "")
     except Exception:  # noqa: BLE001 - 只用于界面显示
         return ""
@@ -212,8 +238,8 @@ async def run_source_test(settings: AppSettings, source_id: str, *, number: str 
         if engine_factory is not None:
             engine = engine_factory(config)
         else:
-            transport = HttpxTransport()
-            engine = MultiSourceEngine(config, build_default_registry(), transport, governor=SourceResourceGovernor())
+            transport = ChallengeAwareTransport(HttpxTransport())
+            engine = MultiSourceEngine(config, build_registry(), transport, governor=SourceResourceGovernor())
         result = await engine.aggregate(number)
         match = next((r for r in result.source_results if r.source_id == source_id), None)
         if match is None:

@@ -7,7 +7,8 @@
     G3 从发布包安装（install.ps1，清除 PSModulePath / PYTHON*，独立 FFCC_HOME，不建快捷方式）
     G4 运行时隔离：安装版 sys.path 只含安装目录；即使设置 PYTHONPATH 指向开发环境，依赖仍从安装目录加载
     G5 安装版自检 ``ffcc-cli.cmd selfcheck --network``：依赖完整性、全部子模块导入、本机受控 HTTP、图片转换、真实联网
-    G6 安装版命令行真实业务：合成视频文件 → 真实联网取元数据 → 整理 → 核对最终产物（视频、NFO、图片为可解码 JPEG）
+    G6 安装版命令行真实业务：合成视频文件 → 真实联网取元数据 → 整理 → 核对最终产物（视频、NFO、图片为可解码 JPEG；
+       rc5 起含一部三段的多分段作品：必须整理为 <番号>-cd1..cd3）
     G7 反向对照（EL-057 红孪生）：安装目录副本删去 typing_extensions → 自检必须 FAIL
     G8 判定分离：来源地址指向不存在的主机 → 自检必须判为“无法连接来源”，同时本机受控 HTTP 仍 PASS（不是程序缺陷）
 
@@ -29,9 +30,12 @@ import sys
 import time
 from pathlib import Path
 
-SAMPLES = {   # 合成视频文件名 → 预期番号（取自 rc3 真实联网测试的有效样本：一个旧作、一个新作）
-    "FC2-PPV-1097500.mp4": "FC2-1097500",
-    "【高画質】FC2-PPV-5012681 测试.mp4": "FC2-5012681",
+SAMPLES = {   # 合成视频文件名 → (预期番号, 分段序号)。rc3 真实联网测试的有效样本 + rc5 Owner 真实批次的三段作品
+    "FC2-PPV-1097500.mp4": ("FC2-1097500", None),
+    "【高画質】FC2-PPV-5012681 测试.mp4": ("FC2-5012681", None),
+    "489155.com@FC2PPV-4918854-1.mp4": ("FC2-4918854", 1),
+    "489155.com@FC2PPV-4918854-2.mp4": ("FC2-4918854", 2),
+    "489155.com@FC2PPV-4918854-3.mp4": ("FC2-4918854", 3),
 }
 
 
@@ -172,10 +176,18 @@ def main() -> int:
                              timeout=1800)
     (work / "G6_organize_console.txt").write_text(out, encoding="utf-8")
     products, ok, downloaded = {}, code == 0, []
-    for name, number in SAMPLES.items():
+    for name, (number, part) in SAMPLES.items():
         folder = library / number
-        media = folder / f"{number}.mp4"
+        # rc5：多分段作品整理为 <番号>-cd<K>.mp4，且不能残留 <番号>.mp4
+        media = folder / (f"{number}-cd{part}.mp4" if part else f"{number}.mp4")
         nfo = folder / f"{number}.nfo"
+        if part is not None:
+            products[f"{number}-cd{part}"] = {
+                "media_moved_intact": media.is_file() and sha256(media) == before[name] and not (source / name).exists(),
+                "no_plain_media": not (folder / f"{number}.mp4").exists()}
+            ok = ok and all(products[f"{number}-cd{part}"].values())
+            if part != 1:
+                continue
         images = sorted(p.name for p in folder.glob("*.jpg")) if folder.is_dir() else []
         decoded = {}
         for image in images:

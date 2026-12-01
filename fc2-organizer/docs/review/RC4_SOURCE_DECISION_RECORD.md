@@ -13,6 +13,15 @@
 | `javdb` | 默认关闭；保留适配器及人工启用能力；现有用户配置不得被静默覆盖；保留限流、熔断及失败隔离 | 只改变“没有保存过来源设置”时的默认值（`enabled=False`）；已保存的 `settings.json`（包括 `javdb` 为启用）原样读取，读取不改写文件；设置界面 / `ffcc-cli.cmd config --enable javdb` 仍可启用；适配器、资源控制与熔断代码未改动 | `settings.DEFAULT_DISABLED_SOURCES`；`packaging/config-template/settings.example.json` |
 | 其它候选来源（fc2cmadb、JavArchive、FC2PPV-DB、JAVten、PPVDataBank、FC2 官方等） | 暂不新增；不继续重复的访问限制测试；保留评估报告供未来研究；不绕过访问控制；不复制未经许可证审查的第三方代码 | 未新增适配器；rc4 期间未对候选来源发出任何请求；`METADATA_SOURCE_ASSESSMENT_20261201.md` 随发布物保留 | — |
 
+## 1a. rc5 变更（2026-12-01，Owner 真实批次反馈后指示“必须让刮削器可以执行任务”）
+
+| 来源 | rc5 处理 | 依据 |
+|---|---|---|
+| `fc2db_net` | 不变（默认启用、主要来源）。对部分网络返回 Cloudflare 验证页“One moment, please...”时判为**访问受限**（不绕过），不再误报为解析失败 | Owner 网络实测：每次返回验证页；A 机同时段多数请求返回正常页面 |
+| `ppvdatabank`（新增，默认启用） | 卖家日文原文、发售日、时长、卖家、缩略图；标题优先级第二 | 无登录、无验证页；robots `User-agent: *` Allow，Content-Signal `search=yes, use=reference, ai-train=no`；Owner 批次 5 部中收录 3 部 |
+| `javarchive`（新增，默认启用，**最后兜底**） | 只在其它全部已启用来源都没有结果时查询；只取番号与标题；不取图片、不跟随下载 / 广告链接 | rc3 评估中唯一补到现有来源缺失作品的候选；Owner 批次中 FC2-4824605 在 fc2db 之外只有它收录。性质为转载站（Owner 可在设置中停用） |
+| 其它候选 | 不采用：fc2cmadb（登录墙）、fc2ppv-db / JAVten（Cloudflare 挑战）、FC2 官方（A 机重定向到错误页）、需借用浏览器 Cookie 或伪装浏览器的方案（属于绕过） | 合同 §6“不得绕过访问控制” |
+
 ## 2. 影响与验证
 
 * 测试：`tests/app_rc4/test_rc4_segments_sources.py`（默认值、人工启用、旧配置不被改写、标题优先级只影响标题、其它字段顺序不变）。

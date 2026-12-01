@@ -128,6 +128,35 @@ def _artifact_paths(directory: str, number: str, policy: OutputPolicy) -> dict[s
             "extrafanart": os.path.join(directory, policy.extrafanart_dirname)}
 
 
+_CD_STEM = re.compile(r"(FC2-[0-9]{5,8})-cd([0-9]{1,2})", re.IGNORECASE)
+
+
+def _multipart_layout(items) -> dict[str, int]:
+    """rc5：识别本软件整理出的多分段布局——目录名为 ``<番号>``，其中恰好是 ``<番号>-cd1 .. -cdN``（N ≥ 2，同一扩展名），
+    且没有 ``<番号>.<ext>``。返回 {源路径（normcase）: 分段序号}；其它情况不在此列（照旧按单文件规则判断）。"""
+    groups: dict[tuple[str, str], list[tuple[int, str, str]]] = {}
+    plain: set[tuple[str, str]] = set()
+    for item in items:
+        directory = os.path.dirname(item.source_path)
+        stem, ext = os.path.splitext(os.path.basename(item.source_path))
+        match = _CD_STEM.fullmatch(stem)
+        key_dir = os.path.normcase(directory)
+        if match is not None and os.path.normcase(os.path.basename(directory)) == os.path.normcase(match.group(1)):
+            groups.setdefault((key_dir, match.group(1).upper()), []).append(
+                (int(match.group(2)), ext.lower(), item.source_path))
+        elif normalize_fc2_number(stem).canonical is not None:
+            plain.add((key_dir, normalize_fc2_number(stem).canonical.upper()))
+    roles: dict[str, int] = {}
+    for key, members in groups.items():
+        numbers = sorted(k for k, _e, _p in members)
+        if key in plain or len(members) < 2 or numbers != list(range(1, len(members) + 1)) \
+                or len({e for _k, e, _p in members}) != 1:
+            continue
+        for k, _e, path in members:
+            roles[os.path.normcase(path)] = k
+    return roles
+
+
 def scan_library(root: str, *, policy: OutputPolicy | None = None,
                  cancelled: Callable[[], bool] | None = None) -> LibraryScan:
     """只读扫描（递归）。``cancelled()`` 为真时提前结束，结果中注明未完成（由调用方显示）。"""
@@ -135,6 +164,7 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
     if not root or not os.path.isdir(root):
         raise RescrapeError("请选择存在的媒体库目录")
     discovery = discover_media(os.path.abspath(root))
+    parts_of = _multipart_layout(discovery.items)
     raw = []
     for item in discovery.items:
         if cancelled is not None and cancelled():
@@ -144,6 +174,11 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
         number = normalize_fc2_number(name).canonical
         if number is None:
             raw.append([item, directory, None, "unrecognized", "文件名中未识别到 FC2 番号"])
+            continue
+        role = parts_of.get(os.path.normcase(item.source_path))
+        if role is not None:       # rc5：完整的多分段布局 <番号>\<番号>-cd1..cdN：第 1 段代表整部作品，其余分段不单独列出
+            if role == 1:
+                raw.append([item, directory, number, "organized", ""])
             continue
         stem = os.path.splitext(name)[0]
         if os.path.normcase(stem) != os.path.normcase(number) \

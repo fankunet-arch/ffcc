@@ -36,8 +36,10 @@ from fc2_organizer_app.companions import (
     CompanionStatus,
     move_companion,
     plan_companions,
+    plan_transfer,
     scan_companions,
 )
+from fc2_organizer_app.multipart import PartSet, analyse, part_target_name
 from fc2_organizer_app.engines import EngineBundle, build_engine
 from fc2_organizer_app.imaging import ensure_converting
 from fc2_organizer_app.journal import RunJournal, file_identity, release_active
@@ -91,7 +93,12 @@ RESOURCE_LIMIT_TEXT = ("本轮条目过多或图片数据超过内存上限（P4
 def next_window(items, previewed: set[str], size: int):
     """rc3 G02：大目录分轮处理。返回 (本轮条目, 本轮之后仍未预览的条目数)。已在本任务中预览过的源文件不再进入后续轮次。"""
     fresh = [item for item in items if os.path.normcase(item.source_path) not in previewed]
-    return tuple(fresh[:size]), max(0, len(fresh) - size)
+    window = fresh[:size]
+    # rc5：同一番号的文件（多分段作品的各段）必须进入同一轮，否则完整的分段组会被拆成“不完整”而阻塞
+    from fc2_organizer_app.multipart import number_of
+    numbers = {n for n in (number_of(item.source_path) for item in window) if n is not None}
+    window += [item for item in fresh[size:] if number_of(item.source_path) in numbers]
+    return tuple(window), max(0, len(fresh) - len(window))
 
 
 def same_path(a: str | None, b: str | None) -> bool:
@@ -173,23 +180,55 @@ class PreviewRound:
     companion_notes: dict[int, list[str]] = field(default_factory=dict)  # rc3 R3-08：同目录未归属 / 歧义字幕
     consumed: bool = False               # rc3 R3-01：已交给执行器（执行或空选择）后不能再次执行
     segment_suffixes: dict[int, str] = field(default_factory=dict)   # rc4 §7：番号后带分段 / 序号后缀 → 不执行
+    # rc5（Owner 裁决 A）：完整多分段作品。键都是 P4 条目下标（第 1 段）
+    part_sets: dict[int, PartSet] = field(default_factory=dict)
+    part_plans: dict[int, list[CompanionPlan]] = field(default_factory=dict)       # 第 2..N 段的搬运计划
+    multipart_targets: dict[int, tuple[str, str]] = field(default_factory=dict)    # (P4 发布路径 <番号>.ext, -cd1 路径)
+    multipart_notes: dict[int, str] = field(default_factory=dict)    # 同号但不是完整分段组（P4 已阻塞）的具体原因
+    multipart_blocked: dict[int, str] = field(default_factory=dict)  # 完整分段组但无法建立计划 → 不执行
 
 
 def excluded_indices(round_: "PreviewRound") -> set[int]:
-    """不交给执行器的条目：目标路径过长（EL-011）、多个不同番号（rc3 F03）、分段 / 序号后缀（rc4 §7）。"""
-    return set(round_.path_too_long) | set(round_.number_conflicts) | set(round_.segment_suffixes)
+    """不交给执行器的条目：目标路径过长（EL-011）、多个不同番号（rc3 F03）、分段 / 序号后缀（rc4 §7）、
+    无法建立计划的多分段作品（rc5）。"""
+    return (set(round_.path_too_long) | set(round_.number_conflicts) | set(round_.segment_suffixes)
+            | set(round_.multipart_blocked))
+
+
+def _multipart_fields(holder) -> dict:
+    return {"part_sets": dict(holder.part_sets), "multipart_targets": dict(holder.multipart_targets),
+            "multipart_notes": dict(holder.multipart_notes), "multipart_blocked": dict(holder.multipart_blocked)}
 
 
 @dataclass
 class RunResult:
     result: BatchExecutionResult
-    companion_outcomes: list[CompanionOutcome] = field(default_factory=list)
+    companion_outcomes: list[CompanionOutcome] = field(default_factory=list)   # 字幕与多分段的第 2..N 段（plan.kind）
     journal_path: str | None = None
     path_too_long: dict[int, int] = field(default_factory=dict)
     source_dir: str | None = None
     number_conflicts: dict[int, str] = field(default_factory=dict)
     companion_notes: dict[int, list[str]] = field(default_factory=dict)
     segment_suffixes: dict[int, str] = field(default_factory=dict)
+    part_sets: dict[int, PartSet] = field(default_factory=dict)
+    multipart_targets: dict[int, tuple[str, str]] = field(default_factory=dict)
+    multipart_notes: dict[int, str] = field(default_factory=dict)
+    multipart_blocked: dict[int, str] = field(default_factory=dict)
+
+
+def rename_part_one(published: str, target: str) -> str | None:
+    """rc5：把 P4 发布的 ``<番号>.<ext>`` 改名为 ``<番号>-cd1.<ext>``（同一目录，永不覆盖）。成功或已完成返回 ``None``，否则返回原因。"""
+    if os.path.lexists(target):
+        if not os.path.lexists(published):
+            return None                                   # 之前已经改名
+        return f"{os.path.basename(target)} 已存在，未覆盖；第 1 段保留为 {os.path.basename(published)}"
+    if not os.path.isfile(published) or os.path.islink(published):
+        return f"第 1 段不在目标位置（{os.path.basename(published)}）"
+    try:
+        os.rename(published, target)                      # Windows：目标存在时失败，不会覆盖
+    except OSError as exc:
+        return f"第 1 段未能改名为 {os.path.basename(target)}（{exc.strerror or type(exc).__name__}）"
+    return None
 
 
 class OrganizerSession:
@@ -269,11 +308,20 @@ class OrganizerSession:
         self._stop_requested = False      # 新的一轮预览：之前未被消费的停止请求不再有效
         if self._bundle is not None and self._bundle.preflight is not None:
             await self._bundle.preflight()
+        # rc5：完整的分段组只把第 1 段交给 P4；不完整的同号文件照旧交给 P4（P4 按同号阻塞），并记下具体原因
+        analysis = analyse(tuple(items))
         try:
-            preview = await self._orchestrator.preview(tuple(items))
+            preview = await self._orchestrator.preview(analysis.items)
         except OrchestrationResourceLimitError:
             raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
-        round_ = self._attach_companions(preview, discovery)
+        part_sets, notes = {}, {}
+        for item in preview.items:
+            key = os.path.normcase(item.source_path)
+            if key in analysis.sets:
+                part_sets[item.index] = analysis.sets[key]
+            if key in analysis.notes:
+                notes[item.index] = analysis.notes[key]
+        round_ = self._attach_companions(preview, discovery, part_sets, notes)
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
         return round_
@@ -286,7 +334,10 @@ class OrganizerSession:
             preview = await self._orchestrator.preview_retry(run.result, scope=scope)
         except OrchestrationResourceLimitError:
             raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
-        round_ = self._attach_companions(preview, None)
+        indices = {item.index for item in preview.items}
+        round_ = self._attach_companions(preview, None,
+                                         {i: s for i, s in run.part_sets.items() if i in indices},
+                                         {i: n for i, n in run.multipart_notes.items() if i in indices})
         round_.source_dir = run.source_dir
         return round_
 
@@ -301,7 +352,8 @@ class OrganizerSession:
         except (OrchestrationConsumedError, OrchestrationInputError) as exc:
             raise WorkflowError(_refusal_text(exc)) from None
         return RunResult(result, [], None, dict(round_.path_too_long), round_.source_dir,
-                         dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes))
+                         dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes),
+                         **_multipart_fields(round_))
 
     def abandon(self) -> None:
         """会话放弃之前的执行结果（重新扫描 / 预览）：它们的执行记录从此可在“核验中断的整理”中处理（rc3 EL-032）。"""
@@ -309,18 +361,49 @@ class OrganizerSession:
             release_active(path)
         self._journals = []
 
-    def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None) -> PreviewRound:
+    def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None,
+                           part_sets: dict | None = None, multipart_notes: dict | None = None) -> PreviewRound:
+        part_sets = part_sets or {}
         all_sources = [item.media_item.source_path for item in preview.items]
+        # rc5：第 2..N 段也参加字幕归属（每段的字幕跟随该段）
+        all_sources += [member for part_set in part_sets.values() for member in part_set.members[1:]]
         scan = scan_companions(all_sources)
         found, ambiguous = scan.found, scan.ambiguous
         companions: dict[int, list[CompanionPlan]] = {}
+        part_plans: dict[int, list[CompanionPlan]] = {}
+        multipart_targets: dict[int, tuple[str, str]] = {}
+        multipart_blocked: dict[int, str] = {}
         refused: list[str] = []
         too_long: dict[int, int] = {}
         check_length = not long_paths_enabled()
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
-            plans, rejected = plan_companions(item.index, item.final_media_path, found.get(item.source_path, []))
+            media_target = item.final_media_path
+            part_set = part_sets.get(item.index)
+            parts: list[CompanionPlan] = []
+            extra_plans: list[CompanionPlan] = []
+            if part_set is not None:
+                directory = os.path.dirname(item.final_media_path)
+                media_target = os.path.join(directory, part_target_name(
+                    part_set.number, 1, os.path.splitext(item.final_media_path)[1]))
+                if item.canonical_number != part_set.number:
+                    multipart_blocked[item.index] = "多分段作品的番号与识别结果不一致，未整理"
+                for k, member in enumerate(part_set.members[1:], start=2):
+                    target = os.path.join(directory, part_target_name(part_set.number, k, os.path.splitext(member)[1]))
+                    plan = plan_transfer(item.index, member, target)
+                    if plan is None:
+                        multipart_blocked[item.index] = (f"第 {k} 段（{os.path.basename(member)}）不是常规文件或无法读取，"
+                                                         "整组未整理，源文件保留")
+                        continue
+                    parts.append(plan)
+                    subs, rejected = plan_companions(item.index, target, found.get(member, []))
+                    extra_plans.extend(subs)
+                    refused.extend(rejected)
+                multipart_targets[item.index] = (item.final_media_path, media_target)
+                part_plans[item.index] = parts
+            plans, rejected = plan_companions(item.index, media_target, found.get(item.source_path, []))
+            plans = plans + extra_plans
             if plans:
                 companions[item.index] = plans
             refused.extend(rejected)
@@ -333,7 +416,8 @@ class OrganizerSession:
                 if item.extrafanart_directory:
                     lengths.append(_wlen(item.extrafanart_directory) + 1 + max(EXTRAFANART_NAME_ALLOWANCE,
                                                                                P4_TEMP_NAME_LENGTH))
-                lengths.extend(_wlen(plan.target_path) for plan in plans)
+                lengths.extend(_wlen(plan.target_path) for plan in plans + parts)
+                lengths.append(_wlen(media_target))
                 if max(lengths) >= WINDOWS_MAX_PATH:
                     too_long[item.index] = max(lengths)
         conflicts = {}
@@ -349,7 +433,7 @@ class OrganizerSession:
                 numbers = distinct_numbers(os.path.basename(item.source_path))
                 if len(numbers) > 1:
                     conflicts[item.index] = "、".join(numbers)
-                else:
+                elif item.index not in part_sets:    # rc5：完整分段组的第 1 段不再按“单个分段”阻塞
                     suffix = segment_suffix(os.path.basename(item.source_path))
                     if suffix is not None:
                         segments[item.index] = suffix
@@ -360,7 +444,9 @@ class OrganizerSession:
                 notes[item.index] = mine
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
                             None, self.library_root, settings_key(self.settings), conflicts, notes,
-                            segment_suffixes=segments)
+                            segment_suffixes=segments, part_sets=dict(part_sets), part_plans=part_plans,
+                            multipart_targets=multipart_targets, multipart_notes=dict(multipart_notes or {}),
+                            multipart_blocked=multipart_blocked)
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
@@ -376,24 +462,29 @@ class OrganizerSession:
             selection = tuple(sorted(allowed - excluded))
             if not selection:
                 raise WorkflowError("没有可以执行的条目：目标路径超过 Windows 260 字符限制、文件名中含多个不同番号，"
-                                    "或文件名在番号后带分段 / 序号后缀。请缩短目标媒体库路径 / 启用长路径支持，"
-                                    "或人工确认后改正文件名再重试")
+                                    "文件名在番号后带分段 / 序号后缀（不是完整的分段组），或分段文件无法读取。"
+                                    "请缩短目标媒体库路径 / 启用长路径支持，或人工确认后改正文件名再重试")
         entries = []
         for item in preview.items:
             if not item.executable or (selection is not None and item.index not in selection):
                 continue
-            entries.append({
+            published, final = round_.multipart_targets.get(item.index, (item.final_media_path, item.final_media_path))
+            entry = {
                 "index": item.index, "source_path": item.source_path, "source_size": item.source_size,
                 "source_identity": file_identity(item.source_path),
                 "target_real": os.path.realpath(item.target_directory),
-                "target_directory": item.target_directory, "target_media_path": item.final_media_path,
+                "target_directory": item.target_directory, "target_media_path": final,
                 # G2-01：计划生成的附属文件，供中断后核验“影片已入库但附属文件未完成”
                 "artifacts": [p for p in (item.nfo_target, item.poster_target, item.fanart_target, item.thumb_target)
                               if p],
+                # rc5：多分段作品的第 2..N 段与字幕一样记录（kind = part），核验 / 补完时按记录的目标路径处理
                 "companions": [{"source": c.source_path, "target": c.target_path, "size": _size(c.source_path),
-                                "identity": file_identity(c.source_path)}
-                               for c in round_.companions.get(item.index, [])],
-            })
+                                "identity": file_identity(c.source_path), "kind": c.kind}
+                               for c in round_.part_plans.get(item.index, []) + round_.companions.get(item.index, [])],
+            }
+            if published != final:
+                entry["published_media_path"] = published     # P4 发布的 <番号>.<ext>，整理后改名为 -cd1
+            entries.append(entry)
         # rc3 EL-035：同一媒体库 / 源目录同时只允许一个进程整理（操作系统锁，崩溃自动释放）
         lock = directory_lock(self.library_root, round_.source_dir or "", purpose="整理")
         try:
@@ -424,7 +515,8 @@ class OrganizerSession:
                 self._cancel = None
                 self._stop_requested = False
             run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
-                            dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes))
+                            dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes),
+                            **_multipart_fields(round_))
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
@@ -451,21 +543,28 @@ class OrganizerSession:
     def _move_companions(result: BatchExecutionResult, round_: PreviewRound) -> list[CompanionOutcome]:
         outcomes: list[CompanionOutcome] = []
         for item in result.items:
-            plans = round_.companions.get(item.index, [])
-            if not plans:
+            plans = round_.part_plans.get(item.index, []) + round_.companions.get(item.index, [])
+            if not plans and item.index not in round_.multipart_targets:
                 continue
             # G2D-02：只在影片完全成功之后移动字幕。PARTIAL 的目标目录由 P4 的续传检查点管理，往其中放入字幕会使续传以
             # UNEXPECTED_ENTRY 被拒绝；字幕留在原处，续传成功的那一轮会把它们移到影片旁。
             done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
+            # rc5：多分段作品先把 P4 发布的 <番号>.<ext> 改名为 -cd1；改名失败则其余分段与字幕都不移动（保留在原处）
+            rename_error = rename_part_one(*round_.multipart_targets[item.index]) \
+                if done and item.index in round_.multipart_targets else None
             for plan in plans:
-                if done:
+                if done and rename_error is not None:
+                    outcomes.append(CompanionOutcome(plan, CompanionStatus.FAILED, rename_error))
+                elif done:
                     outcomes.append(move_companion(plan))
                 elif film_in_library(item):
+                    what = "其余分段" if plan.kind == "part" else "字幕"
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
-                                                     "影片已入库但附属文件未完成：字幕在续传完成后移动"))
+                                                     f"影片已入库但附属文件未完成：{what}在续传完成后移动"))
                 else:
+                    what = "该分段" if plan.kind == "part" else "字幕"
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
-                                                     "影片尚未进入媒体库，字幕保留在原处"))
+                                                     f"影片尚未进入媒体库，{what}保留在原处"))
         return outcomes
 
     def retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
@@ -478,11 +577,23 @@ class OrganizerSession:
 
     def _retry_companions(self, run: RunResult) -> list[CompanionOutcome]:
         retried: list[CompanionOutcome] = []
+        rename_errors: dict[int, str | None] = {}
         for outcome in run.companion_outcomes:
             if outcome.status not in (CompanionStatus.FAILED, CompanionStatus.CONFLICT, CompanionStatus.SKIPPED_CHANGED):
                 retried.append(outcome)
                 continue
-            fresh, _rejected = plan_companions(outcome.plan.item_index, outcome.plan.target_media_path,
+            index = outcome.plan.item_index
+            if index in run.multipart_targets:       # rc5：先补完第 1 段的改名（已完成则无操作）
+                if index not in rename_errors:
+                    rename_errors[index] = rename_part_one(*run.multipart_targets[index])
+                if rename_errors[index] is not None:
+                    retried.append(CompanionOutcome(outcome.plan, CompanionStatus.FAILED, rename_errors[index]))
+                    continue
+            if outcome.plan.kind == "part":
+                fresh_part = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path)
+                retried.append(move_companion(fresh_part) if fresh_part is not None else outcome)
+                continue
+            fresh, _rejected = plan_companions(index, outcome.plan.target_media_path,
                                                [(outcome.plan.source_path, outcome.plan.suffix)])
             retried.append(move_companion(fresh[0]) if fresh else outcome)
         run.companion_outcomes = retried
@@ -497,7 +608,11 @@ class OrganizerSession:
                          previous.source_dir or retry.source_dir,
                          {**previous.number_conflicts, **retry.number_conflicts},
                          {**previous.companion_notes, **retry.companion_notes},
-                         {**previous.segment_suffixes, **retry.segment_suffixes})
+                         {**previous.segment_suffixes, **retry.segment_suffixes},
+                         part_sets={**previous.part_sets, **retry.part_sets},
+                         multipart_targets={**previous.multipart_targets, **retry.multipart_targets},
+                         multipart_notes={**previous.multipart_notes, **retry.multipart_notes},
+                         multipart_blocked={**previous.multipart_blocked, **retry.multipart_blocked})
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):
@@ -528,7 +643,9 @@ def _target_identities(run: RunResult) -> dict:
     identities = {}
     for item in run.result.items:
         if item.disposition is ExecutionDisposition.EXECUTED and item.final_media_path:
-            identity = file_identity(item.final_media_path)
+            # rc5：多分段作品的目标媒体是改名后的 -cd1（改名未完成时仍是 P4 发布的路径）
+            published, final = run.multipart_targets.get(item.index, (item.final_media_path, item.final_media_path))
+            identity = file_identity(final) or file_identity(published)
             if identity is not None:
                 identities[item.index] = identity
     return identities

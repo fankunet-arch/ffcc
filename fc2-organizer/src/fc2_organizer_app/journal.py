@@ -372,6 +372,13 @@ def _target_matches(entry: dict, target_stat) -> bool | None:
 def _verify_entry(entry: dict) -> VerifiedEntry:
     source, target, directory = entry["source_path"], entry["target_media_path"], entry["target_directory"]
     source_stat, target_stat, dir_stat = _lstat(source), _lstat(target), _lstat(directory)
+    # rc5：多分段作品的目标是 <番号>-cd1；P4 先发布 <番号>.<ext>，随后改名。改名未完成时以 P4 发布的文件判断影片是否已入库
+    published = entry.get("published_media_path")
+    rename_pending = False
+    if target_stat is None and type(published) is str and published:
+        published_stat = _lstat(published)
+        if published_stat:
+            target_stat, rename_pending = published_stat, True
     leftovers: tuple[str, ...] = ()
     if _is_plain_directory(dir_stat):
         try:
@@ -400,6 +407,9 @@ def _verify_entry(entry: dict) -> VerifiedEntry:
             both = tuple(f"{c['source']}（目标处已有同名字幕：{c['target']}）" for c in entry.get("companions", [])
                          if _lstat(c["source"]) and _lstat(c["target"]))
             missing = missing + both
+            if rename_pending:
+                missing = (f"多分段作品第 1 段尚未改名为 {os.path.basename(target)}（目前为 {os.path.basename(published)}）",) \
+                    + missing
             state = EntryState.COMPLETED_WITH_GAPS if (missing or pending or leftovers) else EntryState.COMPLETED
     elif source_stat:
         state = EntryState.DIRECTORY_ONLY if dir_stat else EntryState.NOT_STARTED
@@ -450,7 +460,8 @@ def finish_companions(path: Path) -> list[tuple[str, str]]:
 
 
 def _finish_companions(path: Path) -> list[tuple[str, str]]:
-    from fc2_organizer_app.companions import move_companion, plan_companions
+    from fc2_organizer_app.companions import move_companion, plan_companions, plan_transfer
+    from fc2_organizer_app.workflow import rename_part_one
 
     results = []
     if run_is_active(path):
@@ -459,6 +470,12 @@ def _finish_companions(path: Path) -> list[tuple[str, str]]:
         verified = _verify_entry(entry)
         if verified.state not in (EntryState.COMPLETED_WITH_GAPS, EntryState.COMPLETED):
             continue
+        published = entry.get("published_media_path")
+        if type(published) is str and published:     # rc5：先补完多分段作品第 1 段的改名（不覆盖）
+            error = rename_part_one(published, entry["target_media_path"])
+            if error is not None:
+                results.append((entry["target_media_path"], f"跳过：{error}"))
+                continue
         for companion in entry.get("companions", []):
             if companion["source"] not in verified.pending_companions:
                 continue
@@ -466,6 +483,13 @@ def _finish_companions(path: Path) -> list[tuple[str, str]]:
                                                              companion["size"]):
                 # G2D-05 / rc3：不是整理时记录的那个文件（身份或大小不同）——不移动
                 results.append((companion["source"], "跳过：文件与整理时记录的不一致"))
+                continue
+            if companion.get("kind") == "part":         # rc5：分段的目标名已记录，按记录的目标路径搬运
+                part = plan_transfer(index, companion["source"], companion["target"])
+                if part is None:
+                    results.append((companion["source"], "跳过：无法重新建立计划"))
+                    continue
+                results.append((companion["source"], move_companion(part).status.value))
                 continue
             stem = Path(entry["target_media_path"]).stem
             suffix = Path(companion["target"]).name[len(stem):]

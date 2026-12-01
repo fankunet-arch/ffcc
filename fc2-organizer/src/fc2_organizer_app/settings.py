@@ -19,12 +19,13 @@ from pathlib import Path
 
 from fc2_metadata_core.aggregation import (
     DEFAULT_SOURCE_DEADLINE_SECONDS,
-    DEFAULT_SOURCE_ORDER,
     AggregationConfigError,
     SourceConfig,
     validate_base_url,
 )
-from fc2_metadata_core.sources.adapters import build_default_registry
+
+from fc2_organizer_app.sources import APP_SOURCE_ORDER as DEFAULT_SOURCE_ORDER
+from fc2_organizer_app.sources import build_registry as build_default_registry
 
 __all__ = [
     "METADATA_MODES",
@@ -64,7 +65,9 @@ class SourceSetting:
 # 只影响“没有保存过来源配置”的情况：已保存的 settings.json 中的 sources（含 javdb 的 enabled 值）原样读取，不被覆盖。
 DEFAULT_DISABLED_SOURCES = frozenset({"javdb"})
 # rc4 §6：av123 的标题来自其英文页面，只作为缺失时的回退——无论来源顺序如何，标题字段的优先级中 av123 永远排在最后。
-FALLBACK_ONLY_TITLE_SOURCES = ("av123",)
+FALLBACK_ONLY_TITLE_SOURCES = ("av123", "javarchive")
+# rc5：PPVDataBank 与 fc2db_net 同源（卖家日文原文）——标题优先级紧随 fc2db_net，排在 javdb 之前
+ORIGINAL_TITLE_SOURCES = ("fc2db_net", "ppvdatabank")
 
 
 def _default_sources() -> tuple[SourceSetting, ...]:
@@ -75,8 +78,9 @@ def _default_sources() -> tuple[SourceSetting, ...]:
 def title_priority(source_ids) -> tuple[str, ...]:
     """标题字段的来源优先级：保持配置顺序，只把“仅作回退”的来源（av123 英文标题）移到最后。其它字段不受影响。"""
     ids = tuple(source_ids)
-    return tuple(s for s in ids if s not in FALLBACK_ONLY_TITLE_SOURCES) + \
-        tuple(s for s in ids if s in FALLBACK_ONLY_TITLE_SOURCES)
+    original = tuple(s for s in ORIGINAL_TITLE_SOURCES if s in ids)
+    middle = tuple(s for s in ids if s not in FALLBACK_ONLY_TITLE_SOURCES and s not in ORIGINAL_TITLE_SOURCES)
+    return original + middle + tuple(s for s in ids if s in FALLBACK_ONLY_TITLE_SOURCES)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +165,10 @@ class AppSettings:
                 if not isinstance(entry, dict) or "source_id" not in entry:
                     raise SettingsError(f"sources[{index}] 格式非法")
                 parsed.append(SourceSetting(entry["source_id"], entry.get("enabled", True), entry.get("base_url")))
+            # rc5：以后版本新增的来源（例如 ppvdatabank）追加到已保存列表末尾、按默认启用状态；
+            # 已保存的来源及其启用状态、地址、顺序都不改变（不静默覆盖用户配置）。
+            saved = {entry.source_id for entry in parsed}
+            parsed += [s for s in _default_sources() if s.source_id not in saved]
             values["sources"] = tuple(parsed)
         if isinstance(values.get("source_deadline_seconds"), int) and not isinstance(values["source_deadline_seconds"], bool):
             values["source_deadline_seconds"] = float(values["source_deadline_seconds"])

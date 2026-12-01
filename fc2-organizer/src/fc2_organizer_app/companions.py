@@ -43,6 +43,7 @@ __all__ = [
     "scan_companions",
     "find_companions",
     "plan_companions",
+    "plan_transfer",
     "move_companion",
 ]
 
@@ -68,6 +69,7 @@ class CompanionPlan:
     identity: EntryIdentity
     suffix: str                 # ".srt" / ".zh.srt" ...（源字幕名去掉视频主名后的部分）
     target_media_path: str      # 所属影片的目标媒体路径（重试时据此重建计划）
+    kind: str = "subtitle"      # rc5："subtitle" 字幕；"part" 多分段作品的第 2..N 段（目标名固定为 <番号>-cdK.<ext>）
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +236,14 @@ def plan_companions(item_index: int, target_media_path: str, companions: list[tu
         seen_targets.add(key)
         plans.append(CompanionPlan(item_index, source, target, identity, suffix, target_media_path))
     return plans, refused
+
+
+def plan_transfer(item_index: int, source: str, target: str, *, kind: str = "part") -> CompanionPlan | None:
+    """rc5：为一个“目标路径已确定”的文件建立搬运计划（多分段作品的第 2..N 段）。源不是常规文件 / 是链接 → ``None``。"""
+    identity = _fs.snapshot(source)
+    if not isinstance(identity, EntryIdentity) or identity.entry_type is not EntryType.FILE:
+        return None
+    return CompanionPlan(item_index, source, target, identity, "", target, kind)
 
 
 def move_companion(plan: CompanionPlan) -> CompanionOutcome:

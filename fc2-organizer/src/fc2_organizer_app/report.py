@@ -139,6 +139,9 @@ def _excluded_reason(index: int, holder) -> str | None:
     conflict = holder.number_conflicts.get(index)
     if conflict:
         return NUMBER_CONFLICT_TEXT.format(numbers=conflict)
+    blocked = getattr(holder, "multipart_blocked", {}).get(index)
+    if blocked:
+        return blocked
     suffix = getattr(holder, "segment_suffixes", {}).get(index)
     if suffix:
         return SEGMENT_TEXT.format(suffix=suffix)
@@ -158,12 +161,19 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         excluded = _excluded_reason(item.index, round_)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
         gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
-        reason = excluded if excluded else _reason(item.issue)
+        # rc5：同号但不是完整分段组的条目（P4 按同号阻塞），原因写明缺哪一段 / 为什么不能整理
+        reason = excluded or round_.multipart_notes.get(item.index) or _reason(item.issue)
+        target = item.final_media_path or ""
+        part_set = round_.part_sets.get(item.index)
+        if part_set is not None and item.index in round_.multipart_targets and not excluded:
+            target = round_.multipart_targets[item.index][1]
+            gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … "
+                           f"{part_set.number}-cd{part_set.count}{Path(target).suffix}")
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status="阻塞" if excluded else state_text[item.state],
             reason=reason,
-            target_media_path=item.final_media_path or "", title=title, field_sources=sources,
+            target_media_path=target, title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
             warnings=",".join(w.value for w in item.warnings), retryable="",
             status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
@@ -179,8 +189,12 @@ def _result_code(item, companions, too_long: bool) -> tuple[str, list[str]]:
         status = item.execution_status
         gaps, download_failed = _image_gaps(item)
         bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
-        if bad:
-            gaps.append(f"{len(bad)} 个字幕未完成")
+        bad_parts = [c for c in bad if c.plan.kind == "part"]
+        if bad_parts:   # rc5：多分段作品中未入库的分段（源文件保留在原处）
+            gaps.extend(f"分段 {Path(c.plan.target_path).name} 未入库（{c.detail or COMPANION_TEXT[c.status]}）"
+                        for c in bad_parts)
+        if len(bad) > len(bad_parts):
+            gaps.append(f"{len(bad) - len(bad_parts)} 个字幕未完成")
         if status is ExecutionStatus.SUCCESS:
             return ("PARTIAL" if bad or download_failed else "SUCCESS"), gaps
         if status is ExecutionStatus.PARTIAL:
@@ -202,6 +216,8 @@ def _result_status(item, companions) -> str:
         status = item.execution_status
         bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
         if status is ExecutionStatus.SUCCESS:
+            if any(c.plan.kind == "part" for c in bad):
+                return "部分成功（多分段作品未全部入库，未入库的分段保留在原处，可重试）"
             return "部分成功（字幕未完成，可重试字幕）" if bad else "成功"
         if status is ExecutionStatus.PARTIAL:
             # G2-04：区分“影片已入库、附属文件未完成”与“影片尚未入库（源仍在，可续传）”
@@ -242,12 +258,21 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         status = "阻塞" if excluded else _result_status(item, companions)
         if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
             status = "部分成功（来源提供的图片未取得，原因见“缺口”；可用“批量重刮 · 仅补图片”补齐）"
+        target = item.final_media_path or ""
+        parts = [c for c in companions if c.plan.kind == "part"]
+        if item.index in run.multipart_targets and item.disposition is ExecutionDisposition.EXECUTED:
+            # rc5：改名后的 -cd1（改名失败时如实显示 P4 发布的位置）
+            published, final = run.multipart_targets[item.index]
+            target = final if os.path.lexists(final) or not os.path.lexists(published) else published
+            moved = sum(1 for c in parts if c.status is CompanionStatus.MOVED)
+            gaps.insert(0, f"多分段作品：{moved + (1 if target == final else 0)} / {len(parts) + 1} 段已入库")
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=status,
-            reason=excluded if excluded else _source_aware(_reason(item.issue), item),
-            target_media_path=item.final_media_path or "", title=title, field_sources=sources,
-            subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}" for c in companions),
+            reason=excluded or run.multipart_notes.get(item.index) or _source_aware(_reason(item.issue), item),
+            target_media_path=target, title=title, field_sources=sources,
+            subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
+                                for c in companions if c.plan.kind != "part"),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
     return rows
