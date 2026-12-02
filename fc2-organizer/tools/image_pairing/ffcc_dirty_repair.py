@@ -256,6 +256,7 @@ def undo(log_path: str) -> dict:
 # ---- 图形界面 ---------------------------------------------------------------------------------------------------------------------
 
 SETTINGS = Path(__file__).with_name("dirty_repair_settings.json")
+LOG_DIR = Path(__file__).with_name("logs")
 KIND_LABEL = {"sheet": "缩略图拼图", "rename": "目录重名"}
 
 
@@ -386,7 +387,7 @@ def run_gui() -> None:
             return
         if not messagebox.askyesno("确认修复", f"将处理 {len(chosen)} 项（改名 / 同盘移动，不覆盖，写日志，可撤销）。\n建议先关闭正在使用媒体库的播放器。\n\n确认开始？"):
             return
-        outcome = execute(chosen, str(Path(__file__).with_name("logs")))
+        outcome = execute(chosen, str(LOG_DIR))
         done = {id(row): (ok, note) for row, ok, note in outcome["results"]}
         for item, row in by_item.items():
             if id(row) in done:
@@ -399,7 +400,7 @@ def run_gui() -> None:
         messagebox.showinfo("完成", f"成功 {outcome['done']} 项，失败 {outcome['failed']} 项。\n\n日志：{outcome['log']}\n（要还原：“撤销一次修复…”，选这份日志。）")
 
     def do_undo() -> None:
-        chosen = filedialog.askopenfilename(initialdir=str(Path(__file__).with_name("logs")), filetypes=[("修复日志", "*.csv")])
+        chosen = filedialog.askopenfilename(initialdir=str(LOG_DIR), filetypes=[("修复日志", "*.csv")])
         if not chosen:
             return
         if not messagebox.askyesno("确认撤销", "按这份日志把改过的名字 / 移动过的文件还原。\n只还原日志里成功的步骤，位置被占用的会跳过。\n\n确认？"):
@@ -436,7 +437,7 @@ def _cli(argv: list[str]) -> int:
         print(row.status, "|", KIND_LABEL[row.kind], "|", row.detail, "|", row.note)
     print(f"共 {len(rows)} 项，可修复 {sum(r.movable for r in rows)} 项")
     if apply:
-        outcome = execute([r for r in rows if r.movable], str(Path(__file__).with_name("logs")))
+        outcome = execute([r for r in rows if r.movable], str(LOG_DIR))
         print(f"成功 {outcome['done']}，失败 {outcome['failed']}；日志 {outcome['log']}")
     return 0
 

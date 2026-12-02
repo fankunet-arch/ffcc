@@ -46,8 +46,9 @@
 * 目标文件夹已存在、改名后的目录已存在：不合并、不覆盖。没有 Pillow：只修目录名，不识别拼图。
 * 只做改名 / 同盘移动；改目录名时先改里面的文件、最后改目录，中途任何文件失败就不改目录。NFO 里的标题文字不动。
 * 限制：只认 Jellyfin 默认的 10 × 10 拼图；拼图恢复到 `<作品目录>\320 - 10x10\`（没有 `.trickplay` 这一层）。
+  超过 10 张时，还原编号假定原来的编号是 0…N-1 连续的；如果原来中间就缺了一张、而且剩下的每张又都是满的，顺序核对发现不了这种情况——请在预览里抽查一两张作品。
 
 命令行：`python ffcc_dirty_repair.py <媒体库目录>`（只预览）；加 `--apply` 执行；`python ffcc_dirty_repair.py --undo <日志.csv>` 撤销。
 
 ## 测试
-`python -m pytest test_ffcc_image_pairing.py test_ffcc_dirty_repair.py -q`（38 项；需要 Pillow）。
+`python -m pytest test_ffcc_image_pairing.py test_ffcc_dirty_repair.py -q`（39 项；需要 Pillow）。

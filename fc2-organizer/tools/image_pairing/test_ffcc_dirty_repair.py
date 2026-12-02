@@ -228,6 +228,53 @@ def test_file_conflict_stops_before_the_directory_is_renamed(tmp_path):
     assert (folder / f"{old}.mp4").read_bytes() == b"v"                      # 没有任何文件被覆盖 / 丢失
 
 
+def _walk(widget):
+    yield widget
+    for child in widget.winfo_children():
+        yield from _walk(child)
+
+
+def test_gui_scans_and_fixes_the_selected_rows(tmp_path, monkeypatch):
+    tk = pytest.importorskip("tkinter")
+    try:
+        tk.Tk().destroy()
+    except tk.TclError:
+        pytest.skip("no display")
+    from tkinter import messagebox, ttk
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    old = "FC2-2213597 Fc2-Ppv 2213597 Weekend"
+    folder = work(lib, old)
+    make_sheet(folder / f"{old}-image1.jpg", 0, 100)
+    monkeypatch.setattr(rd, "SETTINGS", tmp_path / "settings.json")
+    monkeypatch.setattr(rd, "LOG_DIR", tmp_path / "logs")                    # 日志不写进仓库
+    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
+    monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
+    seen = {}
+
+    def fake_mainloop(self, n=0):
+        buttons = {w["text"]: w for w in _walk(self) if isinstance(w, ttk.Button)}
+        entry = next(w for w in _walk(self) if isinstance(w, ttk.Entry))
+        entry.delete(0, "end")
+        entry.insert(0, str(lib))
+        buttons["① 扫描"].invoke()
+        table = next(w for w in _walk(self) if isinstance(w, ttk.Treeview))
+        kinds = sorted(table.item(i, "values")[1] for i in table.get_children())
+        scrolls = [w for w in _walk(self) if isinstance(w, ttk.Scrollbar)]
+        seen["kinds"] = kinds
+        seen["scrolls"] = sorted(str(w.cget("orient")) for w in scrolls)
+        buttons["② 修复选中的"].invoke()
+        seen["after"] = sorted(table.item(i, "values")[2] for i in table.get_children())
+        self.destroy()
+
+    monkeypatch.setattr(tk.Tk, "mainloop", fake_mainloop)
+    rd.run_gui()
+    assert seen["kinds"] == ["目录重名", "缩略图拼图"] and seen["scrolls"] == ["horizontal", "vertical"]
+    assert seen["after"] == ["已修复", "已修复"]
+    assert (lib / "FC2-2213597 Weekend" / "100 - 10x10" / "0.jpg").is_file()
+    assert list((tmp_path / "logs").glob("dirty_repair_*.csv"))
+
+
 def test_sheet_fix_and_rename_work_together_and_can_be_undone(tmp_path):
     lib = tmp_path / "lib"
     lib.mkdir()
