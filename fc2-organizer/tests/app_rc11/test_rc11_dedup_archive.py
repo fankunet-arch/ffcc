@@ -65,16 +65,18 @@ def test_trailing_info_only_recognises_keyword_suffixes(stem, expected):
 def test_already_organised_cd_names_stay_cd_names(tmp_path):
     """审核报告 A2：``<番号> <标题>-cd1.mp4`` / ``-cd2.mp4``（上一轮整理的结果）不能被改编成 ``-1`` / ``-2``。"""
     names = ["FC2-PPV-4000001 長いタイトル-cd1.mp4", "FC2-PPV-4000001 長いタイトル-cd2.mp4"]
-    items = [_Item(_video(tmp_path / "w" / n, pad=100 * i + 1000)) for i, n in enumerate(names)]
+    # rc13：分辨率相同、时长完全一样又没有缩略图可区分的两个文件整组待确认（R8），分段给不同的时长
+    items = [_Item(_video(tmp_path / "w" / n, seconds=1800 - 300 * i, pad=100 * i + 1000)) for i, n in enumerate(names)]
     (part_set,) = analyse(items).sets.values()
     assert not part_set.plain and part_set.count == 2
 
 
 def test_bare_numeric_suffix_is_recognised_only_for_a_complete_1_to_n_set(tmp_path):
-    complete = [_Item(_video(tmp_path / "a" / f"FC2-PPV-4000002 title-{k}.mp4", pad=1000 + k)) for k in (1, 2)]
+    complete = [_Item(_video(tmp_path / "a" / f"FC2-PPV-4000002 title-{k}.mp4", seconds=2000 - 300 * k, pad=1000 + k))
+                for k in (1, 2)]
     (part_set,) = analyse(complete).sets.values()
     assert not part_set.plain
-    gap = [_Item(_video(tmp_path / "b" / f"FC2-PPV-4000003 title-{k}.mp4", pad=1000 + k)) for k in (1, 3)]
+    gap = [_Item(_video(tmp_path / "b" / f"FC2-PPV-4000003 title-{k}.mp4", seconds=2000 - 300 * k, pad=1000 + k)) for k in (1, 3)]
     (part_set,) = analyse(gap).sets.values()
     assert part_set.plain                       # 不是 1..N：不能确定是分段，保持 rc6 的按先后编号
 
@@ -133,30 +135,33 @@ def test_different_films_with_the_same_number_remain_parts(tmp_path):
 
 def test_without_thumbnails_two_different_files_are_numbered_with_a_warning(tmp_path):
     first = _video(tmp_path / "a" / "FC2-PPV-4100003 x.mp4", pad=1111)
-    second = _video(tmp_path / "b" / "FC2-PPV-4100003 y.mp4", pad=2222)
+    second = _video(tmp_path / "b" / "FC2-PPV-4100003 y.mp4", seconds=1500, pad=2222)     # rc13：等长同分辨率会整组待确认（R8）
     (part_set,) = analyse([_Item(first), _Item(second)]).sets.values()
     assert part_set.plain and "没有可比对的缩略图" in part_set.warning
 
 
 def test_a_weak_but_spread_match_is_only_warned_about(tmp_path, monkeypatch):
-    """rc12：rc11 的 8%–15%“待确认”档取消；分布很广但比例偏低（suspect）只提醒，不移动任何文件。"""
+    """rc12：分布很广但比例偏低（suspect）只提醒。rc13（R8，取代 rc12 的期望）：两个长片分辨率不同、时长一样、缩略图没有确认
+    → 整组待确认，不再按分段编号（rc12 审核 R12-01：这样的组在库里成了同一部片的两份）。"""
     big, small = _two_versions(tmp_path)
     monkeypatch.setattr(dedup, "compare", lambda a, b, **k: trickfp.Relation("segment", 0.06, 0, 100, 6, 9, 1.0, 1.0, 1.0,
                                                                              "a", True))
     analysis = analyse([_Item(big), _Item(small)])
-    (part_set,) = analysis.sets.values()
-    assert not analysis.sides and part_set.count == 2 and "疑似" in part_set.warning
+    assert not analysis.sets
+    ((category, reason),) = analysis.held.values()
+    assert category == "hold" and "R8" in reason
 
 
 def test_a_declared_cd_set_is_compared_but_never_deduplicated(tmp_path, monkeypatch):
-    """rc12（F5）：写明分段序号的完整分段组也比较画面；判为版本时只提醒“疑似以前整理成假分段”，不去重。"""
+    """rc12（F5）：写明分段序号的完整分段组也比较画面。rc13（G2，取代 rc12 的“只提醒”）：判为同一部片的版本、又都带分段后缀
+    （旧版 FFCC 整理成的假分段）→ 整组待确认；仍然不自动删掉任何一份。"""
     items = [_Item(_video(tmp_path / f"FC2-PPV-4100004-cd{k}.mp4", pad=1000 + k)) for k in (1, 2)]
     for item in items:
         write_sheets(Path(item.source_path), 7)
     analysis = analyse(items)
-    (part_set,) = analysis.sets.values()
-    assert part_set.count == 2 and not part_set.plain and not analysis.sides
-    assert "疑似以前整理成假分段" in part_set.warning
+    assert not analysis.sets and not any(s.category == "duplicate" for ss in analysis.sides.values() for s in ss)
+    ((category, reason),) = analysis.held.values()
+    assert category == "hold" and "都带分段后缀" in reason
 
 
 def test_byte_identical_copies_are_hashed_once_and_collapsed(tmp_path):
@@ -265,7 +270,8 @@ def test_an_ad_is_not_organised_and_is_archived_for_confirmation(tmp_path):
     (lab.src / "FC2-PPV-4300002 t" / "promo.mp4").write_bytes(mp4_bytes(60, 1280, 720, pad=500))
     round_, preview, run, _ = _organize(lab)
     assert executable_count(round_) == 0
-    assert preview[0].status_code == "BLOCKED" and "疑似广告" in preview[0].reason and "待确认" in preview[0].destination
+    # rc13：待确认的条目单独统计（HELD），不再算作“阻塞”
+    assert preview[0].status_code == "HELD" and "疑似广告" in preview[0].reason and "待确认" in preview[0].destination
     assert any(p.startswith("_FFCC/待确认/FC2-4300002/promo.mp4") for p in lab.tree(lab.src))
     assert lab.tree(lab.library) == []
 

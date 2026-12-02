@@ -54,7 +54,7 @@ from fc2_organizer_app.settings import AppSettings, app_home
 
 __all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
            "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview",
-           "next_window", "excluded_indices", "segment_suffix", "archivable_count"]
+           "next_window", "excluded_indices", "segment_suffix", "archivable_count", "archive_source_text"]
 
 
 class WorkflowError(RuntimeError):
@@ -66,10 +66,24 @@ EXTRAFANART_NAME_ALLOWANCE = 16  # "fanart9999.jpg" 一类文件名的长度余�
 P4_TEMP_NAME_LENGTH = len(".fc2tmp-" + "0" * 32 + ".part")  # P4 执行器在目标目录内建立的临时文件名（45 字符）
 
 
+ARCHIVE_SOURCE_TEXT = ("待整理目录位于 _FFCC 归档目录之内（{source}）：_FFCC 里是已经归档的重复 / 待确认文件，不会再被整理，"
+                       "扫描结果会是空的。要重新整理其中的文件，请先用 undo-archive 还原（或把文件拖回源目录），"
+                       "再选择源目录本身（_FFCC 的上一级）")
+
+
+def archive_source_text(source: str) -> str:
+    """rc13 G8：扫描起点在 ``_FFCC`` 之内时给出的明确说明（不在之内返回空串）。"""
+    from fc2_organizer_app.archive import in_archive_dir
+    return ARCHIVE_SOURCE_TEXT.format(source=source) if source and in_archive_dir(source) else ""
+
+
 def check_paths(source: str, library: str) -> tuple[str, str]:
-    """图形界面与命令行共用的目录检查（G2-11 / G3-13）：都必须存在；媒体库不能位于待整理目录之内，反之亦然。"""
+    """图形界面与命令行共用的目录检查（G2-11 / G3-13）：都必须存在；媒体库不能位于待整理目录之内，反之亦然；
+    rc13 G8：待整理目录不能在 _FFCC 归档目录之内。"""
     if not source or not os.path.isdir(source):
         raise WorkflowError("请选择存在的待整理目录")
+    if archive_source_text(source):
+        raise WorkflowError(archive_source_text(os.path.abspath(source)))
     if not library or not os.path.isdir(library):
         raise WorkflowError("请选择存在的目标媒体库目录")
     src = os.path.normcase(os.path.abspath(source))
@@ -236,6 +250,8 @@ class PreviewRound:
     sides: dict[int, list] = field(default_factory=dict)                  # 留下的条目下标 → [dedup.SideFile]
     held: dict[int, tuple[str, str]] = field(default_factory=dict)        # 条目下标 → (类别, 原因)；原因同时写在 multipart_blocked 里
     metadata_retries: dict[str, bool] = field(default_factory=dict)       # rc12 F10：番号 → 自动重试后是否取得元数据
+    wholes: set[int] = field(default_factory=set)       # rc13：带分段后缀、但已确认是完整版的条目（不按“单独的分段”阻塞）
+    group_rules: dict[str, str] = field(default_factory=dict)   # rc13：番号 → 命中的同号规则（R1 … R12）
 
 
 def excluded_indices(round_: "PreviewRound") -> set[int]:
@@ -249,7 +265,8 @@ def _multipart_fields(holder) -> dict:
     return {"part_sets": dict(holder.part_sets), "multipart_targets": dict(holder.multipart_targets),
             "multipart_notes": dict(holder.multipart_notes), "multipart_blocked": dict(holder.multipart_blocked),
             "sides": dict(holder.sides), "held": dict(holder.held),
-            "metadata_retries": dict(getattr(holder, "metadata_retries", {}))}
+            "metadata_retries": dict(getattr(holder, "metadata_retries", {})),
+            "wholes": set(getattr(holder, "wholes", set())), "group_rules": dict(getattr(holder, "group_rules", {}))}
 
 
 @dataclass
@@ -269,6 +286,8 @@ class RunResult:
     sides: dict[int, list] = field(default_factory=dict)
     held: dict[int, tuple[str, str]] = field(default_factory=dict)
     metadata_retries: dict[str, bool] = field(default_factory=dict)
+    wholes: set[int] = field(default_factory=set)
+    group_rules: dict[str, str] = field(default_factory=dict)
     archive_records: list = field(default_factory=list)      # rc11：本轮移进 _FFCC 的每一步（archive.ArchiveRecord）
     archive_log: str | None = None                           # 记录-<时间>.csv 的路径
     archive_error: str = ""                                  # rc12 F7：记录写不进去，归档已停止（界面 / 命令行显示）
@@ -377,8 +396,11 @@ class OrganizerSession:
         except OrchestrationResourceLimitError:
             raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
         part_sets, notes, sides, held = {}, {}, {}, {}
+        wholes: set[int] = set()
         for item in preview.items:
             key = os.path.normcase(item.source_path)
+            if key in analysis.wholes:
+                wholes.add(item.index)
             if key in analysis.sets:
                 part_sets[item.index] = analysis.sets[key]
             if key in analysis.notes:
@@ -389,7 +411,8 @@ class OrganizerSession:
                 held[item.index] = analysis.held[key]
         round_ = self._attach_companions(preview, discovery, part_sets, notes,
                                          source_root=source_dir if source_dir is not None else (discovery.root if discovery is not None else None),
-                                         sides=sides, held=held)
+                                         sides=sides, held=held, wholes=wholes)
+        round_.group_rules = dict(analysis.rules)
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
         self._attach_retries(round_)
@@ -415,7 +438,9 @@ class OrganizerSession:
                                          {i: n for i, n in run.multipart_notes.items() if i in indices},
                                          source_root=run.source_dir,
                                          sides={i: s for i, s in run.sides.items() if i in indices},
-                                         held={i: h for i, h in run.held.items() if i in indices})
+                                         held={i: h for i, h in run.held.items() if i in indices},
+                                         wholes={i for i in run.wholes if i in indices})
+        round_.group_rules = dict(run.group_rules)
         round_.source_dir = run.source_dir
         self._attach_retries(round_)
         return round_
@@ -443,8 +468,9 @@ class OrganizerSession:
     def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None,
                            part_sets: dict | None = None, multipart_notes: dict | None = None,
                            source_root: str | None = None, sides: dict | None = None,
-                           held: dict | None = None) -> PreviewRound:
+                           held: dict | None = None, wholes: set | None = None) -> PreviewRound:
         part_sets = part_sets or {}
+        wholes = set(wholes or ())
         sides = sides or {}
         held = held or {}
         all_sources = [item.media_item.source_path for item in preview.items]
@@ -554,7 +580,7 @@ class OrganizerSession:
                 numbers = distinct_numbers(os.path.basename(item.source_path))
                 if len(numbers) > 1:
                     conflicts[item.index] = "、".join(numbers)
-                elif item.index not in part_sets:    # rc5：完整分段组的第 1 段不再按“单个分段”阻塞
+                elif item.index not in part_sets and item.index not in wholes:    # rc5 / rc13：分段组的第 1 段、已确认的完整版不按“单个分段”阻塞
                     suffix = segment_suffix(os.path.basename(item.source_path))
                     if suffix is not None:
                         segments[item.index] = suffix
@@ -569,7 +595,7 @@ class OrganizerSession:
                             None, self.library_root, settings_key(self.settings), conflicts, notes,
                             segment_suffixes=segments, part_sets=dict(part_sets), part_plans=part_plans,
                             multipart_targets=multipart_targets, multipart_notes=dict(multipart_notes or {}),
-                            multipart_blocked=multipart_blocked, sides=dict(sides), held=dict(held))
+                            multipart_blocked=multipart_blocked, sides=dict(sides), held=dict(held), wholes=set(wholes))
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
@@ -771,6 +797,7 @@ class OrganizerSession:
                          multipart_blocked={**previous.multipart_blocked, **retry.multipart_blocked},
                          sides={**previous.sides, **retry.sides}, held={**previous.held, **retry.held},
                          metadata_retries={**previous.metadata_retries, **retry.metadata_retries},
+                         wholes=previous.wholes | retry.wholes, group_rules={**previous.group_rules, **retry.group_rules},
                          archive_records=previous.archive_records + retry.archive_records,
                          archive_log=retry.archive_log or previous.archive_log,
                          archive_error=retry.archive_error or previous.archive_error)

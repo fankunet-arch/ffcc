@@ -29,7 +29,8 @@ __all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_
 # rc3 B04：GUI / CLI / CSV / JSON / 执行日志共用的业务状态码
 STATUS_CODES = ("SUCCESS", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED", "NOT_STARTED")
 STATUS_CODE_TEXT = {"SUCCESS": "成功", "PARTIAL": "部分成功", "FAILED": "失败", "CANCELLED": "已取消",
-                    "BLOCKED": "阻塞", "NOT_STARTED": "未开始", "READY": "可整理"}
+                    "BLOCKED": "阻塞", "NOT_STARTED": "未开始", "READY": "可整理", "HELD": "待确认"}
+HELD_TEXT = "待确认"           # rc13：本条（连同同号文件）整组移进 _FFCC\待确认，不计入阻塞
 _BLOCKING_REASONS = frozenset({IssueReason.NUMBER_NOT_RECOGNIZED, IssueReason.DUPLICATE_SOURCE_IN_BATCH,
                                IssueReason.DUPLICATE_TARGET_IN_BATCH, IssueReason.PREFLIGHT_BLOCKED})
 
@@ -288,7 +289,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             gaps.append(part_set.warning)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
-            status="阻塞" if excluded else state_text[item.state],
+            status=HELD_TEXT if held is not None else "阻塞" if excluded else state_text[item.state],
             reason=reason,
             target_media_path=target, title=title, field_sources=sources,
             # rc7：影片旁边的图片也列在这一栏（前缀“图片”），预览时就能看到它们会被改成什么名字
@@ -297,7 +298,8 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
                                 + [f"缩略图文件夹 {Path(trickplay_root(group[0].source_path) or '').name} → {Path(root).name}（{len(group)} 个文件）"
                                    for root, group in _trickplay_folders(s for s in subs if s.kind == TRICKPLAY_KIND).items()]),
             warnings=",".join(w.value for w in item.warnings), retryable="",
-            status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps), destination=destination))
+            status_code=("HELD" if held is not None else "BLOCKED" if excluded else state_code[item.state]),
+            gaps="；".join(gaps), destination=destination))
         rows.extend(_side_rows(item.index, round_.sides.get(item.index), number_text, item.source_path, will_run=will_run))
     return rows
 
@@ -445,6 +447,7 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         moved_from = {os.path.normcase(r.original): r for r in run.archive_records if r.status == "moved"}
         moved_any = {**{os.path.normcase(r.original): r for r in run.archive_records}, **moved_from}
         if item.index in run.held:
+            status, code = HELD_TEXT, "HELD"         # rc13：待确认的条目单独统计（不算阻塞）
             record = moved_from.get(os.path.normcase(item.source_path))
             destination = (f"已移入 {_archive_label(run.held[item.index][0], number_text)}" if record is not None
                            else "留在原处（未整理）")
@@ -477,12 +480,15 @@ def status_counts(rows: list[ReportRow]) -> dict[str, int]:
     result = {code: counts.get(code, 0) for code in STATUS_CODES}
     if "READY" in counts:          # R3-07：预览报告统计可整理条目
         result["READY"] = counts["READY"]
+    if "HELD" in counts:           # rc13：整组待确认的作品（每组一行；同组其余文件是 HOLD 行，不重复计数）
+        result["HELD"] = counts["HELD"]
     return result
 
 
 def status_summary_text(rows: list[ReportRow]) -> str:
     counts = status_counts(rows)
-    return "；".join(f"{STATUS_CODE_TEXT[c]} {counts.get(c, 0)}" for c in STATUS_CODES)
+    codes = STATUS_CODES + (("HELD",) if counts.get("HELD") else ())
+    return "；".join(f"{STATUS_CODE_TEXT[c]} {counts.get(c, 0)}" for c in codes)
 
 
 _FORMULA_PREFIX = ("=", "+", "-", "@", "\t", "\r")

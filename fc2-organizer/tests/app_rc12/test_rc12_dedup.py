@@ -122,43 +122,63 @@ def test_a_part_cut_out_of_a_film_is_contained_not_a_version(tmp_path):
 
 # ---------------------------------------------------------------- TC-01 … TC-06、TC-13（真实指纹 + 分组规则）
 
+R7_VERSIONS = ["4569231", "4591784", "4592756", "4588964", "4597473"]
+
+
 @pytest.mark.parametrize("number", VERSIONS)
 def test_tc01_true_versions_keep_one_and_mark_the_other_a_duplicate(tmp_path, monkeypatch, number):
+    """rc13（取代 rc12 的“都保留一份、另一份进重复”）：画质更好的那份比最长的那份短 60 秒以上（下载站约 100 秒的片头）→ R7 整组待确认；
+    只有 4595448（短 14 秒）仍按 R6 保留画质更好的一份。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, number)
+    assert not analysis.sets
+    if number in R7_VERSIONS:
+        ((category, reason),) = analysis.held.values()
+        (sides,) = analysis.sides.values()
+        assert category == "hold" and "R7" in reason and "短" in reason and all(s.category == "hold" for s in sides)
+        return
     (kept,) = [i.source_path for i in analysis.items]
     (sides,) = analysis.sides.values()
     (side,) = sides
     assert side.category == "duplicate" and side.path != kept and "同一部片的不同版本" in side.reason
-    assert not analysis.sets
 
 
 def test_tc01_4569231_keeps_the_1080p_copy(tmp_path, monkeypatch):
+    """rc13 TC-05：1080p 那份（4324 秒）比 720p 那份（4440 秒）短 116 秒 → 整组待确认，原因里写明差多少秒、建议保留哪一份。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, "4569231")
-    (kept,) = [Path(i.source_path).name for i in analysis.items]
-    assert kept == "fc2-4569231.mp4"                         # 4324 秒 1920×1080；另一份 4440 秒 1280×720 进重复
+    ((_category, reason),) = analysis.held.values()
+    assert "短 116 秒" in reason and "保留 fc2-4569231.mp4（画质更好）" in reason
+    assert "4,324 秒，1920×1080" in reason and "4,440 秒，1280×720" in reason
 
 
 def test_tc02_full_film_and_its_two_parts_are_all_organised_and_nothing_is_archived(tmp_path, monkeypatch):
+    """rc13 R4（取代 rc12 的“三份都编号入库”）：库里只放完整版，两段都包含在完整版里 → 整套分段进重复（已有完整版）。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, "4588403")
-    assert not analysis.sides and not analysis.held
-    (part_set,) = analysis.sets.values()
-    assert part_set.plain and Path(part_set.members[0]).name == "FC2-PPV-4588403.mp4"   # 完整版排在第一个（-1）
-    assert part_set.count == 3 and "包含在" in part_set.warning and "没有归档任何文件" in part_set.warning
+    assert not analysis.sets and not analysis.held
+    (kept,) = [Path(i.source_path).name for i in analysis.items]
+    assert kept == "FC2-PPV-4588403.mp4"
+    (sides,) = analysis.sides.values()
+    assert sorted(Path(s.path).name for s in sides) == ["FC2PPV-4588403-1.mp4", "FC2PPV-4588403-2.mp4"]
+    assert all(s.category == "duplicate" and "已有完整版" in s.reason and "R4" in s.reason for s in sides)
 
 
 def test_tc03_the_library_keeps_the_complete_film_and_the_second_half(tmp_path, monkeypatch):
+    """rc13 R4（取代 rc12）：-0 是包含其余三段的完整版（旧版改名），库里只放它；它不按“单独的分段”阻塞（wholes）。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, "4592316")
-    assert not analysis.sides
-    (part_set,) = analysis.sets.values()
-    names = {Path(p).name for p in part_set.members}
-    assert names == {"FC2PPV-4592316-0.mp4", "FC2PPV-4592316-1.mp4", "FC2PPV-4592316-2.mp4", "FC2PPV-4592316-3.mp4"}
+    assert not analysis.sets and not analysis.held
+    (kept,) = [i.source_path for i in analysis.items]
+    assert Path(kept).name == "FC2PPV-4592316-0.mp4" and os.path.normcase(kept) in analysis.wholes
+    (sides,) = analysis.sides.values()
+    assert len(sides) == 3 and all(s.category == "duplicate" and "已有完整版" in s.reason for s in sides)
 
 
 def test_tc04_full_film_with_five_parts_archives_nothing(tmp_path, monkeypatch):
+    """rc13 R5（取代 rc12 的“六份编号入库”）：完整版 + 5 段，只有 -1 / -2 判为包含，-3 … -5 太短无法判断 → 整组待确认。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, "4591062")
-    assert not analysis.sides
-    (part_set,) = analysis.sets.values()
-    assert part_set.count == 6 and Path(part_set.members[0]).name == "FC2-PPV-4591062.mp4"
+    assert not analysis.sets
+    ((category, reason),) = analysis.held.values()
+    (sides,) = analysis.sides.values()
+    assert category == "hold" and "R5" in reason and len(sides) == 5 and all(s.category == "hold" for s in sides)
+    assert not any(s.category == "duplicate" for s in sides)
 
 
 TC05 = ["4586357", "4586837", "4588324", "4590692", "4590972", "4591021", "4592312", "4593313", "4593518", "4594742",
@@ -186,18 +206,23 @@ def test_tc06_real_parts_are_organised_as_cd_parts_with_nothing_archived(tmp_pat
 
 
 def test_tc13_old_fake_parts_are_flagged_and_left_alone(tmp_path, monkeypatch):
+    """rc13 R3 / TC-07（取代 rc12 的“5 段照旧编号并提醒”）：cd5 读不出时长 → 单独进待确认；cd1 … cd4 照常按分段整理。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, "4534438")
-    assert not analysis.sides
     (part_set,) = analysis.sets.values()
-    assert part_set.count == 5 and not part_set.plain and "疑似以前整理成假分段" in part_set.warning
+    assert part_set.count == 4 and not part_set.plain
+    (sides,) = analysis.sides.values()
+    (side,) = sides
+    assert side.category == "hold" and side.path.endswith("-cd5.mp4") and "R3" in side.reason
 
 
-@pytest.mark.parametrize("number", ["4588428", "4601993"])
-def test_weak_matches_are_organised_with_a_warning_only(tmp_path, monkeypatch, number):
+@pytest.mark.parametrize("number,rule", [("4588428", "R8"), ("4601993", "原则 1")])
+def test_weak_matches_are_organised_with_a_warning_only(tmp_path, monkeypatch, number, rule):
+    """rc13（取代 rc12 的“编号整理 + 提醒”）：拿不准 → 整组待确认。4588428：分辨率不同、时长几乎一样（R8）；
+    4601993：两个能单独成片的长片，缩略图只是“疑似”（原则 1）。"""
     paths, analysis = _analyse(tmp_path, monkeypatch, number)
-    assert not analysis.sides
-    (part_set,) = analysis.sets.values()
-    assert "疑似" in part_set.warning
+    assert not analysis.sets
+    ((category, reason),) = analysis.held.values()
+    assert category == "hold" and rule in reason and "建议" in reason
 
 
 # ---------------------------------------------------------------- F2：保留者能单独成片；预览去向与执行一致
@@ -225,13 +250,14 @@ def test_versions_that_all_carry_part_suffixes_are_not_deduplicated(tmp_path, mo
     monkeypatch.setattr(dedup, "fingerprint_for", lambda p: trickfp.Fingerprint(((0, 0),), 1, 1))
     monkeypatch.setattr(dedup, "compare", lambda a, b, **k: trickfp.Relation("version", 0.3, 0, 300, 90, 10, 1.0, 1.0, 1.0))
     analysis = analyse([_Item(first), _Item(second)])
-    assert not analysis.sides
-    (part_set,) = analysis.sets.values()
-    assert "都带分段后缀" in part_set.warning
+    # rc13 G2（取代 rc12 的“只提醒”）：同一部片的版本都带分段后缀，无法确定保留的是完整作品 → 整组待确认
+    assert not analysis.sets and not any(s.category == "duplicate" for ss in analysis.sides.values() for s in ss)
+    ((_category, reason),) = analysis.held.values()
+    assert "都带分段后缀" in reason
 
 
 def test_tc02_full_chain_is_not_blocked_and_nothing_goes_to_ffcc(tmp_path, monkeypatch):
-    """TC-02 走真实 P4 链路：结果不是阻塞；三份都进媒体库；_FFCC 里没有“重复”。"""
+    """TC-02 走真实 P4 链路。rc13 R4（取代 rc12 的“三份都进媒体库”）：库里只有完整版；两段整理后进 _FFCC\重复（已有完整版）。"""
     lab = Lab(tmp_path, [success_film("a", "FC2-PPV-4588403/FC2-PPV-4588403.mp4", "FC2-4588403")])
     for path in (lab.src / "FC2-PPV-4588403").iterdir():
         path.unlink()
@@ -247,16 +273,19 @@ def test_tc02_full_chain_is_not_blocked_and_nothing_goes_to_ffcc(tmp_path, monke
             return round_, rows, run
     round_, rows, run = lab.run(scenario())
     assert executable_count(round_) == 1 and rows[0].status_code == "READY"
-    assert "归档" not in rows[0].destination
+    assert rows[0].destination.count("_FFCC\\重复\\FC2-4588403（整理后归档）") == 2
     videos = sorted(p for p in lab.tree(lab.library) if p.endswith(".mp4"))
-    assert videos == ["FC2-4588403/FC2-4588403-1.mp4", "FC2-4588403/FC2-4588403-2.mp4", "FC2-4588403/FC2-4588403-3.mp4"]
-    assert not any("重复" in p for p in lab.tree(lab.src))
+    assert videos == ["FC2-4588403/FC2-4588403.mp4"]
+    tree = lab.tree(lab.src)
+    assert sorted(p for p in tree if p.endswith(".mp4")) == ["_FFCC/重复/FC2-4588403/FC2PPV-4588403-1.mp4",
+                                                              "_FFCC/重复/FC2-4588403/FC2PPV-4588403-2.mp4"]
+    notes = (lab.src / "_FFCC" / "重复" / "FC2-4588403" / "原因.txt").read_text(encoding="utf-8")
+    assert notes.count("已有完整版") == 2
 
 
 @pytest.mark.parametrize("number, folder, first, marker", [
-    ("4588403", "FC2-PPV-4588403", "FC2-PPV-4588403.mp4", "包含在"),
-    ("4534438", "FC2-4534438", None, "疑似以前整理成假分段"),
-    ("4601993", "FC2-PPV-4601993", None, "疑似"),
+    # rc13：4588403 / 4601993 不再编号整理（R4 / 原则 1）；4534438 的 cd1–cd4 照常整理、cd5 进待确认（结果里写明）
+    ("4534438", "FC2-4534438", None, "读不出时长（R3）"),
 ])
 def test_the_dedup_warning_of_the_preview_is_kept_in_the_result(tmp_path, monkeypatch, number, folder, first, marker):
     """rc12 TC-15 实测发现：多分段组的“包含 / 疑似 / 疑似以前整理成假分段”提醒只在预览里，结果的“缺口”里丢了。
@@ -275,10 +304,12 @@ def test_the_dedup_warning_of_the_preview_is_kept_in_the_result(tmp_path, monkey
             session.abandon()
             return rows, run
     rows, run = lab.run(scenario())
-    (preview_row,) = [r for r in rows if r.number == f"FC2-{number}" and r.status_code == "READY"]
-    (result_row,) = [r for r in result_rows(run) if r.number == f"FC2-{number}" and r.status_code != "DUPLICATE"]
-    warning = next(part for part in preview_row.gaps.split("；") if marker in part)
-    assert result_row.status_code in ("SUCCESS", "PARTIAL") and warning in result_row.gaps
+    (preview_row,) = [r for r in rows if r.number == f"FC2-{number}" and r.status_code == "HOLD"]
+    (result_row,) = [r for r in result_rows(run) if r.number == f"FC2-{number}" and r.status_code == "HOLD"]
+    assert marker in preview_row.reason and preview_row.reason == result_row.reason
+    assert "整理后归档" in preview_row.destination and "已归档" in result_row.destination
+    (main,) = [r for r in result_rows(run) if r.number == f"FC2-{number}" and r.status_code not in ("HOLD", "DUPLICATE")]
+    assert main.status_code in ("SUCCESS", "PARTIAL") and "4 / 4 段已入库" in main.gaps
 
 
 def test_preview_does_not_promise_archiving_when_the_kept_item_will_not_run(tmp_path):

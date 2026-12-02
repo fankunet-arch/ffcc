@@ -185,6 +185,11 @@ async def _doctor(args, home: Path) -> int:
 
 
 def cmd_scan(args, home: Path) -> int:
+    from fc2_organizer_app.workflow import archive_source_text
+    message = archive_source_text(os.path.abspath(args.source))
+    if message:                     # rc13 G8：起点在 _FFCC 里，说明为什么是空的
+        print(message, file=sys.stderr)
+        return 2
     result = OrganizerSession.scan(os.path.abspath(args.source))
     from fc2_metadata_core.normalize import normalize_fc2_number
     from fc2_organizer.orchestration.recognition import fc2_path_recognition_text

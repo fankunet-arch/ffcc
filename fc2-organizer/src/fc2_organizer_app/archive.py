@@ -99,6 +99,7 @@ class ArchiveLog:
         self.records: list[ArchiveRecord] = []
         self._header_written = False
         self.error = ""                       # 记录写不进去时的说明（之后不再移动任何文件）
+        self._noted: dict[tuple[str, str], str] = {}   # rc13：(文件夹, 原因) → 第一次写这个原因时的文件名（整组原因只写一遍）
 
     # ---- 内部
     def _append_csv(self, record: ArchiveRecord) -> None:
@@ -120,6 +121,11 @@ class ArchiveLog:
             raise ArchiveLogError(self.error) from None
 
     def _note(self, folder: str, original: str, archived: str, reason: str) -> None:
+        key = (os.path.normcase(folder), reason)
+        if key in self._noted:      # rc13：整组待确认时同一段原因（含每个文件的时长 / 分辨率 / 大小）只写一遍
+            reason = f"同 {self._noted[key]}（同一组，原因见上）"
+        else:
+            self._noted[key] = os.path.basename(original)
         try:
             with open(os.path.join(folder, "原因.txt"), "a", encoding="utf-8") as handle:
                 handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n原路径：{original}\n现路径：{archived}\n原因：{reason}\n\n")

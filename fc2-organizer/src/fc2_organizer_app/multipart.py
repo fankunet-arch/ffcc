@@ -55,6 +55,9 @@ class MultipartAnalysis:
     notes: dict                    # 源路径（normcase）→ 不整理的具体原因（同号但不是完整分段组）
     sides: dict = field(default_factory=dict)   # rc11：留下的那个条目的源路径（normcase）→ [SideFile]（重复副本 / 待确认，不交给 P4）
     held: dict = field(default_factory=dict)    # rc11：源路径（normcase）→ (类别, 原因)：这个条目本身不整理（疑似广告 / 样片）
+    # rc13：带分段后缀、但已确认是完整版的文件（R4 / R11：旧版改名成 -1 的完整版）→ 不按“单独的分段”阻塞
+    wholes: frozenset = frozenset()
+    rules: dict = field(default_factory=dict)   # rc13：番号 → 命中的规则（R1 … R12，报告 / 验收用）
 
 
 def number_of(path: str) -> str | None:
@@ -205,17 +208,6 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
         return None, unsuffixed + numbered, True
     return None, numbered + unsuffixed, True
 
-def _explicit_parts(paths: list[str]) -> bool:
-    """这些文件是否已经是写明了分段序号、序号恰好 1..N 的完整分段组（此时不再做“同一部片”的画面比较）。"""
-    infos = _segment_infos(paths)
-    if any(i is None for i in infos) or len(paths) < 2:
-        return False
-    numbers = sorted(i[1] for i in infos)
-    return (len({i[0] for i in infos}) == 1 and not any(i[0].startswith("(") for i in infos)
-            and numbers == list(range(1, len(numbers) + 1))
-            and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
-
-
 def _name_has_number(path: str) -> bool:
     """文件名里有这部作品的番号。rc12（F9）：纯数字文件名（``4569231.mp4``）里有番号的数字也算——番号是借文件夹名确认的，
     但文件名本身写着同一串数字，不是“没有番号的广告”。"""
@@ -250,6 +242,8 @@ def analyse(items, *, dedup: bool = True) -> MultipartAnalysis:
     hidden: set[str] = set()
     sides: dict[str, list] = {}
     held: dict[str, tuple[str, str]] = {}
+    wholes: set[str] = set()
+    rules: dict[str, str] = {}
 
     def ad_reason(path: str) -> str | None:
         if not dedup or not is_suspected_ad(path, _name_has_number(path)):
@@ -275,11 +269,22 @@ def analyse(items, *, dedup: bool = True) -> MultipartAnalysis:
                 extra.extend(SideFile(p, "hold", r, None) for p, r in ads.items())
                 paths = good
         if len(paths) >= 2 and dedup:
-            resolution = resolve_group(paths, _order_key, _explicit_parts)
+            resolution = resolve_group(paths, _order_key, _segment_infos)
             if resolution is not None:
-                paths = resolution.remaining
+                rules[number] = resolution.rule
                 extra.extend(resolution.sides)
                 warning = resolution.warning
+                if resolution.hold_all:
+                    # rc13 原则 3：拿不准 → 整组进“待确认”（不按分段编号）；第一个文件作为被拦下的条目，其余挂在它上面
+                    group = sorted(resolution.remaining, key=_order_key)
+                    first = group[0]
+                    held[os.path.normcase(first)] = ("hold", resolution.hold_all)
+                    extra = [SideFile(p, "hold", resolution.hold_all, None) for p in group[1:]] + extra
+                    paths = [first]
+                else:
+                    paths = resolution.remaining
+                    if resolution.complete is not None:
+                        wholes.add(os.path.normcase(resolution.complete))
         for side in extra:
             hidden.add(os.path.normcase(side.path))
         if len(paths) < 2:
@@ -309,4 +314,4 @@ def analyse(items, *, dedup: bool = True) -> MultipartAnalysis:
             if reason is not None:
                 held[os.path.normcase(path)] = ("hold", reason)
     kept = tuple(item for item in items if os.path.normcase(item.source_path) not in hidden)
-    return MultipartAnalysis(kept, sets, notes, sides, held)
+    return MultipartAnalysis(kept, sets, notes, sides, held, frozenset(wholes), rules)

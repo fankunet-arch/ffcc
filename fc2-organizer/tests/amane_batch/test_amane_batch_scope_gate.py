@@ -66,6 +66,8 @@ ALLOWED = (
     r"tests/app_rc11/.+", r"docs/review/RC11_.+", r"docs/acceptance/evidence/RC11_EVIDENCE/.+",
     # rc12（rc11 审计 P1-1 / P1-2 / P2-1…P2-5 / P3，修复任务卡 F1–F10）：时间对齐比对 / 归档修复 / MKV·TS；应用层测试、rc12 报告与证据；核心包零改动
     r"tests/app_rc12/.+", r"docs/review/RC12_.+", r"docs/acceptance/evidence/RC12_EVIDENCE/.+",
+    # rc13（rc12 审核 P1 R12-01，修复任务卡 G1–G8）：同号文件规则 R1–R12 / 整组待确认；应用层测试、rc13 报告与证据；核心包零改动
+    r"tests/app_rc13/.+", r"docs/review/RC13_.+", r"docs/acceptance/evidence/RC13_EVIDENCE/.+",
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
@@ -76,8 +78,8 @@ ZERO_DIFF = (
     r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|RC8_|RC9_|RC10_|RC11_|RC12_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/|RC8_EVIDENCE/|RC9_EVIDENCE/|RC10_EVIDENCE/|RC11_EVIDENCE/|RC12_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|RC8_|RC9_|RC10_|RC11_|RC12_|RC13_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/|RC8_EVIDENCE/|RC9_EVIDENCE/|RC10_EVIDENCE/|RC11_EVIDENCE/|RC12_EVIDENCE/|RC13_EVIDENCE/).+",
 )
 
 
@@ -118,7 +120,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7|app_rc8|app_rc9|app_rc10|app_rc11|app_rc12)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7|app_rc8|app_rc9|app_rc10|app_rc11|app_rc12|app_rc13)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -324,3 +326,21 @@ def test_rc8_adds_no_new_core_file_and_the_grammar_stays_frozen():
     for name in ("src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_organizer/orchestration/preview.py",
                  "src/fc2_organizer/discovery/scanner.py", "src/fc2_organizer/execution/transfer.py"):
         assert zero(name) and not allowed(name), name
+
+
+def test_rc13_changes_only_the_application_layer():
+    """rc13 红孪生：同号文件规则 R1–R12 / 整组待确认 / _FFCC 起点说明只改应用层（``fc2_organizer_app``）；核心包零 diff。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("src/fc2_organizer_app/dedup.py", "src/fc2_organizer_app/multipart.py", "tests/app_rc13/test_rc13_rules.py",
+                 "docs/review/RC13_REVIEW.md", "docs/acceptance/evidence/RC13_EVIDENCE/x.json"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_metadata_core/aggregation/models.py", "src/fc2_organizer/execution/transfer.py",
+                 "src/fc2_organizer/discovery/__init__.py", "docs/review/RC14_REVIEW.md"):
+        assert not allowed(name), name
+    for name in ("src/fc2_metadata_core/aggregation/models.py", "src/fc2_organizer/execution/transfer.py"):
+        assert zero(name), name
