@@ -1,0 +1,87 @@
+FC2-2419987    rc12 FAILED                             -> rc13 SUCCESS
+FC2-3169773    rc12 SUCCESS                            -> rc13 FAILED
+FC2-3174374    rc12 FAILED                             -> rc13 SUCCESS
+FC2-3176207    rc12 FAILED                             -> rc13 SUCCESS
+FC2-3176368    rc12 FAILED                             -> rc13 SUCCESS
+FC2-3178574    rc12 FAILED                             -> rc13 SUCCESS
+FC2-3185634    rc12 SUCCESS                            -> rc13 FAILED
+FC2-3185877    rc12 SUCCESS                            -> rc13 FAILED
+FC2-3194445    rc12 SUCCESS                            -> rc13 FAILED
+FC2-3250686    rc12 SUCCESS                            -> rc13 SUCCESS HOLD×1
+FC2-3304593    rc12 SUCCESS                            -> rc13 FAILED
+FC2-3372316    rc12 SUCCESS                            -> rc13 SUCCESS HOLD×1
+FC2-3373316    rc12 SUCCESS                            -> rc13 SUCCESS HOLD×1
+FC2-3623053    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4531922    rc12 SUCCESS                            -> rc13 HELD HOLD×7
+FC2-4534438    rc12 SUCCESS                            -> rc13 SUCCESS HOLD×1
+FC2-4535057    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4569231    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×1
+FC2-4569514    rc12 SUCCESS                            -> rc13 HELD HOLD×3
+FC2-4577447    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4577473    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4577475    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4582089    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4583232    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4583233    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4583752    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4584590    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4584819    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4586357    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4586523    rc12 SUCCESS HOLD×2                     -> rc13 HELD HOLD×3
+FC2-4586531    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4586532    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4586837    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4587045    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4587928    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4587943    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588254    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588305    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×1
+FC2-4588317    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588324    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4588403    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4588423    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588428    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588448    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588567    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588829    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×1
+FC2-4588898    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4588964    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×1
+FC2-4588967    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4589162    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4589294    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4589371    rc12 SUCCESS                            -> rc13 HELD HOLD×7
+FC2-4590323    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4590421    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4590423    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4590692    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4590972    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4591021    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×2
+FC2-4591062    rc12 SUCCESS                            -> rc13 HELD HOLD×5
+FC2-4591174    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×1
+FC2-4591784    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×1
+FC2-4592312    rc12 SUCCESS                            -> rc13 HELD HOLD×6
+FC2-4592316    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×3
+FC2-4592756    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×1
+FC2-4593313    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4593518    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4593668    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4593886    rc12 SUCCESS DUPLICATE×1                -> rc13 SUCCESS DUPLICATE×2
+FC2-4594364    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4594645    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4594742    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4595444    rc12 SUCCESS                            -> rc13 HELD HOLD×2
+FC2-4595480    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4595758    rc12 SUCCESS                            -> rc13 HELD HOLD×2
+FC2-4596122    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4596856    rc12 SUCCESS                            -> rc13 HELD HOLD×3
+FC2-4596895    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD DUPLICATE×1 HOLD×2
+FC2-4597160    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4597378    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4597384    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4597399    rc12 SUCCESS                            -> rc13 HELD HOLD×2
+FC2-4597473    rc12 SUCCESS DUPLICATE×1                -> rc13 HELD HOLD×1
+FC2-4597479    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4598677    rc12 SUCCESS                            -> rc13 SUCCESS DUPLICATE×2
+FC2-4600657    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+FC2-4601993    rc12 SUCCESS                            -> rc13 HELD HOLD×1
+numbers whose status / side rows changed: 86

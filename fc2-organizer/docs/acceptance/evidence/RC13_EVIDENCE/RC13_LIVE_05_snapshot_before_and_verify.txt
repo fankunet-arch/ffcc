@@ -1,0 +1,6 @@
+12961 files
+exit=0
+files equal (path+size+digest): True 12961 12961
+dirs equal: True 4749 4749 lib entries 0
+exit=0
+0

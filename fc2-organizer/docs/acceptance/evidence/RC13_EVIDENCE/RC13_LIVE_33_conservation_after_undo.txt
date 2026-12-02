@@ -1,0 +1,4 @@
+before files 12961 | after files 15035 | read errors after 0
+conservation: lost 0 | extra (new files: nfo / downloaded images / logs) 2074
+
+exit=0

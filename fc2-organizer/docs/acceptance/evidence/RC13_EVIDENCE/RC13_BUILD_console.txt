@@ -1,0 +1,2 @@
+{"release": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\FFCC-V1.0-Release", "package": "FFCC-1.0.0rc13-win-x64.zip", "package_sha256": "5e4d64973ea72ccd4e43180a67a3e2ac0e53c5ddd94cbd7e0047c982bc0f9fb9", "commit": "be5ca8e08308293ce68ff53a293e6d4e07c6ffd0", "dirty": false, "files": 243}
+exit=0

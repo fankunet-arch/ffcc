@@ -1,0 +1,4 @@
+rc12 main rows 970 {'BLOCKED': 56, 'FAILED': 12, 'SUCCESS': 902} | side rows {'DUPLICATE': 14, 'HOLD': 2}
+   works organised (SUCCESS/PARTIAL numbers) 902 | works only in 待确认 0 | organised + 待确认 902 | BLOCKED rows 56
+rc13 main rows 970 {'BLOCKED': 56, 'FAILED': 12, 'HELD': 52, 'SUCCESS': 850} | side rows {'DUPLICATE': 45, 'HOLD': 88}
+   works organised (SUCCESS/PARTIAL numbers) 850 | works only in 待确认 52 | organised + 待确认 902 | BLOCKED rows 56

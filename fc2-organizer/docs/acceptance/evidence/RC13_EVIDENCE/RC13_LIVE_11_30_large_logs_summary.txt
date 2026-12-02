@@ -1,0 +1,42 @@
+### 11_organize.log  (29656 lines, 5256601 bytes, sha256 4691516df3e1072bca353ab00e9f1af96aaaf4d7fb7f0ef99a7d920c3c5c22dc)
+预览汇总：共 716；可整理 633；阻塞 0；未就绪 20；带警告 696
+预览已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\reports\preview-20261203-001843.csv
+结果：成功 633；部分成功 0；失败 12；已取消 0；阻塞 43；未开始 0；待确认 28；可重试 12
+结果已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\reports\result-20261203-001859.csv；执行记录：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\journal\run-20261203-001843-7a28e307.json
+已移进 _FFCC：1038 项；归档记录：C:\yyy\FC2PPV\_FFCC\记录-20261203-001854.csv（可用 undo-archive 还原）
+预览汇总：共 254；可整理 217；阻塞 0；未就绪 0；带警告 254
+预览已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\reports\preview-20261203-002055.csv
+结果：成功 217；部分成功 0；失败 0；已取消 0；阻塞 13；未开始 0；待确认 24；可重试 0
+结果已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\reports\result-20261203-002100.csv；执行记录：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\journal\run-20261203-002056-9cc5c068.json
+已移进 _FFCC：297 项；归档记录：C:\yyy\FC2PPV\_FFCC\记录-20261203-002059.csv（可用 undo-archive 还原）
+exit=2 enc=utf-8
+--- last 6 lines
+结果已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\reports\result-20261203-002100.csv；执行记录：C:\Claude\Projects\UserProjects\ffcc-audit-rc13-20261202\home\journal\run-20261203-002056-9cc5c068.json
+
+已移进 _FFCC：297 项；归档记录：C:\yyy\FC2PPV\_FFCC\记录-20261203-002059.csv（可用 undo-archive 还原）
+
+
+exit=2 enc=utf-8
+
+### 30_undo_archive_0.log  (2080 lines, 228529 bytes, sha256 d7e0cfcaa3938cf559614efa254a97af456aec077f0b1e479fab376af609d18a)
+共 1038 项，已还原 1038 项
+exit=0 enc=utf-8
+--- last 6 lines
+已还原：C:\yyy\FC2PPV\其他\ok\FC2-4593886 初撮り※3P アナルとマ●コの2穴同時挿入で悶絶イキ！マ●コとアナルどっちも精子まみれ【無】\FC2-4593886 初撮り※3P アナルとマ●コの2穴同時挿入で悶絶イキ！マ●コとアナルどっちも精子まみれ【無】.mp4
+
+共 1038 项，已还原 1038 项
+
+
+exit=0 enc=utf-8
+
+### 30_undo_archive_1.log  (598 lines, 67210 bytes, sha256 dcca1ca47dcf350810f90b2c9470c3df497c12c3bc67f1b531eb171bcdee9053)
+共 297 项，已还原 297 项
+exit=0 enc=utf-8
+--- last 6 lines
+已还原：C:\yyy\FC2PPV\其他\ok\FC2-4584590 【無】連続激イキで快楽堕ち！！極上のプロポーションを誇る奇跡の神ボディとあちゃん！！絶頂を迎えまくる超敏感Fカップ美女…\FC2-4584590 【無】連続激イキで快楽堕ち！！極上のプロポーションを誇る奇跡の神ボディとあちゃん！！絶頂を迎えまくる超敏感Fカップ美女…-1.mp4
+
+共 297 项，已还原 297 项
+
+
+exit=0 enc=utf-8
+

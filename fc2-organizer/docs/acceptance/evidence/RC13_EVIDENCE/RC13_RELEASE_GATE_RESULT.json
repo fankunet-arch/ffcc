@@ -1,0 +1,481 @@
+{
+ "tool": "rc4_release_gate",
+ "release": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\FFCC-V1.0-Release",
+ "package": "FFCC-1.0.0rc13-win-x64.zip",
+ "package_sha256": "5e4d64973ea72ccd4e43180a67a3e2ac0e53c5ddd94cbd7e0047c982bc0f9fb9",
+ "build_info_package_sha256": "5e4d64973ea72ccd4e43180a67a3e2ac0e53c5ddd94cbd7e0047c982bc0f9fb9",
+ "commit": "be5ca8e08308293ce68ff53a293e6d4e07c6ffd0",
+ "version": "1.0.0rc13",
+ "started": "2026-12-03 00:01:16",
+ "seconds": 59.2,
+ "gates": [
+  {
+   "id": "G1",
+   "title": "发布目录 = SHA256SUMS（无清单外文件）",
+   "verdict": "PASS",
+   "entries": 242,
+   "mismatching": [],
+   "unlisted": [],
+   "missing": [],
+   "consistent": true
+  },
+  {
+   "id": "G2",
+   "title": "历史发布目录未被改动",
+   "verdict": "PASS",
+   "history": {
+    "C:/Claude/Projects/UserProjects/ffcc-release/1.0.0rc10/FFCC-V1.0-Release": {
+     "entries": 169,
+     "mismatching": [],
+     "unlisted": [],
+     "missing": [],
+     "consistent": true
+    },
+    "C:/Claude/Projects/UserProjects/ffcc-release/1.0.0rc11/FFCC-V1.0-Release": {
+     "entries": 183,
+     "mismatching": [],
+     "unlisted": [],
+     "missing": [],
+     "consistent": true
+    },
+    "C:/Claude/Projects/UserProjects/ffcc-release/1.0.0rc12/FFCC-V1.0-Release": {
+     "entries": 195,
+     "mismatching": [],
+     "unlisted": [],
+     "missing": [],
+     "consistent": true
+    }
+   }
+  },
+  {
+   "id": "G3",
+   "title": "从发布包安装",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 24.23,
+   "version": {
+    "product": "FC2 Organizer",
+    "version": "1.0.0rc13",
+    "label": "1.0.0rc13",
+    "commit": "be5ca8e08308293ce68ff53a293e6d4e07c6ffd0",
+    "dirty": false,
+    "python": "3.14.10",
+    "dependencies": {
+     "anyio": "4.15.1",
+     "certifi": "2026.11.20",
+     "h11": "0.16.0",
+     "httpcore": "1.0.9",
+     "httpx": "0.27.2",
+     "idna": "3.20",
+     "pillow": "12.3.0",
+     "sniffio": "1.3.1",
+     "typing_extensions": "4.16.0"
+    }
+   }
+  },
+  {
+   "id": "G4",
+   "title": "安装版运行时与开发环境隔离",
+   "verdict": "PASS",
+   "dev_site_packages": "C:\\Claude\\Projects\\UserProjects\\ffcc-c2-work\\venv-ffcc-dev\\Lib\\site-packages",
+   "plain": {
+    "exit": 0,
+    "sys_path_inside_install": true,
+    "modules_from_install": true,
+    "path": [
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\runtime\\Lib",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\runtime\\DLLs",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\app"
+    ],
+    "PIL": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\PIL\\__init__.py",
+    "httpx": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\httpx\\__init__.py",
+    "typing_extensions": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\typing_extensions.py",
+    "app": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\app\\fc2_organizer_app\\__init__.py"
+   },
+   "pythonpath_points_at_dev_env": {
+    "exit": 0,
+    "sys_path_inside_install": true,
+    "modules_from_install": true,
+    "path": [
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\runtime\\Lib",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\runtime\\DLLs",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor",
+     "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\app"
+    ],
+    "PIL": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\PIL\\__init__.py",
+    "httpx": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\httpx\\__init__.py",
+    "typing_extensions": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\vendor\\typing_extensions.py",
+    "app": "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\app\\fc2_organizer_app\\__init__.py"
+   }
+  },
+  {
+   "id": "G5",
+   "title": "安装版自检（依赖 / 导入 / 本机 HTTP / 图片 / 真实联网）",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 12.14,
+   "checks": {
+    "runtime": [
+     "PASS",
+     "Python 3.14.10；C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc13\\gate-work\\install\\current\\runtime\\python.exe"
+    ],
+    "dependencies": [
+     "PASS",
+     "9 个分发包、294 个文件（根依赖：httpx, pillow）"
+    ],
+    "imports": [
+     "PASS",
+     "导入 221 个模块；可选依赖缺失（允许）9 个"
+    ],
+    "local_http": [
+     "PASS",
+     "本机临时 HTTP 服务：元数据页面 + PNG / WebP 图片"
+    ],
+    "network": [
+     "PASS",
+     "真实联网正常：可用来源 fc2db_net"
+    ]
+   },
+   "warnings": []
+  },
+  {
+   "id": "G6",
+   "title": "安装版命令行：真实联网取元数据并整理合成文件，核对最终产物",
+   "verdict": "PASS",
+   "exit": 0,
+   "seconds": 7.64,
+   "products": {
+    "FC2-1097500": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {},
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-5012681": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 600 600",
+      "thumb.jpg": "JPEG 600 600"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-4918854-cd1": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-4918854": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 276 276",
+      "thumb.jpg": "JPEG 276 276"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-4918854-cd2": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-4918854-cd3": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-5011531-1": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-5011531": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 1080 1080",
+      "thumb.jpg": "JPEG 1080 1080"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-5011531-2": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-1713543": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 960 540",
+      "thumb.jpg": "JPEG 960 540"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-2086710": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 300 300",
+      "thumb.jpg": "JPEG 300 300"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-2733270": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 333 336",
+      "thumb.jpg": "JPEG 333 336"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true,
+     "user_image_moved_and_renamed": true
+    },
+    "FC2-3078940": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 356 356",
+      "thumb.jpg": "JPEG 356 356"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-4134556": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 600 600",
+      "thumb.jpg": "JPEG 600 600"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-4493606": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {},
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-1858921-cd1": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-1858921": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 360 360",
+      "thumb.jpg": "JPEG 360 360"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    },
+    "FC2-1858921-cd2": {
+     "media_moved_intact": true,
+     "no_plain_media": true,
+     "titled_directory": true
+    },
+    "FC2-4699133": {
+     "media_moved_intact": true,
+     "nfo": true,
+     "images": {
+      "poster.jpg": "JPEG 1280 1280",
+      "thumb.jpg": "JPEG 1280 1280"
+     },
+     "images_all_jpeg": true,
+     "titled_directory": true,
+     "poster_when_thumb": true
+    }
+   },
+   "gaps_reported": [
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：多分段作品：共 3 段，整理为 FC2-4918854 【廃版】RIZINに出演したした抜群スレンダー高級ラウンドガールの華やかな世界に彼女が見せた誰にも知られない素顔。芸能…-cd1.mp4 … FC2-4918854 【廃版】RIZINに出演したした抜群スレンダー高級ラウンドガールの華やかな世界に彼女が見せた誰にも知られない素顔。芸能…-cd3.mp4；来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；同号 3 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：多分段作品：共 2 段，整理为 FC2-1858921 現役キャバ嬢とアフターSEX！煌びやかに着飾ったそのドレスの中身が今、公開されます。-cd1.mp4 … FC2-1858921 現役キャバ嬢とアフターSEX！煌びやかに着飾ったそのドレスの中身が今、公開されます。-cd2.mp4；来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；同号 2 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：多分段作品：共 2 段，整理为 FC2-5011531 ※変態向け【軟体】ゆぴす似の\\u24d8カップ元新体操選手。完全メス堕ちした彼女をバチぼこ 白目で昇天中出し\\u2661-1.mp4 … FC2-5011531 ※変態向け【軟体】ゆぴす似の\\u24d8カップ元新体操選手。完全メス堕ちした彼女をバチぼこ 白目で昇天中出し\\u2661-2.mp4；来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart；同号 2 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart；同号 3 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "资料缺口：多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart；同号 2 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart；同号 2 个文件都读不出时长，无法比较是不是同一部片：已按分段整理，请确认",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "资料缺口：poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart"
+   ],
+   "downloaded_images_recorded_then_deleted": [
+    {
+     "file": "FC2-5012681/poster.jpg",
+     "bytes": 138754,
+     "sha256": "0e36059f1f561d1f702b1bce1fdc912d492f444a8e792bd373ff02459f6a7ba5",
+     "decoded": "JPEG 600 600"
+    },
+    {
+     "file": "FC2-5012681/thumb.jpg",
+     "bytes": 138754,
+     "sha256": "0e36059f1f561d1f702b1bce1fdc912d492f444a8e792bd373ff02459f6a7ba5",
+     "decoded": "JPEG 600 600"
+    },
+    {
+     "file": "FC2-4918854/poster.jpg",
+     "bytes": 23365,
+     "sha256": "e53e83a02ac8067f3431cd0841b938bc2fbd6fca1c16be5478563024af1b5b7e",
+     "decoded": "JPEG 276 276"
+    },
+    {
+     "file": "FC2-4918854/thumb.jpg",
+     "bytes": 23365,
+     "sha256": "e53e83a02ac8067f3431cd0841b938bc2fbd6fca1c16be5478563024af1b5b7e",
+     "decoded": "JPEG 276 276"
+    },
+    {
+     "file": "FC2-5011531/poster.jpg",
+     "bytes": 110037,
+     "sha256": "109d63a8d9af1d20b4f845df2b14613abd66463432c42bdf12e92a263ccba259",
+     "decoded": "JPEG 1080 1080"
+    },
+    {
+     "file": "FC2-5011531/thumb.jpg",
+     "bytes": 110037,
+     "sha256": "109d63a8d9af1d20b4f845df2b14613abd66463432c42bdf12e92a263ccba259",
+     "decoded": "JPEG 1080 1080"
+    },
+    {
+     "file": "FC2-1713543/poster.jpg",
+     "bytes": 57940,
+     "sha256": "47dc9b7fb5795ed17d9c95b6b9d3064316f2cbb13a8f5253b78fe7d55a24e82e",
+     "decoded": "JPEG 960 540"
+    },
+    {
+     "file": "FC2-1713543/thumb.jpg",
+     "bytes": 57940,
+     "sha256": "47dc9b7fb5795ed17d9c95b6b9d3064316f2cbb13a8f5253b78fe7d55a24e82e",
+     "decoded": "JPEG 960 540"
+    },
+    {
+     "file": "FC2-2086710/poster.jpg",
+     "bytes": 29947,
+     "sha256": "acb9ad7570199d8c258c17871de92f0cb0648ec558088cb0faa57ed4c63528d2",
+     "decoded": "JPEG 300 300"
+    },
+    {
+     "file": "FC2-2086710/thumb.jpg",
+     "bytes": 29947,
+     "sha256": "acb9ad7570199d8c258c17871de92f0cb0648ec558088cb0faa57ed4c63528d2",
+     "decoded": "JPEG 300 300"
+    },
+    {
+     "file": "FC2-2733270/poster.jpg",
+     "bytes": 40759,
+     "sha256": "dc711f7eefc5b7f7beff141833dd27e20d0b4c2782f39d7ace8f26264fc17018",
+     "decoded": "JPEG 333 336"
+    },
+    {
+     "file": "FC2-2733270/thumb.jpg",
+     "bytes": 40759,
+     "sha256": "dc711f7eefc5b7f7beff141833dd27e20d0b4c2782f39d7ace8f26264fc17018",
+     "decoded": "JPEG 333 336"
+    },
+    {
+     "file": "FC2-3078940/poster.jpg",
+     "bytes": 40820,
+     "sha256": "b522867e17de17afc4e1b3090ab3975e52ebf86be62aa1674a85e50433c4c728",
+     "decoded": "JPEG 356 356"
+    },
+    {
+     "file": "FC2-3078940/thumb.jpg",
+     "bytes": 40820,
+     "sha256": "b522867e17de17afc4e1b3090ab3975e52ebf86be62aa1674a85e50433c4c728",
+     "decoded": "JPEG 356 356"
+    },
+    {
+     "file": "FC2-4134556/poster.jpg",
+     "bytes": 73756,
+     "sha256": "1b60ab2677c47fa1efd43038dcc3bb6bdff05f8eb92367611c36e7ce6867d021",
+     "decoded": "JPEG 600 600"
+    },
+    {
+     "file": "FC2-4134556/thumb.jpg",
+     "bytes": 73756,
+     "sha256": "1b60ab2677c47fa1efd43038dcc3bb6bdff05f8eb92367611c36e7ce6867d021",
+     "decoded": "JPEG 600 600"
+    },
+    {
+     "file": "FC2-1858921/poster.jpg",
+     "bytes": 26018,
+     "sha256": "6a5c6c639dcdc0f0ec1d97a4d02280c546828c3e611c594956eb41d4d2680cf7",
+     "decoded": "JPEG 360 360"
+    },
+    {
+     "file": "FC2-1858921/thumb.jpg",
+     "bytes": 26018,
+     "sha256": "6a5c6c639dcdc0f0ec1d97a4d02280c546828c3e611c594956eb41d4d2680cf7",
+     "decoded": "JPEG 360 360"
+    },
+    {
+     "file": "FC2-4699133/poster.jpg",
+     "bytes": 267076,
+     "sha256": "cfd3ab6d79edb91f3782d2a2fdefd5abb5fa4f07f9d05b8b21891f65f4a9a26b",
+     "decoded": "JPEG 1280 1280"
+    },
+    {
+     "file": "FC2-4699133/thumb.jpg",
+     "bytes": 267076,
+     "sha256": "cfd3ab6d79edb91f3782d2a2fdefd5abb5fa4f07f9d05b8b21891f65f4a9a26b",
+     "decoded": "JPEG 1280 1280"
+    }
+   ]
+  },
+  {
+   "id": "G7",
+   "title": "反向对照：缺 typing_extensions 的安装副本被自检拒绝（EL-057 红孪生）",
+   "verdict": "PASS",
+   "exit": 1,
+   "failed_checks": [
+    "dependencies",
+    "imports",
+    "local_http"
+   ]
+  },
+  {
+   "id": "G8",
+   "title": "来源不可达时判为外部问题，本机 HTTP 仍通过（与程序缺陷分别判定）",
+   "verdict": "PASS",
+   "network": "无法连接任何来源网站（本机网络 / 防火墙 / 来源不可达；本机 HTTP 自检结果见 local_http）",
+   "local_http": "PASS"
+  }
+ ],
+ "ok": true
+}
