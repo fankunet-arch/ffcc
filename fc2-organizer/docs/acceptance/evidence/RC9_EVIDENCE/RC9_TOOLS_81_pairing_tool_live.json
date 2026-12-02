@@ -1,0 +1,65 @@
+{
+ "plan": [
+  {
+   "relative": "FC2-PPV-1768376 x\\1.jpg",
+   "kind": "image",
+   "status": "可移动",
+   "target": "<base>\\library\\FC2-1768376 title\\FC2-1768376 title-image1.jpg",
+   "note": ""
+  },
+  {
+   "relative": "FC2-PPV-1768376 x\\320 - 10x10\\0.jpg",
+   "kind": "sheet",
+   "status": "可移动",
+   "target": "<base>\\library\\FC2-1768376 title\\320 - 10x10\\0.jpg",
+   "note": ""
+  },
+  {
+   "relative": "FC2-PPV-1768376 x\\320 - 10x10\\1.jpg",
+   "kind": "sheet",
+   "status": "可移动",
+   "target": "<base>\\library\\FC2-1768376 title\\320 - 10x10\\1.jpg",
+   "note": ""
+  },
+  {
+   "relative": "FC2-PPV-1768376 x\\320 - 10x10\\2.jpg",
+   "kind": "sheet",
+   "status": "可移动",
+   "target": "<base>\\library\\FC2-1768376 title\\320 - 10x10\\2.jpg",
+   "note": ""
+  },
+  {
+   "relative": "FC2-PPV-1768376 x\\cover.jpg",
+   "kind": "image",
+   "status": "可移动",
+   "target": "<base>\\library\\FC2-1768376 title\\FC2-1768376 title-poster.jpg",
+   "note": ""
+  },
+  {
+   "relative": "FC2-PPV-1768376 x\\0.jpg",
+   "kind": "image",
+   "status": "缩略图",
+   "target": "",
+   "note": "快速缩略图拼图（不在“320 - 10x10”文件夹里），不移动"
+  }
+ ],
+ "old_left": [
+  "0.jpg"
+ ],
+ "library": [
+  "FC2-1768376 title/320 - 10x10/0.jpg",
+  "FC2-1768376 title/320 - 10x10/1.jpg",
+  "FC2-1768376 title/320 - 10x10/2.jpg",
+  "FC2-1768376 title/FC2-1768376 title-image1.jpg",
+  "FC2-1768376 title/FC2-1768376 title-poster.jpg",
+  "FC2-1768376 title/FC2-1768376 title.mp4",
+  "FC2-1768376 title/FC2-1768376 title.nfo"
+ ],
+ "facts": {
+  "sheets_moved_with_original_names_and_bytes": true,
+  "loose_0jpg_stays": true,
+  "cover_became_poster": true,
+  "photo_1jpg_became_image1": true,
+  "no_image_numbers_used_by_sheets": true
+ }
+}
