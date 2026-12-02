@@ -1,0 +1,55 @@
+{
+ "command": [
+  "powershell.exe",
+  "-NoProfile",
+  "-ExecutionPolicy",
+  "Bypass",
+  "-File",
+  "C:\\Claude\\Projects\\UserProjects\\ffcc-release\\1.0.0rc11\\FFCC-V1.0-Release\\install.ps1",
+  "-InstallRoot",
+  "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\install",
+  "-NoShortcut"
+ ],
+ "exit": 0,
+ "seconds": 17.8,
+ "install_root": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\install",
+ "install_json": {
+  "product": "FC2 Organizer",
+  "version": "1.0.0rc11",
+  "state": "installed",
+  "installed_at": "2026-12-02T17:09:11.4030507Z",
+  "commit": "43f12238b896c6d349b258394e7eae715537fb49",
+  "package_sha256": "b7b3c3cc8d16d5e2aa9ccdd687bc68bd12068d88b7e8aada11fb77243a042840",
+  "label": "1.0.0rc11",
+  "shortcut": null,
+  "package": "FFCC-1.0.0rc11-win-x64.zip"
+ },
+ "version_json": {
+  "product": "FC2 Organizer",
+  "version": "1.0.0rc11",
+  "label": "1.0.0rc11",
+  "commit": "43f12238b896c6d349b258394e7eae715537fb49",
+  "dirty": false,
+  "python": "3.14.10",
+  "dependencies": {
+   "anyio": "4.15.1",
+   "certifi": "2026.11.20",
+   "h11": "0.16.0",
+   "httpcore": "1.0.9",
+   "httpx": "0.27.2",
+   "idna": "3.20",
+   "pillow": "12.3.0",
+   "sniffio": "1.3.1",
+   "typing_extensions": "4.16.0"
+  }
+ },
+ "release_sums_before": {
+  "entries": 179,
+  "mismatching": []
+ },
+ "release_sums_after": {
+  "entries": 179,
+  "mismatching": []
+ },
+ "start_menu_shortcut_exists": false
+}

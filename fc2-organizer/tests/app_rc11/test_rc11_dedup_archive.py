@@ -285,3 +285,20 @@ def test_a_folder_with_something_unknown_is_left_alone(tmp_path):
     _organize(lab)
     assert (lab.src / "FC2-PPV-4300005 t" / "notes.zip").is_file()
     assert not (lab.src / "_FFCC").exists()
+
+
+def test_two_different_films_with_one_number_are_numbered_and_each_keeps_its_own_trickplay_folder(tmp_path):
+    """审核报告 A1 的反面：画面不同的两个文件是真分段 → ``-1`` / ``-2``，各自的 .trickplay 文件夹跟着改名（短路径，实际移动）。"""
+    lab = Lab(tmp_path, [success_film("a", "d/FC2-PPV-4300006 first.mp4", "FC2-4300006")])
+    first = lab.src / "d" / "FC2-PPV-4300006 first.mp4"
+    first.write_bytes(mp4_bytes(1500, 1280, 720, pad=1111))
+    second = _video(lab.src / "e" / "FC2-PPV-4300006 second.mp4", seconds=1400, pad=2222)
+    write_sheets(first, 21)
+    write_sheets(second, 22)
+    round_, preview, run, _ = _organize(lab)
+    assert executable_count(round_) == 1 and preview[0].status_code == "READY"
+    work = lab.library / "FC2-4300006"
+    assert sorted(p.name for p in work.glob("*.mp4")) == ["FC2-4300006-1.mp4", "FC2-4300006-2.mp4"]
+    assert (work / "FC2-4300006-1.trickplay" / "320 - 10x10" / "0.jpg").is_file()
+    assert (work / "FC2-4300006-2.trickplay" / "320 - 10x10" / "0.jpg").is_file()
+    assert not (lab.src / "_FFCC").exists() or not any("重复" in p for p in lab.tree(lab.src))

@@ -1,0 +1,201 @@
+[
+ {
+  "file": "00_start.png",
+  "note": "安装版启动后的主窗口（首次启动，无配置）",
+  "kind": "screenshot",
+  "t": 1.681
+ },
+ {
+  "button": "设置",
+  "state": "()",
+  "kind": "press",
+  "t": 1.681
+ },
+ {
+  "mode": "builtin",
+  "sources": {
+   "fc2db_net": [
+    true,
+    ""
+   ],
+   "ppvdatabank": [
+    true,
+    ""
+   ],
+   "javdb": [
+    false,
+    ""
+   ],
+   "av123": [
+    true,
+    ""
+   ],
+   "javarchive": [
+    true,
+    ""
+   ]
+  },
+  "concurrency": 4,
+  "deadline": 20.0,
+  "batch": 1000,
+  "kind": "settings_initial",
+  "t": 2.339
+ },
+ {
+  "button": "测试全部已启用来源",
+  "state": "()",
+  "kind": "press",
+  "t": 2.339
+ },
+ {
+  "name": "source_tests",
+  "seconds": 2.91,
+  "kind": "stage",
+  "t": 5.245
+ },
+ {
+  "results": {
+   "fc2db_net": "12-02 18:09 可正常访问（success，1.6 秒）",
+   "ppvdatabank": "12-02 18:09 可访问，但没有该测试作品（not_found/not_found，0.8 秒）",
+   "javdb": "尚未测试",
+   "av123": "12-02 18:09 可访问，但没有该测试作品（not_found/not_found，0.2 秒）",
+   "javarchive": "12-02 18:09 可访问，但没有该测试作品（not_found/not_found，2.3 秒）"
+  },
+  "kind": "source_tests",
+  "t": 5.245
+ },
+ {
+  "file": "01_settings_source_tests.png",
+  "note": "设置：内置引擎，默认来源（fc2db_net + av123；javdb 默认关闭），「测试全部已启用来源」的真实结果",
+  "kind": "screenshot",
+  "t": 5.456
+ },
+ {
+  "button": "保存",
+  "state": "()",
+  "kind": "press",
+  "t": 5.456
+ },
+ {
+  "button": "选择…（源）",
+  "state": "()",
+  "kind": "press",
+  "t": 5.959
+ },
+ {
+  "title": "选择目录",
+  "answer": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\source",
+  "kind": "dialog_folder",
+  "t": 5.959
+ },
+ {
+  "button": "选择…（媒体库）",
+  "state": "()",
+  "kind": "press",
+  "t": 5.959
+ },
+ {
+  "title": "选择目录",
+  "answer": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\library",
+  "kind": "dialog_folder",
+  "t": 5.959
+ },
+ {
+  "source": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\source",
+  "library": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\library",
+  "mode_label": "元数据：内置多来源引擎（来源：fc2db_net、ppvdatabank、av123、javarchive）",
+  "kind": "paths",
+  "t": 6.421
+ },
+ {
+  "button": "① 扫描",
+  "state": "()",
+  "kind": "press",
+  "t": 6.421
+ },
+ {
+  "name": "scan",
+  "seconds": 0.53,
+  "kind": "stage",
+  "t": 6.955
+ },
+ {
+  "file": "02_scan.png",
+  "note": "① 扫描完成：识别番号 / 未识别（只读、不联网）",
+  "kind": "screenshot",
+  "t": 7.205
+ },
+ {
+  "button": "② 获取元数据并预览",
+  "state": "()",
+  "kind": "press",
+  "t": 7.205
+ },
+ {
+  "file": "03_preview_in_progress.png",
+  "note": "② 获取元数据中：状态栏显示“已获取 x / y”",
+  "kind": "screenshot",
+  "t": 11.682
+ },
+ {
+  "name": "metadata_and_preview",
+  "seconds": 9.33,
+  "kind": "stage",
+  "t": 16.538
+ },
+ {
+  "file": "04_preview.png",
+  "note": "② 预览：每部影片的可整理 / 阻塞 / 未就绪、原因、资料缺口与字幕",
+  "kind": "screenshot",
+  "t": 16.804
+ },
+ {
+  "button": "③ 确认并整理",
+  "state": "()",
+  "kind": "press",
+  "t": 16.805
+ },
+ {
+  "title": "确认整理",
+  "message": "将把 6 个“可整理”的影片\n从：C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\source\n移动到：C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\work\\rc11\\library\n\n· 只移动预览中“可整理”的条目；\n· 不会覆盖任何已存在的文件或目录；\n· 跨盘移动在校验目标完整后才删除源文件；\n· 可随时点击“停止”，在当前条目完成后停止。\n\n确认开始？",
+  "answer": true,
+  "kind": "dialog_askyesno",
+  "t": 16.806
+ },
+ {
+  "name": "organize",
+  "seconds": 0.51,
+  "kind": "stage",
+  "t": 17.32
+ },
+ {
+  "file": "09_result.png",
+  "note": "③ 整理结果（真实联网元数据，真实图片下载）",
+  "kind": "screenshot",
+  "t": 17.534
+ },
+ {
+  "state": "('disabled',)",
+  "kind": "retry_button",
+  "t": 17.639
+ },
+ {
+  "button": "导出结果",
+  "state": "()",
+  "kind": "press",
+  "t": 17.639
+ },
+ {
+  "title": "选择导出目录",
+  "answer": "C:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\evidence\\gui_rc11_main\\exports",
+  "kind": "dialog_folder",
+  "t": 17.639
+ },
+ {
+  "title": "FC2 Organizer",
+  "message": "已导出：\nC:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\evidence\\gui_rc11_main\\exports\\ffcc-report-20261202-180933.csv\nC:\\Claude\\Projects\\UserProjects\\ffcc-live-test-rc11-20261202\\evidence\\gui_rc11_main\\exports\\ffcc-report-20261202-180933.json",
+  "answer": "ok",
+  "kind": "dialog_showinfo",
+  "t": 17.641
+ }
+]
