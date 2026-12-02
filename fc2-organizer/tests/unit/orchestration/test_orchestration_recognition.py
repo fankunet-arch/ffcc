@@ -399,11 +399,18 @@ def test_number_comes_from_the_basename_through_phase1(no_io, name, expected):
         assert recognition.reason is None
 
 
-def test_parent_directory_number_is_never_used(no_io):
-    item = media_item(0, "random.mp4", directory=os.path.join(DOWNLOADS, "FC2-PPV-1234567"))
-    (recognition,) = _run([item])
-    assert recognition.canonical_number is None
-    assert recognition.reason is IssueReason.NUMBER_NOT_RECOGNIZED
+def test_parent_directory_number_is_used_only_when_the_file_name_has_none(no_io):
+    """FFCC rc8（Owner 2026-12-02：“有文件夹获取番号的，也有文件名取番号的，也有纯文件名取番号的”）：原契约是“上级目录的番号永远不用”；
+    现在文件名里没有番号时才取最近两级文件夹名里的番号（纯字符串，仍然零文件系统访问——本夹具会证明）；文件名里有番号时文件夹不起作用。"""
+    folder = os.path.join(DOWNLOADS, "FC2-PPV-1234567")
+    (from_folder,) = _run([media_item(0, "random.mp4", directory=folder)])
+    assert from_folder.canonical_number == "FC2-1234567" and from_folder.reason is None
+    (own_number,) = _run([media_item(1, "FC2-PPV-7654321.mp4", directory=folder)])
+    assert own_number.canonical_number == "FC2-7654321"
+    (other_code,) = _run([media_item(2, "ABP-123.mp4", directory=folder)])                  # 别的作品编号：不借用文件夹
+    assert other_code.canonical_number is None and other_code.reason is IssueReason.NUMBER_NOT_RECOGNIZED
+    (no_folder_number,) = _run([media_item(3, "random.mp4", directory=os.path.join(DOWNLOADS, "plain"))])
+    assert no_folder_number.canonical_number is None and no_folder_number.reason is IssueReason.NUMBER_NOT_RECOGNIZED
 
 
 def test_recognition_objects_keep_identity_and_index_order(no_io):
