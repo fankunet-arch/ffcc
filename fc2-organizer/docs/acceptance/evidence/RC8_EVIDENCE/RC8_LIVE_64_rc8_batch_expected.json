@@ -1,0 +1,177 @@
+{
+ "samples": [
+  {
+   "relative_path": "a/FC2-PPV-1858921/fc1858921.mp4",
+   "number": "FC2-1858921",
+   "group": 1,
+   "expected": "plain:1",
+   "images": []
+  },
+  {
+   "relative_path": "a/FC2-PPV-1858921/fc1858921_sp.mp4",
+   "number": "FC2-1858921",
+   "group": 1,
+   "expected": "plain:2",
+   "images": []
+  },
+  {
+   "relative_path": "b/d66e.com@fc3078940.mp4",
+   "number": "FC2-3078940",
+   "group": 2,
+   "expected": "single",
+   "images": []
+  },
+  {
+   "relative_path": "c/FC2-PPV-4134556 标题/4134556.mp4",
+   "number": "FC2-4134556",
+   "group": 3,
+   "expected": "cd:1",
+   "images": []
+  },
+  {
+   "relative_path": "c/FC2-PPV-4134556 标题/FC2PPV-4134556-2.mp4",
+   "number": "FC2-4134556",
+   "group": 3,
+   "expected": "cd:2",
+   "images": []
+  },
+  {
+   "relative_path": "d/FC2-PPV-4493606 x/(FC2)(4493606)标题.mp4",
+   "number": "FC2-4493606",
+   "group": 4,
+   "expected": "single",
+   "images": [
+    "cover.jpg"
+   ]
+  },
+  {
+   "relative_path": "e/FC2-PPV-4699133 folder/video.mp4",
+   "number": "FC2-4699133",
+   "group": 5,
+   "expected": "single",
+   "images": []
+  },
+  {
+   "relative_path": "f/FC2-PPV-4972767-1 t/kfa55.com@FC2PPV-4972767-1.mp4",
+   "number": "FC2-4972767",
+   "group": 6,
+   "expected": "cd:1",
+   "images": []
+  },
+  {
+   "relative_path": "f/FC2-PPV-4972767-2 t/kfa55.com@FC2PPV-4972767-2.mp4",
+   "number": "FC2-4972767",
+   "group": 6,
+   "expected": "cd:2",
+   "images": []
+  },
+  {
+   "relative_path": "g/FC2-PPV-1713543.mp4",
+   "number": "FC2-1713543",
+   "group": 7,
+   "expected": "plain:1",
+   "images": []
+  },
+  {
+   "relative_path": "g/FC2-PPV-1713543-1.mp4",
+   "number": "FC2-1713543",
+   "group": 7,
+   "expected": "plain:2",
+   "images": []
+  },
+  {
+   "relative_path": "g/FC2-PPV-1713543-2.mp4",
+   "number": "FC2-1713543",
+   "group": 7,
+   "expected": "plain:3",
+   "images": []
+  },
+  {
+   "relative_path": "h1/FC2-PPV-2086710.mp4",
+   "number": "FC2-2086710",
+   "group": 8,
+   "expected": "blocked",
+   "images": []
+  },
+  {
+   "relative_path": "h2/FC2-PPV-2086710.mp4",
+   "number": "FC2-2086710",
+   "group": 8,
+   "expected": "blocked",
+   "images": []
+  },
+  {
+   "relative_path": "z/FSOG-097_U3C3.TS",
+   "number": null,
+   "group": 9,
+   "expected": "unrecognised",
+   "images": []
+  }
+ ],
+ "before": [
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921.mp4",
+   "sha256": "c92c6de980007e89589bfcac5a2c9b3c9694811159bce4606b6a8f430df50338"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921_sp.mp4",
+   "sha256": "9081e8e1c9d713dd7a46a31014404f244087b84c0868614f3eb2dd88627562b9"
+  },
+  {
+   "path": "b/d66e.com@fc3078940.mp4",
+   "sha256": "62b4997fe5bcd5ec3741835b7bbfb178694f1c4bc20d7129137e0819c690ee4e"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/4134556.mp4",
+   "sha256": "f69fa374ea849ab0accb160a95f28ae916068007e413e07304da4f59c379a1be"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/FC2PPV-4134556-2.mp4",
+   "sha256": "64ca1ce8b4a1dfa18e96172dab828cca86251581aabd914811515d53de56dc48"
+  },
+  {
+   "path": "d/FC2-PPV-4493606 x/(FC2)(4493606)标题.mp4",
+   "sha256": "2635fe54fdbdeac196025bc877a96dfff93da6e499fd0b08aef4132c0a786fd1"
+  },
+  {
+   "path": "d/FC2-PPV-4493606 x/cover.jpg",
+   "sha256": "598e6f1c809747f973a7f24e0d29c52d4eeb13d17a096c7106d902ff415779ec"
+  },
+  {
+   "path": "e/FC2-PPV-4699133 folder/video.mp4",
+   "sha256": "c8937693b360c03477659e31b3910dcedc6332d9b1e94cb848e6907e80152d3d"
+  },
+  {
+   "path": "f/FC2-PPV-4972767-1 t/kfa55.com@FC2PPV-4972767-1.mp4",
+   "sha256": "af3751481bc37383f76866f81c782fedd3a84a52579e5000431f714002fa1ad7"
+  },
+  {
+   "path": "f/FC2-PPV-4972767-2 t/kfa55.com@FC2PPV-4972767-2.mp4",
+   "sha256": "c3322b34b382681184080365508f902944308ffb9a748a2e44901b4f05341758"
+  },
+  {
+   "path": "g/FC2-PPV-1713543-1.mp4",
+   "sha256": "d61eda5ff97e50ec0895b97523cd9287183ab27c5b34eb36d7fe9db0adc9f0f5"
+  },
+  {
+   "path": "g/FC2-PPV-1713543-2.mp4",
+   "sha256": "f1536e9a01aaa62468ec240fa8d67fdd272c45ed710649f5832030df9b7828e2"
+  },
+  {
+   "path": "g/FC2-PPV-1713543.mp4",
+   "sha256": "fb795c118afb1bd18e6d81c2f7533dd1e65ac312a11ff21d69ab82542945da97"
+  },
+  {
+   "path": "h1/FC2-PPV-2086710.mp4",
+   "sha256": "58c1436deb7c391ee062c2c399558e676e1a8a15d4924b07f220b6a679addd4f"
+  },
+  {
+   "path": "h2/FC2-PPV-2086710.mp4",
+   "sha256": "58c1436deb7c391ee062c2c399558e676e1a8a15d4924b07f220b6a679addd4f"
+  },
+  {
+   "path": "z/FSOG-097_U3C3.TS",
+   "sha256": "1b33706874cba73e299cd3800a1836afc92b165afc0ee709bb2f06470696064b"
+  }
+ ]
+}
