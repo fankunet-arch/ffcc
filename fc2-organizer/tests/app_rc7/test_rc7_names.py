@@ -33,6 +33,8 @@ def _number(name: str) -> str | None:
     ("FC2 4565638.mp4", "FC2-4565638"),                        # 无 PPV 的空格形式：6 位以上数字才算
     ("【站点】FC2PPV 4565638 标题.mp4", "FC2-4565638"),
     ("FC2PPV　4565638.mp4", "FC2-4565638"),                # 全角空格
+    ("FC2 PPV 4565638.mp4", "FC2-4565638"),            # 不换行空格（独立评审 R7-06）
+    ("FC2PPV 20231105.mp4", "FC2-20231105"),                   # 有 PPV 时 8 位数字也可以
     ("FC2PPV4565638.mp4", "FC2-4565638"),
     ("FC2_PPV_4565638.mp4", "FC2-4565638"),
 ])
@@ -49,6 +51,7 @@ def test_names_with_a_separator_between_prefix_and_digits_are_recognised(name, e
     ("FC2-PPV-2385025A 标题.mp4", "FC2-2385025"),
     ("【站点】FC2PPV 2385025A.mp4", "FC2-2385025"),             # 空格 + 字母同时出现
     ("FC2-PPV-2385025C", "FC2-2385025"),
+    ("FC2-PPV-2385025A中文标题.mp4", "FC2-2385025"),             # 字母后紧跟中日韩文字（R7-06）
 ])
 def test_a_single_part_letter_glued_to_the_digits_is_recognised(name, expected):
     assert _number(name) == expected and number_of(name) == expected
@@ -91,7 +94,8 @@ def test_a_and_b_files_of_one_work_are_numbered_and_a_lone_a_file_is_organised(t
 
 
 @pytest.mark.parametrize("name", [
-    "FC2 12345 notes.mp4",             # 无 PPV 的空格形式只有 5 位：不当作番号（避免把标题里的数字误认）
+    "FC2 12345 notes.mp4",
+    "FC2 20231105 holiday.mp4",        # 无 PPV 的空格形式只接受 6 / 7 位数字（8 位像日期，R7-05）             # 无 PPV 的空格形式只有 5 位：不当作番号（避免把标题里的数字误认）
     "FC2PPV 1234.mp4",                 # 数字不足 5 位
     "FC2PPV 123456789.mp4",            # 超过 8 位
     "FC2PPV 4565638ab.mp4",            # 数字后紧跟两个字母（单个字母才是分段标记）

@@ -167,10 +167,6 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         excluded = _excluded_reason(item.index, round_)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
         gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
-        images = [s for s in subs if s.kind == "image"]
-        if images and item.state is PreviewState.READY:       # rc7：影片旁边的图片会随影片移动并改名
-            gaps.append("将移动同目录图片：" + "、".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}"
-                                                  for s in images[:3]) + ("…" if len(images) > 3 else ""))
         # rc5：同号但不是完整分段组的条目（P4 按同号阻塞），原因写明缺哪一段 / 为什么不能整理
         reason = excluded or round_.multipart_notes.get(item.index) or _reason(item.issue)
         target = item.final_media_path or ""
@@ -188,7 +184,9 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             status="阻塞" if excluded else state_text[item.state],
             reason=reason,
             target_media_path=target, title=title, field_sources=sources,
-            subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs if s.kind != "image"),
+            # rc7：影片旁边的图片也列在这一栏（前缀“图片”），预览时就能看到它们会被改成什么名字
+            subtitles="; ".join(("图片 " if s.kind == "image" else "") + f"{Path(s.source_path).name} → {Path(s.target_path).name}"
+                                for s in subs),
             warnings=",".join(w.value for w in item.warnings), retryable="",
             status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
     return rows
@@ -262,9 +260,11 @@ def _source_aware(text: str, item) -> str:
 
 
 def _companion_text(outcome) -> str:
+    image = outcome.plan.kind == "image"
     if outcome.status is CompanionStatus.FAILED and not os.path.exists(outcome.plan.source_path):
-        return "移动后校验未通过，源已不在原处，请核对目标字幕"
-    return COMPANION_TEXT[outcome.status]
+        return "移动后校验未通过，源已不在原处，请核对目标图片" if image else "移动后校验未通过，源已不在原处，请核对目标字幕"
+    text = COMPANION_TEXT[outcome.status]
+    return text.replace("字幕", "图片") if image else text
 
 
 def result_rows(run: RunResult) -> list[ReportRow]:
@@ -300,8 +300,8 @@ def result_rows(run: RunResult) -> list[ReportRow]:
             status=status,
             reason=excluded or run.multipart_notes.get(item.index) or _source_aware(_reason(item.issue), item),
             target_media_path=target, title=title, field_sources=sources,
-            subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
-                                for c in companions if c.plan.kind not in ("part", "image")),
+            subtitles="; ".join(("图片 " if c.plan.kind == "image" else "") + f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
+                                for c in companions if c.plan.kind != "part"),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
     return rows

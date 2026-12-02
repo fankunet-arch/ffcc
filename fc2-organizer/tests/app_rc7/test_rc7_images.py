@@ -37,7 +37,7 @@ def test_images_in_the_works_own_folder_are_moved_and_renamed(tmp_path):
     for name, data in (("cover.jpg", b"c"), ("1.jpg", b"1"), ("2.PNG", b"2"), ("fanart.webp", b"f")):
         lab.write(f"{folder}/{name}", JPEG + data)
     preview, run = _run(lab)
-    assert "将移动同目录图片" in preview[0].gaps
+    assert "图片 cover.jpg → FC2-4565638-poster.jpg" in preview[0].subtitles          # 预览就能看到图片会被改成什么名字
     (row,) = result_rows(run)
     assert row.status_code == "SUCCESS", (row.gaps, row.reason)
     work = lab.library / "FC2-4565638"
@@ -160,4 +160,30 @@ def test_too_many_images_are_not_moved(tmp_path, monkeypatch):
     (work / "FC2-PPV-1800001.mp4").write_bytes(b"v")
     for i in range(sidecar_images.MAX_IMAGES_PER_WORK + 1):
         (work / f"{i:03}.jpg").write_bytes(JPEG)
+    assert find_images(str(work / "FC2-PPV-1800001.mp4"), "FC2-1800001", str(tmp_path)) == []
+
+
+def test_directory_is_listed_once_per_round_not_once_per_item(tmp_path, monkeypatch):
+    """独立评审 R7-02：扁平目录里有很多影片 / 图片时，目录只读一次。"""
+    for i in range(30):
+        (tmp_path / f"FC2-PPV-18{i:05}.mp4").write_bytes(b"v")
+        (tmp_path / f"FC2-PPV-18{i:05}.jpg").write_bytes(JPEG)
+    calls = []
+    real = sidecar_images._fs.list_names
+    monkeypatch.setattr(sidecar_images._fs, "list_names", lambda d: calls.append(d) or real(d))
+    cache: dict = {}
+    for i in range(30):
+        found = find_images(str(tmp_path / f"FC2-PPV-18{i:05}.mp4"), f"FC2-18{i:05}", str(tmp_path.parent), cache)
+        assert [os.path.basename(p) for p in found] == [f"FC2-PPV-18{i:05}.jpg"]
+    assert len(calls) == 1
+
+
+def test_numberless_image_is_found_in_a_retry_round_after_the_video_has_left(tmp_path):
+    """独立评审 R7-04：影片已入库、源视频已不在目录里时，仍是这部作品唯一的归属者（目录里没有别的作品的视频）。"""
+    work = tmp_path / "w"
+    work.mkdir()
+    (work / "cover.jpg").write_bytes(JPEG)
+    found = find_images(str(work / "FC2-PPV-1800001.mp4"), "FC2-1800001", str(tmp_path))
+    assert [os.path.basename(p) for p in found] == ["cover.jpg"]
+    (work / "FC2-PPV-1800002.mp4").write_bytes(b"other work")                    # 目录里还有别的作品：不是专用目录
     assert find_images(str(work / "FC2-PPV-1800001.mp4"), "FC2-1800001", str(tmp_path)) == []

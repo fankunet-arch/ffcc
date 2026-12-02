@@ -38,7 +38,12 @@ SAMPLES = {   # 合成视频文件名 → (预期番号, 类型, 序号)。类�
     "489155.com@FC2PPV-4918854-3.mp4": ("FC2-4918854", "cd", 3),
     "a-FC2-PPV-5011531.mp4": ("FC2-5011531", "plain", 1),                  # rc6：同号、无后缀、内容不同 → -1 / -2
     "b-FC2PPV-5011531.mp4": ("FC2-5011531", "plain", 2),
+    "FC2PPV 1713543.mp4": ("FC2-1713543", None, None),                     # rc7：前缀与数字之间是空格
+    "FC2-PPV-2086710A.mp4": ("FC2-2086710", None, None),                   # rc7：数字后紧跟一个分段字母
+    "w/FC2-PPV-2733270 folder/FC2PPV 2733270.mp4": ("FC2-2733270", None, None),   # rc7：作品专用目录 + 旁边的封面图片
 }
+# rc7：影片旁边的图片（合成 JPEG，由门禁自己生成）：整理后应移动并改名为 <名>-poster.jpg，字节不变
+USER_IMAGES = {"w/FC2-PPV-2733270 folder/FC2PPV 2733270.mp4": "cover.jpg"}
 
 
 def sha256(path: Path) -> str:
@@ -173,10 +178,20 @@ def main() -> int:
     source.mkdir()
     library.mkdir()
     before = {}
+    user_images = {}
     for name in SAMPLES:
         path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(hashlib.sha256(name.encode("utf-8")).digest() * 512)   # 16 KiB 合成内容（不是真实视频）
         before[name] = sha256(path)
+        if name in USER_IMAGES:
+            import io
+            from PIL import Image
+            buffer = io.BytesIO()
+            Image.new("RGB", (32, 32), (200, 30, 30)).save(buffer, "JPEG")
+            image_path = path.parent / USER_IMAGES[name]
+            image_path.write_bytes(buffer.getvalue())
+            user_images[name] = sha256(image_path)
     code, out, seconds = run([str(cli), "organize", str(source), "--library", str(library), "--yes"], clean_env(home), work,
                              timeout=1800)
     (work / "G6_organize_console.txt").write_text(out, encoding="utf-8")
@@ -198,6 +213,12 @@ def main() -> int:
             ok = ok and all(products[f"{number}{suffix}"].values())
             if part != 1:
                 continue
+        moved_user_image = None
+        if name in user_images:      # rc7：旁边的图片被移动并改名，字节不变，源已不在原处
+            target_image = folder / f"{base}-poster.jpg"
+            moved_user_image = (target_image.is_file() and sha256(target_image) == user_images[name]
+                                and not (source / name).parent.joinpath(USER_IMAGES[name]).exists())
+            target_image.unlink(missing_ok=True) if moved_user_image else None    # 合成图片：核对后删除，不进入后面的封面统计
         images = sorted(p.name for p in folder.glob("*.jpg")) if folder.is_dir() else []
         decoded = {}
         for image in images:
@@ -217,9 +238,11 @@ def main() -> int:
                  "titled_directory": titled,
                  # rc6：有缩略图（thumb.jpg）就必须有封面文件（poster.jpg）
                  "poster_when_thumb": "thumb.jpg" not in images or "poster.jpg" in images}
+        if moved_user_image is not None:
+            entry["user_image_moved_and_renamed"] = moved_user_image
         products[number] = entry
         ok = ok and entry["media_moved_intact"] and entry["nfo"] and entry["images_all_jpeg"] \
-            and entry["titled_directory"] and entry["poster_when_thumb"]
+            and entry["titled_directory"] and entry["poster_when_thumb"] and moved_user_image is not False
     # 来源是否提供某种图片取决于外部来源；门禁要求：写出的每张图片都是可解码的 JPEG，且本步骤至少写出一张图片
     gaps = [line.strip() for line in out.splitlines() if "资料缺口" in line]
     gate.record("G6", "安装版命令行：真实联网取元数据并整理合成文件，核对最终产物", ok and bool(downloaded), exit=code,

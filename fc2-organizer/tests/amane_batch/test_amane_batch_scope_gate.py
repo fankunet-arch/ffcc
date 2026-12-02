@@ -104,7 +104,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 

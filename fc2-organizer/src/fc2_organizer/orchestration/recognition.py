@@ -122,13 +122,11 @@ class Recognition:
     conflict_with: tuple[int, ...]
 
 
-_SPACES = " \t\u3000"
-_SKIPPED = _SPACES + "-_"
 _DIGITS = "0123456789"
 
 
 def _skip(name: str, index: int) -> int:
-    while index < len(name) and name[index] in _SKIPPED:
+    while index < len(name) and (name[index] in "-_" or name[index].isspace()):   # any white space (NBSP, ideographic space ...)
         index += 1
     return index
 
@@ -149,8 +147,8 @@ def fc2_recognition_text(name: str) -> str:
     stays the only parser. This changes nothing for names that were recognised before (a fold happens only when a space was
     skipped or a trailing letter was dropped; the digits are kept). Guards against false positives: ``FC2`` must not be glued
     to a preceding letter / digit, the digit run must be a whole 5-8 digit token (a trailing *single* letter followed by a
-    non-alphanumeric character or the end is the only exception), and a space form *without* ``PPV`` needs at least 6 digits
-    (``FC2 12345`` in a title is left alone). Pure string scanning (no regex in this package)."""
+    non-alphanumeric character or the end is the only exception), and a space form *without* ``PPV`` needs exactly 6 or 7
+    digits (``FC2 12345`` / ``FC2 20231105`` in a title are left alone); a letter may be followed by a CJK character. Pure string scanning (no regex in this package)."""
     parts: list[str] = []
     copied = 0                                   # name[:copied] has been copied to ``parts``
     index = 0
@@ -169,10 +167,10 @@ def fc2_recognition_text(name: str) -> str:
         count = end - cursor
         whole_token = end >= len(name) or not (_ascii_alnum(name[end]) or name[end].isdigit())
         letter = (not whole_token and end < len(name) and name[end].isascii() and name[end].isalpha()
-                  and (end + 1 >= len(name) or not name[end + 1].isalnum()))
-        spaced = any(char in _SPACES for char in name[start:cursor])
+                  and (end + 1 >= len(name) or not name[end + 1].isalnum() or ord(name[end + 1]) >= 0x2E80))   # CJK may follow
+        spaced = any(char.isspace() for char in name[start:cursor])
         if (5 <= count <= 8 and (whole_token or letter) and (spaced or letter)
-                and (not spaced or has_ppv or count >= 6)):
+                and (not spaced or has_ppv or count in (6, 7))):
             parts.append(name[copied:start])
             parts.append("FC2-" + name[cursor:end])
             copied = end + 1 if letter else end
@@ -181,6 +179,7 @@ def fc2_recognition_text(name: str) -> str:
             index = start + 3
     parts.append(name[copied:])
     return "".join(parts)
+
 
 def _canonical_number(item: DiscoveredMediaItem) -> str | None:
     result = normalize_fc2_number(fc2_recognition_text(os.path.basename(item.source_path)))

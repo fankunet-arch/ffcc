@@ -428,6 +428,7 @@ class OrganizerSession:
         check_length = not long_paths_enabled()
         library_dirs = library_work_directories(self.library_root)
         seen_images: set[str] = set()
+        image_cache: dict = {}
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
@@ -467,7 +468,7 @@ class OrganizerSession:
             plans = plans + extra_plans
             if item.canonical_number and item.index not in multipart_blocked:
                 # rc7：影片旁边的图片（封面 / 截图）随影片移动并改名到作品目录（归属规则见 sidecar_images）
-                images = [p for p in find_images(item.source_path, item.canonical_number, source_root)
+                images = [p for p in find_images(item.source_path, item.canonical_number, source_root, image_cache)
                           if os.path.normcase(p) not in seen_images]
                 seen_images.update(os.path.normcase(p) for p in images)
                 taken = {os.path.basename(p).casefold() for p in (media_target, item.final_media_path)}

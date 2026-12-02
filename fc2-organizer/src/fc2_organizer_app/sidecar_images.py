@@ -43,28 +43,44 @@ def _numbers_in(name: str) -> list[str]:
     return seen
 
 
-def find_images(video_path: str, number: str, source_root: str | None) -> list[str]:
-    """属于这部影片的同目录图片（只列目录、不打开文件），按文件名顺序。"""
-    directory = os.path.dirname(video_path)
+def _directory_facts(directory: str, cache: dict | None):
+    """目录里的 (视频番号集合, [(图片名, 图片名里的番号)])；一轮预览里每个目录只读一次（独立评审 R7-02）。读不了目录 → ``None``。"""
+    key = os.path.normcase(directory)
+    if cache is not None and key in cache:
+        return cache[key]
     names = _fs.list_names(directory)
     if isinstance(names, OSError):
+        facts = None
+    else:
+        video_numbers = {number_of(os.path.join(directory, n)) for n in names
+                         if os.path.splitext(n)[1].lower() in COMPETING_VIDEO_EXTENSIONS}
+        images = [(n, _numbers_in(n)) for n in sorted(names) if os.path.splitext(n)[1].lower() in IMAGE_EXTENSIONS]
+        facts = (video_numbers, images)
+    if cache is not None:
+        cache[key] = facts
+    return facts
+
+
+def find_images(video_path: str, number: str, source_root: str | None, cache: dict | None = None) -> list[str]:
+    """属于这部影片的同目录图片（只列目录、不打开文件），按文件名顺序。``cache`` 由调用方在一轮预览内共用。"""
+    directory = os.path.dirname(video_path)
+    facts = _directory_facts(directory, cache)
+    if facts is None:
         return []
-    videos = [n for n in names if os.path.splitext(n)[1].lower() in COMPETING_VIDEO_EXTENSIONS]
-    dedicated = (bool(videos) and all(number_of(os.path.join(directory, v)) == number for v in videos)
+    video_numbers, images = facts
+    # 专用目录：目录里剩下的视频都是这个番号（没有视频了——例如续传 / 重试轮里影片已入库——也算：这部作品是它唯一的归属者），
+    # 并且不是源目录本身。没有番号的视频（number_of → None）使目录不专用。
+    dedicated = (video_numbers <= {number}
                  and not (source_root and os.path.normcase(os.path.abspath(directory)) ==
                           os.path.normcase(os.path.abspath(source_root))))
     found = []
-    for name in sorted(names):
-        if os.path.splitext(name)[1].lower() not in IMAGE_EXTENSIONS:
-            continue
-        numbers = _numbers_in(name)
+    for name, numbers in images:
         if numbers:
             if numbers == [number]:
                 found.append(os.path.join(directory, name))
         elif dedicated:
             found.append(os.path.join(directory, name))
     return found if len(found) <= MAX_IMAGES_PER_WORK else []
-
 
 def image_target_name(stem: str, original_name: str, taken: set[str], counter: list[int]) -> str:
     """作品目录里的目标文件名（``taken`` 是已用名字的 casefold 集合，调用方传入；``counter`` 是 ``-image<K>`` 的计数）。"""
