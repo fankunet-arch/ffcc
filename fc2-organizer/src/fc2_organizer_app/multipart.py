@@ -105,8 +105,29 @@ def _identical_pairs(paths: list[str]) -> list[tuple[str, str]] | None:
     return pairs
 
 
-def _order_key(path: str) -> tuple[str, str]:
-    return os.path.basename(path).casefold(), os.path.normcase(path)
+def _natural(text: str) -> tuple[tuple[int, int | str], ...]:
+    """自然序：``part2`` 排在 ``part10`` 前（评审 R8-02）；数字段按数值，其余按小写文字。"""
+    chunks: list[tuple[int, int | str]] = []
+    digits = ""
+    letters = ""
+    for char in text.casefold() + "\0":
+        if char in "0123456789":
+            if letters:
+                chunks.append((1, letters))
+                letters = ""
+            digits += char
+        else:
+            if digits:
+                chunks.append((0, int(digits)))
+                digits = ""
+            letters += char
+    if letters.strip("\0"):
+        chunks.append((1, letters.strip("\0")))
+    return tuple(chunks)
+
+
+def _order_key(path: str) -> tuple[tuple[tuple[int, int | str], ...], str]:
+    return _natural(os.path.basename(path)), os.path.normcase(path)
 
 
 def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:

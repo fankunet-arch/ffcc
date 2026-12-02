@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import errno
 import shutil
 import sys
 import time
@@ -124,7 +125,7 @@ def fc2_recognition_text(name: str) -> str:
 
 def numbers_in(name: str) -> list[str]:
     stem = os.path.splitext(name)[0]
-    if 6 <= len(stem) <= 8 and stem.isascii() and stem.isdigit():       # 纯数字文件名：番号的数字部分（rc8，Owner 的规则）
+    if 6 <= len(stem) <= 7 and stem.isascii() and stem.isdigit() and stem[0] != "0":       # 纯数字文件名：番号的数字部分（rc8，Owner 的规则）
         return [f"FC2-{stem}"]
     seen: list[str] = []
     for match in _TOKEN_RE.finditer(fc2_recognition_text(name)):
@@ -254,7 +255,8 @@ def scan(source: str, library: str, use_folder_names: bool = True, progress=None
     entries: list[Entry] = []
     visited = 0
     for root, dirs, files in os.walk(source):
-        dirs[:] = sorted((d for d in dirs if not _is_inside(os.path.join(root, d), library)), key=str.casefold)
+        dirs[:] = sorted((d for d in dirs if not _is_inside(os.path.join(root, d), library) and not _is_link(os.path.join(root, d))),
+                         key=str.casefold)                    # 评审 R8-11：链接 / junction 不进入（可能指回媒体库）
         visited += 1
         if progress and visited % 100 == 0:
             progress(visited)
@@ -298,6 +300,16 @@ def scan(source: str, library: str, use_folder_names: bool = True, progress=None
 
 # ---- 移动 -------------------------------------------------------------------------------------------------------------------------
 
+def _is_link(path: str) -> bool:
+    """符号链接或 Windows junction / 其它重解析点。"""
+    try:
+        if os.path.islink(path):
+            return True
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & 0x400)      # FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        return True
+
+
 def _sha256(path: str) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -319,8 +331,9 @@ def move_one(source: str, target: str) -> tuple[bool, str]:
         return True, "已移动"
     except FileExistsError:
         return False, "目标已存在，未覆盖"
-    except OSError:
-        pass
+    except OSError as error:
+        if error.errno != errno.EXDEV and getattr(error, "winerror", None) != 17:      # 只有“不在同一个盘”才走复制；其它错误（被占用、没权限）直接失败
+            return False, f"移动失败，源保留：{error}"
     part = target + ".ffcc-part"                       # 跨盘：复制 → 核对大小 / 内容 → 改名 → 删源
     try:
         if os.path.lexists(part):
@@ -333,8 +346,6 @@ def move_one(source: str, target: str) -> tuple[bool, str]:
             os.unlink(part)
             return False, "目标已存在，未覆盖"
         os.rename(part, target)
-        os.unlink(source)
-        return True, "已移动（跨盘复制后删除源）"
     except OSError as error:
         try:
             if os.path.lexists(part):
@@ -342,6 +353,11 @@ def move_one(source: str, target: str) -> tuple[bool, str]:
         except OSError:
             pass
         return False, f"移动失败，源保留：{error}"
+    try:
+        os.unlink(source)
+    except OSError as error:                           # 已经复制成功，只是源没删掉：不报失败（否则重新扫描会再复制一份），提醒手动删
+        return True, f"已复制到作品目录，但源图片没能删除（请手动删除）：{error}"
+    return True, "已移动（跨盘复制后删除源）"
 
 
 def execute(entries: list[Entry], log_dir: str, remove_empty_dirs: bool = False, source_root: str = "") -> dict:
@@ -354,7 +370,10 @@ def execute(entries: list[Entry], log_dir: str, remove_empty_dirs: bool = False,
         writer.writerow(["time", "result", "note", "source", "target", "sha256"])
         for entry in entries:
             ok, note = move_one(entry.image, entry.target)
-            digest = _sha256(entry.target) if ok else ""
+            try:
+                digest = _sha256(entry.target) if ok else ""
+            except OSError:
+                digest = "（无法读取，未记录）"                   # 评审 R8-10：记录指纹失败不能中止剩余图片
             writer.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), "moved" if ok else "failed", note, entry.image, entry.target, digest])
             moved += ok
             failed += not ok

@@ -74,6 +74,12 @@ def test_parts_in_different_directories_are_a_cd_set_since_rc8(tmp_path):
     (part_set,) = analysis.sets.values()
     assert not part_set.plain and part_set.count == 2 and not analysis.notes
 
+def test_a_window_never_splits_a_set(tmp_path):
+    items = _items(tmp_path, ["FC2-1700001-1.mp4", "FC2-1700002.mp4", "FC2-1700001-2.mp4"])
+    window, remaining = next_window(items, set(), 1)
+    assert [os.path.basename(i.source_path) for i in window] == ["FC2-1700001-1.mp4", "FC2-1700001-2.mp4"]
+    assert remaining == 1
+
 # ---------------------------------------------------------------- 真实 P4 链路（Owner 的批次命名）
 
 OWNER_BATCH = [

@@ -207,3 +207,43 @@ def _walk(widget):
     yield widget
     for child in widget.winfo_children():
         yield from _walk(child)
+
+
+def test_cross_drive_rename_failure_keeps_a_copied_image_and_other_errors_fail_cleanly(tmp_path, monkeypatch):
+    """评审 R8-09：只有“不在同一个盘”才走复制；源删除失败不报失败（否则重新扫描会再复制一份）。"""
+    import errno
+    work = tmp_path / "work"; work.mkdir()
+    src = tmp_path / "a.jpg"; src.write_bytes(b"img")
+    real_rename = os.rename
+
+    def busy(*_a):
+        raise PermissionError(errno.EACCES, "busy")
+    monkeypatch.setattr(os, "rename", busy)
+    ok, note = ip.move_one(str(src), str(work / "x-poster.jpg"))
+    assert not ok and "源保留" in note and src.exists() and not (work / "x-poster.jpg").exists()
+
+    calls = {"n": 0}
+
+    def cross_then_ok(a, b):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError(errno.EXDEV, "cross-device")
+        return real_rename(a, b)
+    monkeypatch.setattr(os, "rename", cross_then_ok)
+    monkeypatch.setattr(os, "unlink", lambda p: (_ for _ in ()).throw(PermissionError("locked")) if str(p) == str(src) else Path(p).unlink())
+    ok, note = ip.move_one(str(src), str(work / "x-poster.jpg"))
+    assert ok and "手动删除" in note and (work / "x-poster.jpg").read_bytes() == b"img"
+
+
+def test_links_are_not_entered_and_a_bad_digest_does_not_abort_the_run(tmp_path, monkeypatch):
+    lib = tmp_path / "lib"; (lib / "FC2-1234567 t").mkdir(parents=True)
+    old = tmp_path / "old"; old.mkdir()
+    (old / "FC2-1234567-cover.jpg").write_bytes(b"x")
+    (old / "FC2-1234567-b.jpg").write_bytes(b"y")
+    monkeypatch.setattr(ip, "_is_link", lambda p: os.path.basename(p) == "linked")
+    (old / "linked").mkdir(); (old / "linked" / "FC2-1234567-z.jpg").write_bytes(b"z")
+    entries = ip.scan(str(old), str(lib), True)
+    assert not any("linked" in e.relative for e in entries)
+    monkeypatch.setattr(ip, "_sha256", lambda p: (_ for _ in ()).throw(OSError("denied")))
+    result = ip.execute([e for e in entries if e.movable], str(tmp_path / "logs"))
+    assert result["moved"] == 2 and result["failed"] == 0

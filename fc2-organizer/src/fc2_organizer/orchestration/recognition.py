@@ -222,23 +222,60 @@ def fc2_path_recognition_text(path: str) -> str:
     stem, extension = (name[:dot], name[dot:]) if dot > 0 else (name, "")
     folders = path.replace("\\", "/").rstrip("/").split("/")[:-1]
     folder_number = _folder_number(folders)
-    if 5 <= len(stem) <= 8 and all(char in _DIGITS for char in stem):        # ② 纯数字文件名
+    # ② 纯数字文件名：6–7 位直接接受；5 位要文件夹确认；以 0 开头（不是 FC2 番号）与 8 位（几乎都是日期 20231105）不接受（评审 R8-03）
+    if 5 <= len(stem) <= 7 and stem[0] != "0" and all(char in _DIGITS for char in stem):
         if len(stem) >= 6 or folder_number == "FC2-" + stem:
             return "FC2-" + stem + extension
-    if folder_number is not None:                                            # ③ 文件名里没有番号：用所在文件夹名里的番号
+    # ③ 文件名里没有番号才看文件夹；文件名里有被语法拒绝的 FC2 写法（FC2-PPV-123456789、FC2-PPV-4565638abc）或别的作品编号
+    #   （ABP-123）时不看——那是另一个文件，不是这个文件夹的作品（评审 R8-01）
+    if folder_number is not None and "fc2" not in name.casefold() and not _has_other_code(name):
         return folder_number + extension
     return folded
 
 
+def _has_other_code(name: str) -> bool:
+    """文件名里有别的作品编号的形状：2–6 个 ASCII 字母、一个连字符、2–5 个数字（``ABP-123``、``FSDSS-169``），字母前、数字后都不是字母 / 数字。"""
+    size = len(name)
+    for dash, char in enumerate(name):
+        if char != "-":
+            continue
+        letters = dash
+        while letters > 0 and name[letters - 1].isascii() and name[letters - 1].isalpha():
+            letters -= 1
+        digits = dash + 1
+        while digits < size and name[digits] in _DIGITS:
+            digits += 1
+        if (2 <= dash - letters <= 6 and 2 <= digits - dash - 1 <= 5 and name[letters:dash].casefold() not in _PART_WORDS
+                and not (digits < size and name[digits].isascii() and name[digits].isalpha())):
+            return True
+    return False
+
+
+_PART_WORDS = frozenset({"part", "pt", "cd", "disc", "disk", "vol", "ep", "scene", "video", "clip", "no", "chapter", "ch"})   # “part-01”“cd-02”不是作品编号
+
+
+def _digit_runs(text: str) -> list[str]:
+    runs, current = [], ""
+    for char in text + " ":
+        if char in _DIGITS:
+            current += char
+        elif current:
+            runs.append(current)
+            current = ""
+    return runs
+
+
 def _folder_number(folders: list[str]) -> str | None:
-    """最近两级文件夹名里的 FC2 番号（先近后远；某一级里有多个不同的番号就放弃，不猜）；没有则 ``None``。"""
+    """最近两级文件夹名里的 FC2 番号（先近后远）；没有则 ``None``。一级文件夹名里还有第二个番号、或还有别的 6–8 位数字（``3000000~3000100`` 这样的区间、
+    ``1111111 2222222`` 这样的并列）时放弃，不猜（评审 R8-04）。"""
     for folder in reversed(folders[-2:]):
         text = fc2_recognition_text(folder)
         verdict = normalize_fc2_number(text)
         if verdict.status is not FC2RecognitionStatus.RECOGNIZED:
             continue
         digits = verdict.canonical[4:]
-        if normalize_fc2_number(text.replace(digits, "", 1)).status is FC2RecognitionStatus.RECOGNIZED:
+        rest = text.replace(digits, "", 1)
+        if normalize_fc2_number(rest).status is FC2RecognitionStatus.RECOGNIZED or any(6 <= len(run) <= 8 for run in _digit_runs(rest)):
             return None
         return verdict.canonical
     return None

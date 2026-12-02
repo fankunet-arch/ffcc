@@ -94,6 +94,8 @@ def test_a_file_named_only_with_digits_is_the_number(path, expected):
 @pytest.mark.parametrize("path", [
     "F:/yyy/d/12345.mp4",                         # 5 位且文件夹没有确认
     "F:/yyy/d/123456789.mp4",                     # 9 位
+    "F:/yyy/d/20231105.mp4",                      # 8 位：几乎都是日期（评审 R8-03）
+    "F:/yyy/d/0000001.mp4", "F:/yyy/d/00123456.mp4",   # 以 0 开头不是 FC2 番号
     "F:/yyy/d/4535253_sp.mp4",                    # 带别的文字
     "F:/yyy/d/2024-01-01.mp4",
     "F:/yyy/d/4535253a.mp4",
@@ -127,3 +129,26 @@ def test_number_sources_priority_file_name_then_digits_then_folder(path, expecte
 def test_folder_numbers_are_not_guessed(path):
     from fc2_organizer.orchestration.recognition import fc2_path_recognition_text
     assert normalize_fc2_number(fc2_path_recognition_text(path)).canonical is None
+
+
+@pytest.mark.parametrize("path", [
+    "F:/yyy/FC2-PPV-1111111/ABP-123.mp4",                    # 别的作品编号放在 FC2 文件夹里：不是这部作品（评审 R8-01）
+    "F:/yyy/FC2-PPV-1111111/FSDSS-169_CH.mp4",
+    "F:/yyy/FC2-PPV-1111111/FC2-PPV-123456789.mp4",          # 文件名自己写了 FC2 但数字不合法：不借文件夹的番号
+    "F:/yyy/FC2-PPV-1111111/FC2-PPV-4565638abc.mp4",
+    "F:/yyy/FC2-PPV-3000000~3000100/video.mp4",               # 文件夹名里是区间：不猜（评审 R8-04）
+    "F:/yyy/FC2 PPV 1111111 2222222/video.mp4",
+])
+def test_folder_fallback_does_not_claim_other_works(path):
+    from fc2_organizer.orchestration.recognition import fc2_path_recognition_text
+    assert normalize_fc2_number(fc2_path_recognition_text(path)).canonical is None
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("F:/yyy/FC2-PPV-1111111/part-01.mp4", "FC2-1111111"),    # part / cd / disc 之类不是作品编号
+    ("F:/yyy/FC2-PPV-1111111/cd-02.mp4", "FC2-1111111"),
+    ("F:/yyy/FC2-PPV-1111111/第二集.mp4", "FC2-1111111"),
+])
+def test_folder_fallback_still_serves_part_like_names(path, expected):
+    from fc2_organizer.orchestration.recognition import fc2_path_recognition_text
+    assert normalize_fc2_number(fc2_path_recognition_text(path)).canonical == expected

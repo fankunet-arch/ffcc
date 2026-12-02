@@ -189,3 +189,11 @@ def test_bare_digit_file_names_group_with_their_numbered_siblings(tmp_path):
     analysis = _analyse(tmp_path, ["FC2-PPV-4535253 标题/4535253.mp4", "FC2-PPV-4535253 标题/FC2PPV-4535253-2.mp4"])
     (part_set,) = analysis.sets.values()
     assert not part_set.plain and os.path.basename(part_set.members[0]) == "4535253.mp4"
+
+
+def test_unordered_names_are_numbered_in_natural_order(tmp_path):
+    """评审 R8-02：``part2`` 排在 ``part10`` 前，不按字典序。"""
+    names = [f"FC2-1700001 part{k}.mp4" for k in (10, 2, 1, 3)]
+    analysis = _analyse(tmp_path, names)
+    (part_set,) = analysis.sets.values()
+    assert [os.path.basename(p) for p in part_set.members] == [f"FC2-1700001 part{k}.mp4" for k in (1, 2, 3, 10)]
