@@ -54,7 +54,7 @@ from fc2_organizer_app.settings import AppSettings, app_home
 
 __all__ = ["WorkflowError", "PreviewRound", "RunResult", "OrganizerSession", "check_paths", "executable_count",
            "retryable_companions", "film_in_library", "settings_key", "same_path", "retryable_in_preview",
-           "next_window", "excluded_indices", "segment_suffix"]
+           "next_window", "excluded_indices", "segment_suffix", "archivable_count"]
 
 
 class WorkflowError(RuntimeError):
@@ -235,6 +235,7 @@ class PreviewRound:
     # rc11：同号的重复副本 / 同一部片的另一个版本（整理成功后归档到 _FFCC\重复）与疑似广告 / 样片（本条不整理，归档到 _FFCC\待确认）
     sides: dict[int, list] = field(default_factory=dict)                  # 留下的条目下标 → [dedup.SideFile]
     held: dict[int, tuple[str, str]] = field(default_factory=dict)        # 条目下标 → (类别, 原因)；原因同时写在 multipart_blocked 里
+    metadata_retries: dict[str, bool] = field(default_factory=dict)       # rc12 F10：番号 → 自动重试后是否取得元数据
 
 
 def excluded_indices(round_: "PreviewRound") -> set[int]:
@@ -247,7 +248,8 @@ def excluded_indices(round_: "PreviewRound") -> set[int]:
 def _multipart_fields(holder) -> dict:
     return {"part_sets": dict(holder.part_sets), "multipart_targets": dict(holder.multipart_targets),
             "multipart_notes": dict(holder.multipart_notes), "multipart_blocked": dict(holder.multipart_blocked),
-            "sides": dict(holder.sides), "held": dict(holder.held)}
+            "sides": dict(holder.sides), "held": dict(holder.held),
+            "metadata_retries": dict(getattr(holder, "metadata_retries", {}))}
 
 
 @dataclass
@@ -266,8 +268,10 @@ class RunResult:
     multipart_blocked: dict[int, str] = field(default_factory=dict)
     sides: dict[int, list] = field(default_factory=dict)
     held: dict[int, tuple[str, str]] = field(default_factory=dict)
+    metadata_retries: dict[str, bool] = field(default_factory=dict)
     archive_records: list = field(default_factory=list)      # rc11：本轮移进 _FFCC 的每一步（archive.ArchiveRecord）
     archive_log: str | None = None                           # 记录-<时间>.csv 的路径
+    archive_error: str = ""                                  # rc12 F7：记录写不进去，归档已停止（界面 / 命令行显示）
 
 
 PART_GAP_TEXT = "前一段未入库，为保持分段连续未移动（保留在原处，可重试）"
@@ -388,7 +392,14 @@ class OrganizerSession:
                                          sides=sides, held=held)
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
+        self._attach_retries(round_)
         return round_
+
+    def _attach_retries(self, round_: PreviewRound) -> None:
+        """rc12 F10：本轮条目中被自动重试过的番号及结果。"""
+        retries = getattr(self._bundle, "retries", None) or {}
+        numbers = {item.canonical_number for item in round_.preview.items if item.canonical_number}
+        round_.metadata_retries = {n: ok for n, ok in retries.items() if n in numbers}
 
     async def preview_retry(self, run: RunResult, scope=None) -> PreviewRound:
         self._stop_requested = False
@@ -406,6 +417,7 @@ class OrganizerSession:
                                          sides={i: s for i, s in run.sides.items() if i in indices},
                                          held={i: h for i, h in run.held.items() if i in indices})
         round_.source_dir = run.source_dir
+        self._attach_retries(round_)
         return round_
 
     async def skip_execution(self, round_: PreviewRound) -> RunResult:
@@ -634,8 +646,7 @@ class OrganizerSession:
             run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
                             dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes),
                             **_multipart_fields(round_))
-            run.archive_records = list(archived)
-            run.archive_log = os.path.join(round_.source_dir, "_FFCC") if archived and round_.source_dir else None
+            _apply_archive(run, archived)
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
@@ -646,8 +657,7 @@ class OrganizerSession:
         """本轮没有任何可以整理的条目，但有“待确认”的条目（疑似广告 / 样片）：不执行 P4，只把它们移进 ``_FFCC`` 下的“待确认”。"""
         run = await self.skip_execution(round_)
         archived = await asyncio.to_thread(archive_after_run, round_, run.result, [], round_.source_dir, requested=requested)
-        run.archive_records = list(archived)
-        run.archive_log = os.path.join(round_.source_dir, "_FFCC") if archived and round_.source_dir else None
+        _apply_archive(run, archived)
         return run
 
     _cancel: CancellationToken | None = None
@@ -760,8 +770,22 @@ class OrganizerSession:
                          multipart_notes={**previous.multipart_notes, **retry.multipart_notes},
                          multipart_blocked={**previous.multipart_blocked, **retry.multipart_blocked},
                          sides={**previous.sides, **retry.sides}, held={**previous.held, **retry.held},
+                         metadata_retries={**previous.metadata_retries, **retry.metadata_retries},
                          archive_records=previous.archive_records + retry.archive_records,
-                         archive_log=retry.archive_log or previous.archive_log)
+                         archive_log=retry.archive_log or previous.archive_log,
+                         archive_error=retry.archive_error or previous.archive_error)
+
+
+def _apply_archive(run: RunResult, archived) -> None:
+    """rc12：``archive_after_run`` 的结果（``ArchiveOutcome``）写进执行结果。"""
+    run.archive_records = list(archived.records)
+    run.archive_log = archived.csv_path
+    run.archive_error = archived.error
+
+
+def archivable_count(round_: "PreviewRound") -> int:
+    """rc12（F6）：本轮执行时会被移进 ``_FFCC\待确认`` 的条目数（疑似广告 / 样片）。"""
+    return len(round_.held)
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):

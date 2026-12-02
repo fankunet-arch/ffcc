@@ -64,6 +64,7 @@ from fc2_organizer_app.settings import (
 from fc2_organizer_app.workflow import (
     OrganizerSession,
     WorkflowError,
+    archivable_count,
     check_paths,
     excluded_indices,
     executable_count,
@@ -287,7 +288,7 @@ class OrganizerApp:
 
     def _update_buttons(self) -> None:
         valid = self.preview_valid()
-        has_preview = valid and executable_count(self.round) > 0
+        has_preview = valid and (executable_count(self.round) > 0 or archivable_count(self.round) > 0)   # rc12 F6
         if self.run is not None:
             retryable = self._session_matches_fields() and (
                 self.run.result.summary.retryable > 0 or retryable_companions(self.run) > 0)
@@ -553,8 +554,11 @@ class OrganizerApp:
             return
         round_ = self.round
         count = executable_count(round_)
+        held = archivable_count(round_)          # rc12 F6：只有“待确认”条目时也可以执行（只归档）
+        held_text = (f"· {held} 个“待确认”的文件（疑似广告 / 样片）移进源目录下的 _FFCC\\待确认（可用 undo-archive 还原）；\n"
+                     if held else "")
         if not messagebox.askyesno("确认整理", f"将把 {count} 个“可整理”的影片\n从：{round_.source_dir}\n"
-                                            f"移动到：{self.session.library_root}\n\n"
+                                            f"移动到：{self.session.library_root}\n\n" + held_text +
                                             "· 只移动预览中“可整理”的条目；\n· 不会覆盖任何已存在的文件或目录；\n"
                                             "· 跨盘移动在校验目标完整后才删除源文件；\n"
                                             "· 可随时点击“停止”，在当前条目完成后停止。\n\n确认开始？"):
@@ -601,6 +605,8 @@ class OrganizerApp:
             self.status_var.set(text + "（结果报告保存失败）")
             messagebox.showwarning("FC2 Organizer", f"整理已结束，但结果报告保存失败（{exc.strerror or type(exc).__name__}）："
                                                     f"{self.home / 'reports'}\n请用“导出结果”另存到其它位置。")
+        if run.archive_error:        # rc12 F7：归档记录写不进去，归档已停止
+            messagebox.showerror("FC2 Organizer", run.archive_error)
         self._fatal_warning()
 
     def on_retry(self) -> None:
@@ -756,8 +762,9 @@ class OrganizerApp:
     def _fill(self, rows) -> None:
         self.table.delete(*self.table.get_children())
         self.detail.delete("1.0", "end")      # 不让上一张表（例如预览）的选中详情留在结果表下面
-        for row in rows:
-            self.table.insert("", "end", iid=str(row.index), tags=(_status_tag(row.status),),
+        for position, row in enumerate(rows):
+            # rc12（F9）：重复副本 / 待确认文件有自己的行（与保留的条目同一个序号），所以按行号区分
+            self.table.insert("", "end", iid=f"r{position}", tags=(_status_tag(row.status),),
                               values=(row.index, row.status, row.number, Path(row.source_path).name,
                                       row.destination, row.target_media_path, row.reason, row.gaps, row.subtitles))
 
@@ -765,8 +772,9 @@ class OrganizerApp:
         selected = self.table.selection()
         if not selected or not self.rows:
             return
-        row = next((r for r in self.rows if str(r.index) == selected[0]), None)
-        if row is None:
+        try:
+            row = self.rows[int(selected[0][1:])]
+        except (ValueError, IndexError):
             return
         code = STATUS_CODE_TEXT.get(row.status_code, row.status_code)
         text = (f"源文件：{row.source_path}\n去向：{row.destination or '—'}\n目标：{row.target_media_path or '—'}\n标题：{row.title or '—'}\n"

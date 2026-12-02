@@ -14,7 +14,11 @@
 * 只做同一个源根下的改名（同卷，几乎不耗时）；目标已存在时在文件名后加 `` (2)``，绝不覆盖；链接 / 特殊文件不动。
 * 每个归档子目录里有一份 ``原因.txt``，写明原路径和为什么在这里；确认后可以直接拖回源目录重新预览。
 * ``undo`` 按记录倒序还原；原位置已被占用的步骤跳过并说明。
-* ``_FFCC`` 本身在扫描时被跳过（见 ``is_archive_path``），不会被再次整理。
+* ``_FFCC`` 本身在扫描时被跳过（见 ``is_archive_path`` / ``in_archive_dir``），不会被再次整理。
+  rc12（rc11 审计 P1-2，F3）：路径中**任意一级**名为 ``_FFCC``（不分大小写）都跳过——扫描上一级目录时也不会把归档的文件扫回来。
+* rc12（rc11 审计 P2-4，F7）：**先写记录、后移动**。每一步先写一行“pending”（含计划的新路径），改名之后再写结果行；
+  记录写不进去（只读、磁盘满……）就抛出 ``ArchiveLogError``，这一步和之后的所有步骤都不移动。中途被终止时，
+  ``undo`` 对只有“pending”行的步骤按磁盘实际情况还原（新路径存在、原路径空着 → 移回）。
 """
 
 from __future__ import annotations
@@ -26,7 +30,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ["ARCHIVE_DIR", "CATEGORIES", "ArchiveRecord", "ArchiveLog", "is_archive_path", "undo_archive", "safe_part"]
+__all__ = ["ARCHIVE_DIR", "CATEGORIES", "ArchiveRecord", "ArchiveLog", "ArchiveLogError", "is_archive_path", "in_archive_dir",
+           "undo_archive", "safe_part"]
 
 ARCHIVE_DIR = "_FFCC"
 CATEGORIES = {"duplicate": "重复", "hold": "待确认", "failed": "失败", "unrecognized": "未识别",
@@ -51,11 +56,21 @@ def safe_part(text: str) -> str:
     return (cleaned or "_")[:80]
 
 
+def in_archive_dir(path: str) -> bool:
+    """rc12（F3）：路径中是否有任意一级名为 ``_FFCC``（不分大小写）。"""
+    drive, rest = os.path.splitdrive(os.path.abspath(path))
+    return any(part.casefold() == ARCHIVE_DIR.casefold() for part in rest.replace("/", "\\").split("\\"))
+
+
 def is_archive_path(path: str, source_root: str) -> bool:
-    """``path`` 是否在 ``<source_root>\\_FFCC`` 之内（含）。"""
+    """``path`` 是否在归档目录之内（含）：``<source_root>\\_FFCC``，或路径中任意一级名为 ``_FFCC``（rc12）。"""
     root = os.path.normcase(os.path.abspath(os.path.join(source_root, ARCHIVE_DIR)))
     target = os.path.normcase(os.path.abspath(path))
-    return target == root or target.startswith(root + os.sep)
+    return target == root or target.startswith(root + os.sep) or in_archive_dir(path)
+
+
+class ArchiveLogError(OSError):
+    """``记录-<时间>.csv`` 写不进去：为了保证每一步都能撤销，归档停止（rc12 F7）。"""
 
 
 def _is_plain(path: str) -> bool:
@@ -83,20 +98,26 @@ class ArchiveLog:
         self.csv_path = os.path.join(self.base, f"记录-{self.stamp}.csv")
         self.records: list[ArchiveRecord] = []
         self._header_written = False
+        self.error = ""                       # 记录写不进去时的说明（之后不再移动任何文件）
 
     # ---- 内部
     def _append_csv(self, record: ArchiveRecord) -> None:
+        """写一行记录；写不进去抛出 ``ArchiveLogError``（rc11 静默忽略，rc12 F7 改为停止归档）。"""
         try:
             os.makedirs(self.base, exist_ok=True)
             with open(self.csv_path, "a", encoding="utf-8-sig", newline="") as handle:
                 writer = csv.writer(handle)
-                if not self._header_written:
+                if not self._header_written and handle.tell() == 0:
                     writer.writerow(["时间", "类别", "原路径", "新路径", "原因", "结果", "说明"])
-                    self._header_written = True
+                self._header_written = True
                 writer.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), CATEGORIES.get(record.category, record.category),
                                  record.original, record.archived, record.reason, record.status, record.detail])
-        except OSError:
-            pass                                   # 记录写不进去不应让整理失败；文件已经移动 / 未移动的事实以 records 为准
+                handle.flush()
+                os.fsync(handle.fileno())
+        except OSError as exc:
+            self.error = (f"归档记录 {self.csv_path} 写不进去（{exc.strerror or type(exc).__name__}）："
+                          "为保证能撤销，归档已停止，其余文件留在原处")
+            raise ArchiveLogError(self.error) from None
 
     def _note(self, folder: str, original: str, archived: str, reason: str) -> None:
         try:
@@ -126,9 +147,13 @@ class ArchiveLog:
         return os.path.join(*parts, name)
 
     def move(self, path: str, category: str, key: str, reason: str) -> ArchiveRecord:
-        """把一个文件或目录移到 ``_FFCC`` 下。永不覆盖、永不删除；任何失败都返回 ``failed`` / ``skipped`` 记录，源保持原样。"""
+        """把一个文件或目录移到 ``_FFCC`` 下。永不覆盖、永不删除；任何失败都返回 ``failed`` / ``skipped`` 记录，源保持原样。
+
+        先写“pending”记录、再改名、再写结果；记录写不进去时抛出 ``ArchiveLogError``（之后的调用都直接抛出，不再移动）。"""
         if category not in CATEGORIES:
             raise ValueError(category)
+        if self.error:
+            raise ArchiveLogError(self.error)
         path = os.path.abspath(path)
         if not _inside(path, self.source_root) or is_archive_path(path, self.source_root):
             return self._record(ArchiveRecord(category, path, "", reason, "skipped", "不在源目录内或已经在归档目录里"))
@@ -137,13 +162,17 @@ class ArchiveLog:
         if not _is_plain(path):
             return self._record(ArchiveRecord(category, path, "", reason, "skipped", "是链接或特殊文件，不移动"))
         target = self._destination(category, key, os.path.basename(path))
+        self._append_csv(ArchiveRecord(category, path, target, reason, "pending", "准备移动"))   # 写不进去 → 抛出，不移动
         try:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.rename(path, target)                 # Windows：目标存在会失败，不会覆盖；跨卷也会失败（不退化成复制）
         except OSError as exc:
             return self._record(ArchiveRecord(category, path, "", reason, "failed", exc.strerror or type(exc).__name__))
+        record = ArchiveRecord(category, path, target, reason, "moved")
+        self.records.append(record)                 # 已经移动：先记在内存里，结果行写不进去时 pending 行仍可用于撤销
+        self._append_csv(record)
         self._note(os.path.dirname(target), path, target, reason)
-        return self._record(ArchiveRecord(category, path, target, reason, "moved"))
+        return record
 
     def _record(self, record: ArchiveRecord) -> ArchiveRecord:
         self.records.append(record)
@@ -165,16 +194,35 @@ class ArchiveLog:
 
 
 def undo_archive(csv_path: str) -> list[tuple[str, str]]:
-    """按记录倒序把 ``moved`` 的条目还原到原位置；返回 ``[(原路径, 结果)]``。原位置已被占用 / 现路径不见了 → 跳过并说明。"""
+    """按记录倒序把已移动的条目还原到原位置；返回 ``[(原路径, 结果)]``。原位置已被占用 / 现路径不见了 → 跳过并说明。
+
+    rc12（F7）：只有“pending”行、没有结果行的步骤（移动途中被终止）按磁盘实际情况处理：新路径存在而原路径空着 → 移回。"""
     results: list[tuple[str, str]] = []
     with open(csv_path, encoding="utf-8-sig", newline="") as handle:
         rows = [row for row in csv.reader(handle)][1:]
-    for row in reversed(rows):
-        if len(row) < 6 or row[5] != "moved":
+    steps: list[list] = []                          # [原路径, 新路径, 状态]，按第一次出现的顺序
+    open_steps: dict[str, list] = {}                # 原路径 → 还没有结果行的 pending 步骤
+    for row in rows:
+        if len(row) < 6:
             continue
-        original, archived = row[2], row[3]
+        original, archived, status = row[2], row[3], row[5]
+        key = os.path.normcase(original)
+        if status == "pending":
+            step = [original, archived, "pending"]
+            steps.append(step)
+            open_steps[key] = step
+        elif key in open_steps:
+            step = open_steps.pop(key)
+            step[2] = status
+            if status == "moved" and archived:
+                step[1] = archived
+        else:
+            steps.append([original, archived, status])          # rc11 的记录（没有 pending 行）
+    for original, archived, status in reversed(steps):
+        if status not in ("moved", "pending") or not archived:
+            continue
         if not os.path.lexists(archived):
-            results.append((original, "跳过：归档位置的文件已不在"))
+            results.append((original, "跳过：归档位置的文件已不在" if status == "moved" else "跳过：记录为“准备移动”，实际没有移动"))
             continue
         if os.path.lexists(original):
             results.append((original, "跳过：原位置已被占用，未覆盖"))
@@ -190,7 +238,8 @@ def undo_archive(csv_path: str) -> list[tuple[str, str]]:
         try:
             leftovers = [n for n in os.listdir(folder) if n != "原因.txt"]
             if not leftovers:
-                os.remove(os.path.join(folder, "原因.txt"))
+                if os.path.exists(os.path.join(folder, "原因.txt")):
+                    os.remove(os.path.join(folder, "原因.txt"))
                 os.rmdir(folder)
         except OSError:
             pass

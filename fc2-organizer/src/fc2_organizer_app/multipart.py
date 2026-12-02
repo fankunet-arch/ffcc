@@ -41,7 +41,7 @@ class PartSet:
     members: tuple[str, ...]       # 源文件路径，按分段序号 1..N 排列（plain 组按文件名顺序）
     style: str                     # "" = 纯数字；否则关键字（小写）
     plain: bool = False            # rc6：同号、都没有分段后缀、内容不同的文件 → 目标名 <名>-1、<名>-2（不是 -cdK）
-    warning: str = ""              # rc11：没有缩略图可核对“是不是同一部片的不同版本”时的提醒（显示在预览里）
+    warning: str = ""              # rc11 / rc12：没有缩略图可核对、分段与完整版并存、疑似假分段等提醒（显示在预览里）
 
     @property
     def count(self) -> int:
@@ -217,7 +217,16 @@ def _explicit_parts(paths: list[str]) -> bool:
 
 
 def _name_has_number(path: str) -> bool:
-    return normalize_fc2_number(fc2_recognition_text(os.path.basename(path))).canonical is not None
+    """文件名里有这部作品的番号。rc12（F9）：纯数字文件名（``4569231.mp4``）里有番号的数字也算——番号是借文件夹名确认的，
+    但文件名本身写着同一串数字，不是“没有番号的广告”。"""
+    name = os.path.basename(path)
+    if normalize_fc2_number(fc2_recognition_text(name)).canonical is not None:
+        return True
+    number = number_of(path)
+    if number is None:
+        return False
+    digits = number.rsplit("-", 1)[-1]
+    return re.search(rf"(?<![0-9]){re.escape(digits)}(?![0-9])", name) is not None
 
 
 AD_TEXT = "疑似广告 / 样片：文件名里没有番号（借用了文件夹名里的），而且时长只有 {minutes:.1f} 分钟（短于 3 分钟）"
@@ -281,7 +290,7 @@ def analyse(items, *, dedup: bool = True) -> MultipartAnalysis:
         if reason is None:
             infos = _segment_infos(ordered)
             style = "" if plain else next(i[0] for i in infos if i is not None)       # rc8：第 1 段可以是没有后缀的那个文件
-            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain, warning if plain else "")
+            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain, warning)   # rc12：-cdN 组也显示提醒（F5）
             hidden.update(os.path.normcase(p) for p in ordered[1:])
             if extra:
                 sides.setdefault(os.path.normcase(ordered[0]), []).extend(extra)

@@ -107,7 +107,9 @@ def test_two_byte_identical_segments_of_one_work_stay_blocked_with_the_copy_hidd
             except WorkflowError:                         # 没有可执行的条目（与其它被排除的单个分段同一行为）
                 return round_, None
     round_, run = lab.run(scenario())
-    assert {r.status_code for r in preview_rows(round_)} == {"BLOCKED"} and len(preview_rows(round_)) == 1
+    # rc12（F9）：副本自己一行（DUPLICATE），去向写“留在原处”（保留的那条不执行）
+    rows = preview_rows(round_)
+    assert [r.status_code for r in rows] == ["BLOCKED", "DUPLICATE"] and "留在原处" in rows[1].destination
     assert run is None
     assert {p: _digest(p) for p in sources} == before and lab.tree(lab.library) == []
     assert not (lab.src / "_FFCC").exists()                         # 主影片没整理成功：重复副本留在原处

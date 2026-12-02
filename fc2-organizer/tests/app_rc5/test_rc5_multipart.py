@@ -156,7 +156,7 @@ def test_identical_unsuffixed_copies_keep_one_and_archive_the_duplicate(tmp_path
     round_, run = _organize(lab)
     assert executable_count(round_) == 1
     rows = result_rows(run)
-    assert [r.status_code for r in rows] == ["SUCCESS"]
+    assert [r.status_code for r in rows] == ["SUCCESS", "DUPLICATE"]          # rc12（F9）：副本自己一行
     archived = [r for r in lab.tree(lab.src) if r.endswith(".mp4")]
     assert len(archived) == 1 and archived[0].startswith("_FFCC/重复/FC2-4825061/")
     assert any(r.endswith("原因.txt") for r in lab.tree(lab.src)) and any("/记录-" in "/" + r for r in lab.tree(lab.src))

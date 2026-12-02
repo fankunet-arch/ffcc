@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import time
@@ -23,7 +24,7 @@ from fc2_organizer_app.challenge import ChallengeAwareTransport
 from fc2_organizer_app.settings import AppSettings, SettingsError, read_token, title_priority
 from fc2_organizer_app.sources import FALLBACK_ONLY_SOURCES, build_registry
 
-__all__ = ["EngineError", "ProgressEngine", "EngineBundle", "build_engine", "SourceTestResult", "classify_source_result",
+__all__ = ["EngineError", "ProgressEngine", "RetryingEngine", "RETRY_DELAY_SECONDS", "EngineBundle", "build_engine", "SourceTestResult", "classify_source_result",
            "run_source_test", "load_source_tests", "record_source_test", "seconds_until_retest", "default_source_url",
            "SOURCE_TEST_NUMBER", "SOURCE_TEST_MIN_INTERVAL", "VERDICT_TEXT"]
 
@@ -50,6 +51,43 @@ class ProgressEngine:
             self.finished += 1
 
 
+RETRY_DELAY_SECONDS = 15.0
+
+
+def _transient_failure(result) -> bool:
+    """所有来源都没有取得元数据，并且至少有一个来源是网络错误 / 限流 / 访问受限 / 响应异常（不是单纯“没有这部片”）。"""
+    from fc2_metadata_core.models.source_result import SourceStatus
+    if result is None or result.metadata is not None:
+        return False
+    transient = {SourceStatus.NETWORK_ERROR, SourceStatus.RATE_LIMITED, SourceStatus.BLOCKED, SourceStatus.INVALID_RESPONSE}
+    return any(r.status in transient for r in result.source_results)
+
+
+class RetryingEngine:
+    """rc12（rc11 审计 P3，F10）：所有来源都没有取得元数据、且原因像是网络 / 限流波动时，等 ``delay`` 秒（这期间同一批的
+    其它条目照常进行）再重试**一次**。``retried``：番号 → 重试后是否取得元数据（报告里写明“重试后成功”）。"""
+
+    def __init__(self, inner: object, *, delay: float = RETRY_DELAY_SECONDS, sleep=asyncio.sleep) -> None:
+        self._inner = inner
+        self._delay = delay
+        self._sleep = sleep
+        self.retried: dict[str, bool] = {}
+
+    async def aggregate(self, number: str):
+        result = await self._inner.aggregate(number)
+        if not _transient_failure(result):
+            return result
+        await self._sleep(self._delay)
+        try:
+            again = await self._inner.aggregate(number)
+        except Exception:       # noqa: BLE001 - 重试失败时保留第一次的结果（与不重试时完全一样）
+            self.retried[number] = False
+            return result
+        ok = again is not None and again.metadata is not None
+        self.retried[number] = ok
+        return again if ok else result
+
+
 @dataclass
 class EngineBundle:
     engine: ProgressEngine
@@ -57,6 +95,7 @@ class EngineBundle:
     _closers: tuple[Callable[[], Awaitable[object]], ...]
     preflight: Callable[[], Awaitable[None]] | None = None
     audit: Callable[[], object] | None = None
+    retries: dict | None = None          # rc12 F10：RetryingEngine.retried（番号 → 重试后是否成功）
 
     async def aclose(self) -> None:
         for close in self._closers:
@@ -140,8 +179,9 @@ def _builtin(settings: AppSettings) -> EngineBundle:
                              governor=SourceResourceGovernor())
     fallback = MultiSourceEngine(_config(settings, rescue), registry, transport, governor=SourceResourceGovernor()) \
         if regular and rescue else None
-    return EngineBundle(engine=ProgressEngine(FallbackEngine(main, fallback)), mode="builtin",
-                        _closers=(transport.aclose,))
+    retrying = RetryingEngine(FallbackEngine(main, fallback))
+    return EngineBundle(engine=ProgressEngine(retrying), mode="builtin",
+                        _closers=(transport.aclose,), retries=retrying.retried)
 
 
 def _amane(settings: AppSettings, home: Path | None) -> EngineBundle:

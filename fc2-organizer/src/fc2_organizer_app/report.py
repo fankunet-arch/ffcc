@@ -168,16 +168,54 @@ def _archive_label(category: str, number: str) -> str:
     return "\\".join(parts)
 
 
-def _side_destinations(sides, number: str, *, done: bool | None = None) -> list[str]:
-    """同号的重复副本 / 待确认文件的去向文字。``done=None``：预览（将要）；``True``：已归档；``False``：主影片没整理成功，留在原处。"""
-    texts = []
+SIDE_STATUS = {"duplicate": "重复副本", "hold": "待确认"}
+SIDE_CODES = {"duplicate": "DUPLICATE", "hold": "HOLD"}       # 不在 STATUS_CODES 里：不计入成功 / 阻塞等汇总
+
+
+def _side_destination(side, number: str, *, done: bool | None = None, records: dict | None = None,
+                      will_run: bool = True) -> str:
+    """一个重复副本 / 待确认文件的去向文字。预览（``done=None``）：``will_run`` = 保留的条目会被整理；
+    结果：``done`` = 保留的条目整理成功，``records`` = 本轮归档记录（按原路径）。"""
+    label = _archive_label(side.category, number)
+    if done is None:
+        return f"{label}（整理后归档）" if will_run else "留在原处（保留的那份本轮不整理，暂不归档）"
+    if done is False:
+        return "留在原处（主影片未整理成功，暂不归档）"
+    record = (records or {}).get(os.path.normcase(side.path))
+    if record is None:
+        return "留在原处（未归档）"
+    if record.status == "moved":
+        return f"已归档到 {label}"
+    return f"留在原处（归档未完成：{record.detail or record.status}）"
+
+
+def _side_destinations(sides, number: str, *, done: bool | None = None, records: dict | None = None,
+                       will_run: bool = True) -> list[str]:
+    """同号的重复副本 / 待确认文件的去向文字（写在保留的那条的“去向”里）。"""
+    return [f"{Path(side.path).name} → {_side_destination(side, number, done=done, records=records, will_run=will_run)}"
+            for side in sides or []]
+
+
+def _side_rows(index: int, sides, number: str, kept_path: str, **kwargs) -> list["ReportRow"]:
+    """rc12（F9）：每个重复副本 / 待确认文件自己一行（按文件名能在报告里搜到）。"""
+    rows = []
     for side in sides or []:
-        name = Path(side.path).name
-        if done is False:
-            texts.append(f"{name}：留在原处（主影片未整理成功，暂不归档）")
-        else:
-            texts.append(f"{name} → {_archive_label(side.category, number)}（{'已归档' if done else '整理后归档'}）")
-    return texts
+        rows.append(ReportRow(
+            index=index, source_path=side.path, number=number, status=SIDE_STATUS.get(side.category, side.category),
+            reason=side.reason, target_media_path="", title="", field_sources="", subtitles="", warnings="",
+            retryable="", status_code=SIDE_CODES.get(side.category, side.category.upper()),
+            gaps=f"同号保留的是：{Path(side.kept or kept_path).name}",
+            destination=_side_destination(side, number, **kwargs)))
+    return rows
+
+
+def _retry_text(holder, number: str | None) -> str:
+    """rc12（F10）：第一次所有来源都没有取得元数据（网络 / 限流），批次中自动重试过一次。"""
+    ok = getattr(holder, "metadata_retries", {}).get(number or "")
+    if ok is None:
+        return ""
+    return ("元数据第一次未取得（网络 / 限流），自动重试后成功" if ok
+            else "元数据第一次未取得（网络 / 限流），自动重试一次仍未取得，可稍后“重试失败项”")
 
 
 def _folder_number_warning(source_path: str) -> str:
@@ -228,6 +266,9 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … {last}")
         elif part_set is not None:
             gaps.insert(0, _set_not_processed(part_set))        # R5-05：第 1 段未就绪 / 阻塞时也说明这是 N 段作品
+        retry_text = _retry_text(round_, item.canonical_number)       # rc12 F10
+        if retry_text:
+            gaps.append(retry_text)
         mismatch = _folder_number_warning(item.source_path)           # rc11（审核报告 B6）
         if mismatch and not excluded:
             gaps.append(mismatch)
@@ -239,7 +280,8 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             destination = "留在原处（未整理）"
         else:
             destination = f"媒体库：{Path(target).parent.name}" if target else ""
-        sides_text = _side_destinations(round_.sides.get(item.index), number_text)
+        will_run = held is not None or (not excluded and item.state is PreviewState.READY)    # 待确认的条目执行时连同副本一起归档
+        sides_text = _side_destinations(round_.sides.get(item.index), number_text, will_run=will_run)
         if sides_text:
             destination = "；".join([destination] + sides_text) if destination else "；".join(sides_text)
         if part_set is not None and part_set.warning and not excluded:
@@ -256,6 +298,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
                                    for root, group in _trickplay_folders(s for s in subs if s.kind == TRICKPLAY_KIND).items()]),
             warnings=",".join(w.value for w in item.warnings), retryable="",
             status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps), destination=destination))
+        rows.extend(_side_rows(item.index, round_.sides.get(item.index), number_text, item.source_path, will_run=will_run))
     return rows
 
 
@@ -391,8 +434,12 @@ def result_rows(run: RunResult) -> list[ReportRow]:
                            + ("" if moved + first_in_library == len(parts) + 1 else "（未入库的分段保留在原处）"))
         elif item.index in run.part_sets:
             gaps.insert(0, _set_not_processed(run.part_sets[item.index]))
+        retry_text = _retry_text(run, item.canonical_number)          # rc12 F10
+        if retry_text:
+            gaps.append(retry_text)
         number_text = item.canonical_number or ""
         moved_from = {os.path.normcase(r.original): r for r in run.archive_records if r.status == "moved"}
+        moved_any = {**{os.path.normcase(r.original): r for r in run.archive_records}, **moved_from}
         if item.index in run.held:
             record = moved_from.get(os.path.normcase(item.source_path))
             destination = (f"已移入 {_archive_label(run.held[item.index][0], number_text)}" if record is not None
@@ -401,8 +448,9 @@ def result_rows(run: RunResult) -> list[ReportRow]:
             destination = f"媒体库：{Path(target).parent.name}"
         else:
             destination = "留在原处（未整理）"
-        side_done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
-        side_text = _side_destinations(run.sides.get(item.index), number_text, done=side_done)
+        side_done = (item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS) \
+            or item.index in run.held
+        side_text = _side_destinations(run.sides.get(item.index), number_text, done=side_done, records=moved_any)
         if side_text:
             destination = "；".join([destination] + side_text)
         rows.append(ReportRow(
@@ -415,6 +463,8 @@ def result_rows(run: RunResult) -> list[ReportRow]:
                                 + _trickplay_result_texts([c for c in companions if c.plan.kind == TRICKPLAY_KIND])),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps), destination=destination))
+        rows.extend(_side_rows(item.index, run.sides.get(item.index), number_text, item.source_path,
+                               done=side_done, records=moved_any))
     return rows
 
 

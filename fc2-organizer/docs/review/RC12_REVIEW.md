@@ -1,0 +1,37 @@
+# RC12 评审与交付说明（1.0.0rc12）
+
+依据：《FFCC 1.0.0rc11 审计报告》（结论：不建议发布 rc11）与《FFCC rc12 修复任务卡》（F1–F10，TC-01–TC-15）。
+
+## 范围对照
+
+| 任务卡 | 审计项 | 本版 | 实现 / 测试 |
+|---|---|---|---|
+| F1 | P1-1 | 已做 | `trickfp.compare`：按时间对齐 + 时长比；校准表 `RC12_F1_CALIBRATION.md`；`tests/app_rc12/test_rc12_dedup.py` 校准测试用真实指纹 |
+| F2 | P1-1 | 已做 | `dedup.resolve_group`：能单独成片优先、被包含的从不归档、全带后缀不去重；`report._side_destination` 预览去向与执行一致 |
+| F3 | P1-2 | 已做 | `archive.in_archive_dir`；`archiving.filter_discovery`；`rescrape.scan_library` |
+| F4 | P2-1 | 已做 | `archiving._is_residue` / `STANDARD_NAMES` / extrafanart；删除“全部 moved”条件 |
+| F5 | P2-2 | 已做 | 写明的分段组也比画面，`contained` / 疑似 → 提醒“疑似以前整理成假分段” |
+| F6 | P2-3 | 已做 | `cli._one_window` 只有待确认时询问并归档；`workflow.archivable_count`；GUI 按钮 |
+| F7 | P2-4 | 已做 | `archive.ArchiveLog`：pending → rename → 结果行；`ArchiveLogError` 停止归档；undo 处理 pending；CLI 退出码 2 / GUI 错误框 |
+| F8 | P2-5 | 已做 | `mediainfo._read_mkv` / `_read_ts`；`dedup.quality_known` 读不出 → 待确认 |
+| F9 | P3 | 已做 | `mvhd` 0 / 全 1 → 未知；纯数字番号文件名；副本 / 待确认各占一行（`DUPLICATE` / `HOLD`） |
+| F10 | P3 | 已做 | `engines.RetryingEngine`（15 秒后重试一次）；预览 / 结果缺口写明 |
+
+TC-01–TC-14 对应 `tests/app_rc12` 中以 `test_tcNN_` 开头的用例（TC-01–TC-06、TC-13 用审计镜像的真实指纹、真实时长 / 分辨率）；TC-15 是审计镜像全量实测（见 `docs/acceptance/evidence/RC12_EVIDENCE/`）。
+
+## 不变量
+
+* 核心包零改动（scope gate 红孪生 `test_rc12_changes_only_the_application_layer`）。
+* 归档仍只做同卷 `os.rename`、从不覆盖；每一步先写记录再移动；记录写不进去 → 不移动并停止。
+* “被包含”（完整版和它的分段）从不归档；保留者在有完整文件时一定是完整文件；读不出画质时不按大小定。
+* 预览里写的去向与执行结果一致：保留的那条不执行时，副本写“留在原处”，执行时也确实不动（`test_preview_does_not_promise_archiving_when_the_kept_item_will_not_run`）。
+
+## 被取代的旧用例（行为按审计 / 任务卡改变）
+
+* rc11 `test_fingerprint_matches_the_same_film_in_another_encode_and_rejects_another_film`：`trickfp.similarity` 删除，改用 `trickfp.compare`（相同画面 → version、10 个十分位；不同画面 → segment）。
+* rc11 `test_fingerprint_without_enough_frames_is_no_verdict`：太短的影片 `compare` 返回 `kind=None`（不下结论）。
+* rc11 中段相似度（8%–15% → 待确认）的用例：rc12 没有这一档，弱而分散的一致只提醒（`test_a_weak_but_spread_match_is_only_warned_about`）。
+* rc11 “已写明的 cd 分段组不比画面”：改为比画面、只提醒、从不去重（`test_a_declared_cd_set_is_compared_but_never_deduplicated`）。
+* rc11 `test_two_versions_of_one_film_end_with_one_in_the_library_and_the_other_archived`：结果里副本多了自己的一行（`DUPLICATE`，已归档）。
+* rc3 `test_b04_statuses_are_consistent_across_rows_csv_json_and_journal`、rc4 `test_two_byte_identical_segments_of_one_work_stay_blocked_with_the_copy_hidden`、
+  rc5 `test_identical_unsuffixed_copies_keep_one_and_archive_the_duplicate`：重复副本多了自己的一行（`DUPLICATE`）；rc4 那一行的去向是“留在原处”（保留的 -1 是单个分段、不执行）。统计数不变。

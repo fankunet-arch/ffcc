@@ -192,7 +192,8 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
     policy = policy or OutputPolicy()
     if not root or not os.path.isdir(root):
         raise RescrapeError("请选择存在的媒体库目录")
-    discovery = discover_media(os.path.abspath(root))
+    from fc2_organizer_app.archiving import filter_discovery
+    discovery = filter_discovery(discover_media(os.path.abspath(root)))     # rc12 F3：_FFCC（任意一级）不重刮
     parts_of = _multipart_layout(discovery.items)
     raw = []
     for item in discovery.items:

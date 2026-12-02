@@ -77,7 +77,8 @@ def test_b04_statuses_are_consistent_across_rows_csv_json_and_journal(tmp_path):
     round_, run = _organize(lab)
     rows = result_rows(run)
     codes = {Path(r.source_path).name: r.status_code for r in rows}
-    assert codes == {"FC2-PPV-1600011.mp4": "SUCCESS", "FC2-PPV-1600012.mp4": "FAILED",
+    # rc12（rc11 审计 P3，F9）：归档的重复副本在结果里有自己的一行（状态码 DUPLICATE，不计入统计）
+    assert codes == {"FC2-PPV-1600011.mp4": "SUCCESS", "FC2-PPV-1600012.mp4": "FAILED", "FC2-PPV-1600013.mp4": "DUPLICATE",
                      "FC2-PPV-1600013.mkv": "SUCCESS", "FC2-PPV-1600014-2.mp4": "BLOCKED", "holiday.mp4": "BLOCKED"}
     counts = status_counts(rows)
     json_path, csv_path = export_report(rows, tmp_path / "out", label="r")

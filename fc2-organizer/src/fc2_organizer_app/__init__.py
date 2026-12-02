@@ -6,6 +6,6 @@
 依赖方向：``fc2_organizer_app → fc2_amane_batch / fc2_organizer → fc2_metadata_core``；CLOSED 包不 import 本包。
 """
 
-__version__ = "1.0.0rc11"
+__version__ = "1.0.0rc12"
 
 __all__ = ["__version__"]

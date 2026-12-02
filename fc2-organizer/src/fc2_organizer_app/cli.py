@@ -40,6 +40,7 @@ from fc2_organizer_app.settings import (
 from fc2_organizer_app.workflow import (
     OrganizerSession,
     WorkflowError,
+    archivable_count,
     check_paths,
     executable_count,
     retryable_companions,
@@ -237,6 +238,15 @@ async def _execute_with_stop(session, round_):
         signal.signal(signal.SIGINT, previous)
 
 
+def _print_archive(run) -> None:
+    """rc11 / rc12：本轮移进 _FFCC 的文件数与记录文件；记录写不进去（F7）时明确报错。"""
+    moved = sum(1 for r in run.archive_records if r.status == "moved")
+    if moved:
+        print(f"已移进 _FFCC：{moved} 项；归档记录：{run.archive_log}（可用 undo-archive 还原）")
+    if run.archive_error:
+        print(f"错误：{run.archive_error}", file=sys.stderr)
+
+
 async def _preview_or_organize(args, home: Path, *, execute: bool) -> int:
     """大目录分轮处理（rc3 G02）：每轮最多 ``preview_batch_size`` 个条目；每轮都先预览再确认（--yes 除外）。"""
     from fc2_organizer_app.workflow import next_window
@@ -297,6 +307,20 @@ async def _one_window(args, home: Path, session, discovery, window, source: str,
         if not execute:
             return 0
         runnable = executable_count(round_)   # G2-10：不含被长路径排除的条目
+        held = archivable_count(round_)        # rc12（F6）：疑似广告 / 样片等“待确认”条目，执行时移进 _FFCC\待确认
+        if runnable == 0 and held:
+            if not args.yes and not _confirm(f"没有可整理的条目；有 {held} 个“待确认”的文件（疑似广告 / 样片）会被移进 "
+                                             f"{os.path.join(source, '_FFCC', '待确认')}（只移动，可用 undo-archive 还原），现在执行吗？"):
+                print("已取消，未做任何改动。")
+                return None
+            run = await _execute_with_stop(session, round_)
+            if base is not None:
+                run = session.merge(base, run)
+            rows = result_rows(run)
+            _print_rows(rows)
+            _print_archive(run)
+            export_report(rows, reports, label="result", summary={"outcome": run.result.outcome.value})
+            return 2 if run.archive_error else 1
         if runnable == 0:
             again = retryable_in_preview(round_)
             if again and not args.yes and _confirm(f"没有可整理的条目；有 {again} 个条目可以重新获取 / 重新检查，现在重试吗？"):
@@ -321,13 +345,14 @@ async def _one_window(args, home: Path, session, discovery, window, source: str,
             json_path, csv_path = export_report(rows, reports, label="result",
                                                 summary={"outcome": run.result.outcome.value})
             print(f"结果已导出：{csv_path}；执行记录：{run.journal_path}")
+            _print_archive(run)
             failed_subs = retryable_companions(run)
             if failed_subs and not args.yes and _confirm(f"有 {failed_subs} 个字幕未完成，现在重试字幕吗？"):
                 session.retry_companions(run)
                 continue
             break
         if es.retryable == 0 or args.yes or not _confirm(f"有 {es.retryable} 个条目可以重试，现在重新获取 / 重新检查并重试吗？"):
-            return 0 if run.result.outcome.value == "success" else 2
+            return 0 if run.result.outcome.value == "success" and not run.archive_error else 2   # rc12 F7：归档记录写不进去 → 2
         base = run
         round_ = await _with_progress(session, es.retryable, session.preview_retry(run))
 

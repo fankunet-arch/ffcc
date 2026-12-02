@@ -265,10 +265,10 @@ DOC_FILES = {
 }
 REVIEW_GLOBS = ("docs/review/G0_*.md", "docs/review/G1_*.md", "docs/review/G2_*.md", "docs/review/G3_*.md",
                 "docs/review/V1_GATE_RECORD.md", "docs/review/V1_P6_C1_HANDOFF.md", "docs/review/RC3_INDEPENDENT_REVIEW*.md",
-                "docs/review/RC4_INDEPENDENT_REVIEW*.md", "docs/review/RC5_INDEPENDENT_REVIEW*.md", "docs/review/RC6_INDEPENDENT_REVIEW*.md", "docs/review/RC7_INDEPENDENT_REVIEW*.md", "docs/review/RC8_INDEPENDENT_REVIEW*.md", "docs/review/RC9_REVIEW*.md", "docs/review/RC10_REVIEW*.md", "docs/review/RC11_REVIEW*.md")
+                "docs/review/RC4_INDEPENDENT_REVIEW*.md", "docs/review/RC5_INDEPENDENT_REVIEW*.md", "docs/review/RC6_INDEPENDENT_REVIEW*.md", "docs/review/RC7_INDEPENDENT_REVIEW*.md", "docs/review/RC8_INDEPENDENT_REVIEW*.md", "docs/review/RC9_REVIEW*.md", "docs/review/RC10_REVIEW*.md", "docs/review/RC11_REVIEW*.md", "docs/review/RC12_*.md")
 EVIDENCE_GLOBS = ("docs/acceptance/evidence/P6_C1_*", "docs/acceptance/evidence/PHASE7_*",
                   "docs/acceptance/evidence/PHASE8_*", "docs/acceptance/evidence/P5_C2_COMPATIBILITY_MATRIX.json",
-                  "docs/acceptance/evidence/RC3_*", "docs/acceptance/evidence/RC4_*", "docs/acceptance/evidence/RC5_*", "docs/acceptance/evidence/RC6_*", "docs/acceptance/evidence/RC7_*", "docs/acceptance/evidence/RC8_*", "docs/acceptance/evidence/RC9_*", "docs/acceptance/evidence/RC10_*", "docs/acceptance/evidence/RC11_*")
+                  "docs/acceptance/evidence/RC3_*", "docs/acceptance/evidence/RC4_*", "docs/acceptance/evidence/RC5_*", "docs/acceptance/evidence/RC6_*", "docs/acceptance/evidence/RC7_*", "docs/acceptance/evidence/RC8_*", "docs/acceptance/evidence/RC9_*", "docs/acceptance/evidence/RC10_*", "docs/acceptance/evidence/RC11_*", "docs/acceptance/evidence/RC12_*")
 REQUIRED_EVIDENCE = ("evidence/PHASE8_RC1_50ID", "evidence/P6_C1_V_FATAL_K1.json", "evidence/P6_C1_HOST_MATRIX.json",
                      "evidence/PHASE8_INSTALL_CYCLE_RC2_20261130.jsonl",
                      "evidence/PHASE7_FS_SAFETY_EVIDENCE_RC2_20261130.jsonl",

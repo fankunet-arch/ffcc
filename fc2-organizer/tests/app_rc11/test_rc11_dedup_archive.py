@@ -90,21 +90,25 @@ def _two_versions(tmp_path, *, seed_b=1, scale=0.8):
 
 
 def test_fingerprint_matches_the_same_film_in_another_encode_and_rejects_another_film(tmp_path):
+    """rc12：``similarity`` 换成按时间对齐的 ``compare``（rc11 审计 P1-1）。"""
     big, small = _two_versions(tmp_path)
     other = _video(tmp_path / "c" / "other.mp4")
     write_sheets(other, 2)
     a, b, c = (trickfp.fingerprint_for(str(p)) for p in (big, small, other))
-    same, different = trickfp.similarity(a, b), trickfp.similarity(a, c)
-    assert same is not None and same[0] >= 0.9
-    assert different is not None and different[0] < trickfp.MAYBE_RATIO
+    same = trickfp.compare(a, b, duration_a=1800, duration_b=1800)
+    different = trickfp.compare(a, c, duration_a=1800, duration_b=1800)
+    assert same.kind == "version" and same.aligned >= 0.9 and same.deciles == 10
+    assert different.kind == "segment" and not different.suspect
 
 
 def test_fingerprint_without_enough_frames_is_no_verdict(tmp_path):
-    video = _video(tmp_path / "x.mp4")
+    video = _video(tmp_path / "x.mp4", seconds=300)
     write_sheets(video, 1, frames=30)
-    other = _video(tmp_path / "y.mp4")
+    other = _video(tmp_path / "y.mp4", seconds=300)
     write_sheets(other, 1, frames=30)
-    assert trickfp.similarity(trickfp.fingerprint_for(str(video)), trickfp.fingerprint_for(str(other))) is None
+    relation = trickfp.compare(trickfp.fingerprint_for(str(video)), trickfp.fingerprint_for(str(other)),
+                               duration_a=300, duration_b=300)
+    assert relation.kind is None                 # 5 分钟去掉首尾各 3 分钟后不足以下结论
 
 
 def test_same_film_two_versions_keeps_the_better_one_and_marks_the_other_a_duplicate(tmp_path):
@@ -134,19 +138,25 @@ def test_without_thumbnails_two_different_files_are_numbered_with_a_warning(tmp_
     assert part_set.plain and "没有可比对的缩略图" in part_set.warning
 
 
-def test_the_middle_band_is_held_for_confirmation_not_deduplicated(tmp_path, monkeypatch):
+def test_a_weak_but_spread_match_is_only_warned_about(tmp_path, monkeypatch):
+    """rc12：rc11 的 8%–15%“待确认”档取消；分布很广但比例偏低（suspect）只提醒，不移动任何文件。"""
     big, small = _two_versions(tmp_path)
-    monkeypatch.setattr(dedup, "similarity", lambda a, b: (0.10, 120))
+    monkeypatch.setattr(dedup, "compare", lambda a, b, **k: trickfp.Relation("segment", 0.06, 0, 100, 6, 9, 1.0, 1.0, 1.0,
+                                                                             "a", True))
     analysis = analyse([_Item(big), _Item(small)])
-    (side,) = analysis.sides[os.path.normcase(str(big))]
-    assert side.category == "hold" and side.path == str(small) and "请确认" in side.reason
+    (part_set,) = analysis.sets.values()
+    assert not analysis.sides and part_set.count == 2 and "疑似" in part_set.warning
 
 
-def test_a_declared_cd_set_is_never_compared_by_picture(tmp_path, monkeypatch):
+def test_a_declared_cd_set_is_compared_but_never_deduplicated(tmp_path, monkeypatch):
+    """rc12（F5）：写明分段序号的完整分段组也比较画面；判为版本时只提醒“疑似以前整理成假分段”，不去重。"""
     items = [_Item(_video(tmp_path / f"FC2-PPV-4100004-cd{k}.mp4", pad=1000 + k)) for k in (1, 2)]
-    monkeypatch.setattr(dedup, "fingerprint_for", lambda p: pytest.fail("explicit parts must not be fingerprinted"))
-    (part_set,) = analyse(items).sets.values()
-    assert part_set.count == 2
+    for item in items:
+        write_sheets(Path(item.source_path), 7)
+    analysis = analyse(items)
+    (part_set,) = analysis.sets.values()
+    assert part_set.count == 2 and not part_set.plain and not analysis.sides
+    assert "疑似以前整理成假分段" in part_set.warning
 
 
 def test_byte_identical_copies_are_hashed_once_and_collapsed(tmp_path):
@@ -236,10 +246,12 @@ def test_two_versions_of_one_film_end_with_one_in_the_library_and_the_other_arch
     write_sheets(small, 1, scale=0.8, quality=45)
     round_, preview, run, _ = _organize(lab)
     assert executable_count(round_) == 1
-    (row,) = preview
+    row, side = preview                                          # rc12（F9）：副本自己一行
     assert "重复" in row.destination and "small.mp4" in row.destination
-    (result,) = result_rows(run)
+    assert side.status == "重复副本" and side.source_path.endswith("small.mp4") and "整理后归档" in side.destination
+    result, side_result = result_rows(run)
     assert result.status_code == "SUCCESS" and "已归档" in result.destination
+    assert side_result.status_code == "DUPLICATE" and "已归档" in side_result.destination
     tree = lab.tree(lab.src)
     assert any(p.startswith("_FFCC/重复/FC2-4300001/FC2-PPV-4300001 small.mp4") for p in tree)
     assert any(p.startswith("_FFCC/重复/FC2-4300001/FC2-PPV-4300001 small.trickplay/") for p in tree)    # 缩略图跟着副本
