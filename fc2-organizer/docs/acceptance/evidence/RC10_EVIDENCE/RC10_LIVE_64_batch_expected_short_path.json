@@ -1,0 +1,152 @@
+{
+ "samples": [
+  {
+   "relative_path": "a/FC2-PPV-1858921/fc1858921.mp4",
+   "number": "FC2-1858921",
+   "group": 1,
+   "expected": "single",
+   "beside": [
+    "cover.jpg",
+    "fc1858921.trickplay/320 - 10x10/0.jpg",
+    "fc1858921.trickplay/320 - 10x10/1.jpg",
+    "fc1858921.trickplay/320 - 10x10/2.jpg",
+    "other.trickplay/320 - 10x10/0.jpg",
+    "320 - 10x10/0.jpg"
+   ],
+   "beside_expectation": {
+    "cover.jpg": "poster",
+    "fc1858921.trickplay/320 - 10x10/0.jpg": "follow",
+    "fc1858921.trickplay/320 - 10x10/1.jpg": "follow",
+    "fc1858921.trickplay/320 - 10x10/2.jpg": "follow",
+    "other.trickplay/320 - 10x10/0.jpg": "stays",
+    "320 - 10x10/0.jpg": "stays"
+   }
+  },
+  {
+   "relative_path": "b/d66e.com@fc3078940.mp4",
+   "number": "FC2-3078940",
+   "group": 2,
+   "expected": "single",
+   "beside": [],
+   "beside_expectation": {}
+  },
+  {
+   "relative_path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_1-nyap2p.com.mp4",
+   "number": "FC2-4134556",
+   "group": 3,
+   "expected": "cd:1",
+   "beside": [
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/0.jpg",
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/1.jpg",
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/2.jpg"
+   ],
+   "beside_expectation": {
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/0.jpg": "follow",
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/1.jpg": "follow",
+    "fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/2.jpg": "follow"
+   }
+  },
+  {
+   "relative_path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_2-nyap2p.com.mp4",
+   "number": "FC2-4134556",
+   "group": 3,
+   "expected": "cd:2",
+   "beside": [
+    "fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/0.jpg",
+    "fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/1.jpg"
+   ],
+   "beside_expectation": {
+    "fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/0.jpg": "follow",
+    "fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/1.jpg": "follow"
+   }
+  },
+  {
+   "relative_path": "d/FC2-PPV-4493606 x/(FC2)(4493606)标题.mp4",
+   "number": "FC2-4493606",
+   "group": 4,
+   "expected": "single",
+   "beside": [
+    "shot1.jpg",
+    "(FC2)(4493606)标题.trickplay/320 - 10x10/0.jpg"
+   ],
+   "beside_expectation": {
+    "shot1.jpg": "image",
+    "(FC2)(4493606)标题.trickplay/320 - 10x10/0.jpg": "follow"
+   }
+  }
+ ],
+ "before": [
+  {
+   "path": "a/FC2-PPV-1858921/320 - 10x10/0.jpg",
+   "sha256": "b0f56369917591e95a205dc343b82fb4bb06a4b6901dfcd27123ba8c7e614618"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/cover.jpg",
+   "sha256": "ab4e2cfab28fc888faff862e409a683abd003ce05a4e040385f800c3f581083d"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921.mp4",
+   "sha256": "af5992cd78b0c3559108c19f6c7a713b4b140789d8c06e4e63eab4a25055320d"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921.trickplay/320 - 10x10/0.jpg",
+   "sha256": "42dafe2a19c211c4860e9b6ec8e57d6296512ec218ab53e0f9191d3cfcd3a79b"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921.trickplay/320 - 10x10/1.jpg",
+   "sha256": "2d3a49f669abbfda9422f86596f326aeadd5fe5ef0064002bf34b5745d6ce178"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/fc1858921.trickplay/320 - 10x10/2.jpg",
+   "sha256": "475b39ec3006ed20199d6260185fe93bd0407677988257c279898adbdb322070"
+  },
+  {
+   "path": "a/FC2-PPV-1858921/other.trickplay/320 - 10x10/0.jpg",
+   "sha256": "67833f4324004205b2080c3b6d4b8e790fd93fc9086c45e11e3e16078376336c"
+  },
+  {
+   "path": "b/d66e.com@fc3078940.mp4",
+   "sha256": "426817ebf7531d9a8f33e917c44a786a076766025ab8b80b04ef16a209c0efda"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_1-nyap2p.com.mp4",
+   "sha256": "e88d27082a747fa56c2c20a9732afbb731bb59fa49514a2928f2173ac98205c6"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/0.jpg",
+   "sha256": "ba98b4d87d1014c7c6ec3ca82b183c78e72f49e28d33c445c4b1d2f4f81518d6"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/1.jpg",
+   "sha256": "0ca9bc2ee404759e7d8fd9a27d6b65a614077f718ea1475fac653eec8e2b75a3"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_1-nyap2p.com.trickplay/320 - 10x10/2.jpg",
+   "sha256": "1a65ac5c3ad9913e100b757dd375aacc323441486bb643137f6771ab001f5242"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_2-nyap2p.com.mp4",
+   "sha256": "3ac64cbe50440187cd35989b2068370da892e085985a225ab78271390bc18744"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/0.jpg",
+   "sha256": "dafc4ce3db3574a657e5a430d8e4bb40389032c0a3b8d3886e4fc71bb1b37b70"
+  },
+  {
+   "path": "c/FC2-PPV-4134556 标题/fc2-ppv-4134556_2-nyap2p.com.trickplay/320 - 10x10/1.jpg",
+   "sha256": "1ac2545d3a5534f00d005c278b4bbaf50244473dfd7d8a3d56b7a8392124904d"
+  },
+  {
+   "path": "d/FC2-PPV-4493606 x/(FC2)(4493606)标题.mp4",
+   "sha256": "0050ee4357428a1c4ed08917a66802c1368f7d10093bd8292f367554a075fc73"
+  },
+  {
+   "path": "d/FC2-PPV-4493606 x/(FC2)(4493606)标题.trickplay/320 - 10x10/0.jpg",
+   "sha256": "e16ede218fc2501ced0c4b5b7b8bd04069b900dddaa405b4f4cff629d80a0950"
+  },
+  {
+   "path": "d/FC2-PPV-4493606 x/shot1.jpg",
+   "sha256": "0e24ef4f6bb28c363ddeb104be66c5c66971fd694323eda6e9c269633aff9261"
+  }
+ ]
+}
