@@ -117,15 +117,15 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
     * ``plain = True``（rc6 / rc8，目标 ``<名>-1`` … ``-N``）：其它情况——都没有后缀（rc6）、完整版与分段并存、``_sp`` 之类的特别篇、缺号、
       从 0 开始、写法不一致、扩展名不同……不能确定哪个是哪段，但内容不同的文件都是这部作品的文件，按顺序编号整理（一个没有后缀的文件在最前，
       有数字后缀的按序号，其余按文件名）。
-    不整理（整组阻塞、源文件保留）：文件名含多个番号、有逐字节相同的文件（重复下载，只需保留一个）、括号序号（``(1)``，通常是重复下载自动加的）、
-      文件无法读取、超过 ``MAX_PARTS`` 个。"""
+    不整理（整组阻塞、源文件保留）：文件名含多个番号、有大小与内容都逐字节相同的文件（重复下载，只需保留一个；只按内容判断，文件名不参与）、
+      文件无法读取、超过 ``MAX_PARTS`` 个。括号序号（``(1)``）内容不同时按 ``plain`` 编号整理。"""
     if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
         return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [], False)        # R5-03（rc3 F03 同一规则）
     if len(paths) > MAX_PARTS:
         return (f"文件超过 {MAX_PARTS} 个", [], False)
     infos = [segment_info(os.path.basename(p)) for p in paths]
-    if any(i is not None and i[0].startswith("(") for i in infos):
-        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)   # R5-06
+    # rc8（Owner 2026-12-02）：只有“大小相同且内容逐字节相同”才算重复，文件名不参与判断；括号序号 “(1)” 不再凭名字猜成重复——
+    # 内容不同就按编号整理（不当作 -cd 分段，见下面 regular），内容相同由下面的重复检查阻塞。
     pairs = _identical_pairs(paths)
     if pairs is None:
         return ("其中有文件无法读取，无法确认内容是否相同", [], False)
@@ -136,7 +136,8 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
     unsuffixed = sorted((p for i, p in zip(infos, paths) if i is None), key=_order_key)
     numbered = [p for _i, p in sorted(styled, key=lambda t: (t[0][1], _order_key(t[1])))]
     numbers = sorted(i[1] for i, _p in styled)
-    regular = (len({i[0] for i, _p in styled}) <= 1 and len(set(numbers)) == len(numbers)
+    regular = (len({i[0] for i, _p in styled}) <= 1 and not any(i[0].startswith("(") for i, _p in styled)
+               and len(set(numbers)) == len(numbers)
                and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
     if regular and not unsuffixed and numbers == list(range(1, len(numbers) + 1)):
         return None, numbered, False

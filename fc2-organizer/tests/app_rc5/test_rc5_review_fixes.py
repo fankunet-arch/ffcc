@@ -66,10 +66,16 @@ def test_r5_03_a_part_whose_name_holds_a_second_number_breaks_the_set(tmp_path):
     assert not analysis.sets and all("多个不同的 FC2 番号" in n for n in analysis.notes.values())
 
 
-def test_r5_06_bracketed_copy_numbers_are_not_parts(tmp_path):
-    items = [_Item(str(tmp_path / "FC2-1700701 (1).mp4")), _Item(str(tmp_path / "FC2-1700701 (2).mp4"))]
+def test_r5_06_bracketed_copy_numbers_are_not_cd_parts(tmp_path):
+    """rc8（Owner：只有大小与内容都相同才算重复，文件名不参与）：内容不同的括号序号文件按 ``-1 / -2`` 编号整理，不当作 ``-cd`` 分段；
+    内容相同才阻塞（见 tests/app_rc8）。"""
+    items = []
+    for name in ("FC2-1700701 (1).mp4", "FC2-1700701 (2).mp4"):
+        (tmp_path / name).write_bytes(name.encode())
+        items.append(_Item(str(tmp_path / name)))
     analysis = analyse(items)
-    assert not analysis.sets and all("括号" in n for n in analysis.notes.values())
+    (part_set,) = analysis.sets.values()
+    assert part_set.plain and not analysis.notes
 
 
 def test_r5_04_a_failed_first_part_is_not_reported_as_in_the_library(tmp_path):

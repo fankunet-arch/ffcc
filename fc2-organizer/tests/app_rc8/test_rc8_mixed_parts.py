@@ -2,7 +2,7 @@
 
 * ``FC2-PPV-2915993.mp4`` + ``FC2PPV-2915993-2.mp4``（无后缀 + ``-2``）→ 无后缀的是第 1 段，整理为 ``-cd1`` / ``-cd2``；
 * ``fc3376374_1`` / ``_2 (2)`` / ``_sp1`` / ``_sp2``、``fc3372316`` + ``fc3372316_sp`` → 按 rc6 的“同号不同文件”规则编号 ``-1`` … ``-N``。
-逐字节相同（重复下载）、括号序号、写法混用、分段序号重复、多个番号、超过上限仍然阻塞；缺号（只有 -1 / -3）与单独一个分段文件的规则不变。"""
+只有“大小相同且内容逐字节相同”才算重复（重复下载，仍然阻塞；文件名不参与判断），括号序号内容不同就编号整理；多个番号、超过上限仍然阻塞；缺号（只有 -1 / -3）与单独一个分段文件的规则不变。"""
 
 from __future__ import annotations
 
@@ -68,12 +68,34 @@ def test_complete_version_next_to_its_parts_is_numbered_not_blocked(tmp_path):
 
 
 @pytest.mark.parametrize("names,reason", [
-    (["FC2-1700001.mp4", "FC2-1700001 (1).mp4"], "括号"),                         # 浏览器重复下载的编号
     (["FC2-1700001.mp4", "FC2-1700001-1.mp4 FC2-1700002.mp4"], "多个不同的 FC2 番号"),
 ])
 def test_still_blocked(tmp_path, names, reason):
     analysis = _analyse(tmp_path, names)
     assert not analysis.sets and analysis.notes and all(reason in note for note in analysis.notes.values())
+
+
+@pytest.mark.parametrize("names", [
+    ["FC2-1700001.mp4", "FC2-1700001 (1).mp4"],                    # 浏览器给的括号序号：内容不同就是不同的文件
+    ["FC2-1700001 (1).mp4", "FC2-1700001 (2).mp4", "FC2-1700001 (3).mp4"],
+])
+def test_bracket_serials_with_different_content_are_organised_plainly(tmp_path, names):
+    analysis = _analyse(tmp_path, names)
+    (part_set,) = analysis.sets.values()
+    assert part_set.plain and part_set.count == len(names) and not analysis.notes
+
+
+def test_duplicate_is_decided_by_content_only_never_by_name(tmp_path):
+    """同大小、不同内容 → 不是重复；内容相同、名字完全不同 → 是重复（括号序号、不同文件夹、不同写法都一样）。"""
+    same_size = {"FC2-1700001-1.mp4": b"A" * 100, "FC2-1700001-2.mp4": b"B" * 100}          # 大小相同、内容不同
+    analysis = _analyse(tmp_path / "s", list(same_size), same_size)
+    (part_set,) = analysis.sets.values()
+    assert not part_set.plain and not analysis.notes
+    for k, names in enumerate((["FC2-1700001.mp4", "FC2-1700001 (1).mp4"],                    # 括号序号 + 内容相同
+                               ["a/FC2PPV-1700001.mp4", "b/【站点】FC2-PPV-1700001 副本.mp4"],     # 名字、文件夹完全不同 + 内容相同
+                               ["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"])):                  # 写法不同 + 内容相同
+        analysis = _analyse(tmp_path / f"d{k}", names, {n: b"same bytes" for n in names})
+        assert not analysis.sets and all("逐字节相同" in note for note in analysis.notes.values()), names
 
 
 def test_byte_identical_files_are_still_blocked_in_a_mixed_group(tmp_path):
