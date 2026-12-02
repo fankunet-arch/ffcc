@@ -293,3 +293,30 @@ def test_sheet_fix_and_rename_work_together_and_can_be_undone(tmp_path):
     undone = rd.undo(outcome["log"])
     assert not undone["skipped"]
     assert sorted(str(p.relative_to(lib)) for p in lib.rglob("*")) == before
+
+
+def test_launchers_are_ascii_with_crlf_line_endings():
+    """cmd.exe mis-parses LF-only batch files that also change the code page (the 'flash and close' of the first rc9 launcher)."""
+    for name in ("start_dirty_repair.cmd", "start_image_pairing.cmd"):
+        data = (Path(__file__).parent / name).read_bytes()
+        assert data.isascii(), name
+        assert b"\r\n" in data and b"\n" not in data.replace(b"\r\n", b""), name
+        assert b"chcp" not in data.lower(), name
+        script = "ffcc_dirty_repair.py" if "repair" in name else "ffcc_image_pairing.py"
+        assert script.encode() in data, name
+
+
+def test_gui_crash_is_logged_and_shown_instead_of_vanishing(tmp_path, monkeypatch):
+    import tkinter
+    from tkinter import messagebox
+
+    shown = []
+    monkeypatch.setattr(rd, "LOG_DIR", tmp_path / "logs")
+    monkeypatch.setattr(rd, "run_gui", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(tkinter, "Tk", lambda: type("FakeRoot", (), {"withdraw": lambda self: None})())
+    monkeypatch.setattr(messagebox, "showerror", lambda title, text: shown.append((title, text)))
+    with pytest.raises(SystemExit):
+        rd._run_gui_safely("title")
+    assert "boom" in (tmp_path / "logs" / "crash.txt").read_text(encoding="utf-8")
+    assert shown and "boom" in shown[0][1]
+

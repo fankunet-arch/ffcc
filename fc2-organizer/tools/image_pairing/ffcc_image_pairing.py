@@ -625,6 +625,32 @@ def run_gui() -> None:
     root.mainloop()
 
 
+def _run_gui_safely(title: str) -> None:
+    """pythonw has no console: an exception would end the window silently. Write logs/crash.txt and show the error instead."""
+    try:
+        run_gui()
+    except Exception:  # noqa: BLE001 - last line of defence of a GUI entry point
+        import traceback
+
+        text = traceback.format_exc()
+        log_dir = Path(__file__).with_name("logs")
+        try:
+            log_dir.mkdir(exist_ok=True)
+            (log_dir / "crash.txt").write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+        try:
+            import tkinter
+            from tkinter import messagebox
+
+            root = tkinter.Tk()
+            root.withdraw()
+            messagebox.showerror(title, "程序启动或运行出错（已写入 logs/crash.txt）：\n\n" + text[-1500:])
+        except Exception:  # noqa: BLE001
+            pass
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -634,4 +660,4 @@ if __name__ == "__main__":
         for item in scan(sys.argv[1], sys.argv[2]):
             print(item.status, "|", item.relative, "|", item.number, item.basis, "|", os.path.basename(item.target) or item.note)
     else:
-        run_gui()
+        _run_gui_safely("FFCC 图片配对小工具")
