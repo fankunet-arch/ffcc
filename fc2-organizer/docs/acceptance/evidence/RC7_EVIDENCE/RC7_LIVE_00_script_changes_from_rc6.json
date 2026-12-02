@@ -1,0 +1,127 @@
+{
+ "build_fmt_samples.py": {
+  "rc6_sha256": "88e5070e8a8307babe9230c48fc14b5ea0a6ea21b8ad70b9a808b49ccd6d2058",
+  "rc7_sha256": "14a7c139d74dab8df5cd6fccc7ec6aa9ab6d0c13c1848c994000d385d5137573",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "build_samples.py": {
+  "rc6_sha256": "7a66defa09f24451a6c58981940600f42a3dae875863a6c069de0dd32cf85368",
+  "rc7_sha256": "37061a77aa021a95022907294e1d14d54dde8891b5bde640af7ac172caa017de",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "cleanup_images.py": {
+  "rc6_sha256": "2aa2adc55cb70505c4300da842747eb13c97e3c8886775b3fcd1254555cfceac",
+  "rc7_sha256": "b17809c9cca97b2111ada88e5f6fa4c900c4d1186ba3c8ec2958751cd128addc",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "compare_rc3.py": {
+  "rc6_sha256": "2f076a698bec13779cec18f5dc5c5fcf48d48c8a9dedf8f5b992abd890a40dbf",
+  "rc7_sha256": "4a4ce1e7cb6e3a50d12618b93c0b0c6d0698446228241fc5520cab495f3dc141",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "fmt_check.py": {
+  "rc6_sha256": "12710e01ef6cb837706840d20f7d91d7cc874d857d780e739f199e1382e91e64",
+  "rc7_sha256": "f5a6614ba815e99ad8e2e2dd2d0ce6ebc86188df663e8dc4dbd2415bc07ccb74",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "gui_live_driver.py": {
+  "rc6_sha256": "9b94049b795ab18afa0141a53a2c7737d5f01738756ad4f26f4d602b49b5f9ee",
+  "rc7_sha256": "930923ee34bfc5b10d63b1ae2e17083940eabf1325219fff68e9454addbbc05e",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   },
+   {
+    "from": "\"\"\"FFCC 1.0.0rc6 live test driver",
+    "to": "\"\"\"FFCC 1.0.0rc7 live test driver",
+    "occurrences": 1
+   }
+  ]
+ },
+ "launcher_smoke.py": {
+  "rc6_sha256": "273021b8c3c7a049a27c2c41e362397fd7bc75e988c11167788beb5f93514e4c",
+  "rc7_sha256": "231e7c9b1409bf179b058f5ecfd4be34a87cd177bef010f994b22a50646681e2",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "run_gui_phase.ps1": {
+  "rc6_sha256": "a4a452592d8ae8c3ecbccf8eb3cfb5dc1280926bc0d34f3db1f5bcc2bc3df88e",
+  "rc7_sha256": "4ebb7a5a78e8a4d0a49f0282db8bdaa5f07936028fe6f1e7789cc4edbfce3b73",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ },
+ "run_install.py": {
+  "rc6_sha256": "d1f61a304fa6dcf2c5add5db722093d1f42971fe811aa905066b4026b1057a8a",
+  "rc7_sha256": "452c603f75c156c26dfea757fb118329835896fac6380d043c845bd67300e8a4",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   },
+   {
+    "from": "1.0.0rc6\\FFCC-V1.0-Release",
+    "to": "1.0.0rc7\\FFCC-V1.0-Release",
+    "occurrences": 1
+   },
+   {
+    "from": "Install FFCC 1.0.0rc6",
+    "to": "Install FFCC 1.0.0rc7",
+    "occurrences": 1
+   }
+  ]
+ },
+ "score.py": {
+  "rc6_sha256": "63fbbb1eb81719ad23b79f0f93ead48ccf37c3a2adcb0afe22ac9b9628199704",
+  "rc7_sha256": "dd33fcccd64d3110f89f12b02296251c22c2b4b049982ff82d70d6373d1a0354",
+  "edits": [
+   {
+    "from": "ffcc-live-test-rc6-20261202",
+    "to": "ffcc-live-test-rc7-20261202",
+    "occurrences": 1
+   }
+  ]
+ }
+}

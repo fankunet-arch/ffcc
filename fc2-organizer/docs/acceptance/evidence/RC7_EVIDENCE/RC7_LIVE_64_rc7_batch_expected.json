@@ -1,0 +1,119 @@
+{
+ "samples": [
+  {
+   "relative_path": "d/FC2-PPV-4565638 关西讹里太可爱了，她的黑色双马尾大奶子/FC2PPV 4565638.mp4",
+   "number": "FC2-4565638",
+   "expected": "recognised",
+   "images": [
+    "cover.jpg",
+    "2.jpg"
+   ]
+  },
+  {
+   "relative_path": "d/FC2-PPV-4566647 美女的福利是口交和颜射/FC2PPV-4566647.mp4",
+   "number": "FC2-4566647",
+   "expected": "recognised",
+   "images": [
+    "FC2PPV-4566647.jpg"
+   ]
+  },
+  {
+   "relative_path": "d/FC2-PPV-2385025A.mp4",
+   "number": "FC2-2385025",
+   "expected": "recognised",
+   "images": []
+  },
+  {
+   "relative_path": "d/FC2-PPV-2389900A.mp4",
+   "number": "FC2-2389900",
+   "expected": "recognised",
+   "images": []
+  },
+  {
+   "relative_path": "d/FC2PPV 1713543.mp4",
+   "number": "FC2-1713543",
+   "expected": "organize",
+   "images": []
+  },
+  {
+   "relative_path": "d/FC2-PPV-2086710A.mp4",
+   "number": "FC2-2086710",
+   "expected": "organize_plain_pair",
+   "images": []
+  },
+  {
+   "relative_path": "d/FC2-PPV-2086710B.mp4",
+   "number": "FC2-2086710",
+   "expected": "organize_plain_pair",
+   "images": []
+  },
+  {
+   "relative_path": "e/FC2-PPV-2733270 work/FC2PPV 2733270.mp4",
+   "number": "FC2-2733270",
+   "expected": "organize",
+   "images": [
+    "cover.jpg",
+    "backdrop.png",
+    "shot1.jpg"
+   ]
+  }
+ ],
+ "before": [
+  {
+   "path": "d\\FC2-PPV-2086710A.mp4",
+   "sha256": "270f220fd67e6c9cfd9fa2329d5d7c7915bf50df98928be7730c8a1d6323735c"
+  },
+  {
+   "path": "d\\FC2-PPV-2086710B.mp4",
+   "sha256": "82d96f5fc0e14c48e74a6a431b8b301c6900b18be8df4975a07a895fed74b9f0"
+  },
+  {
+   "path": "d\\FC2-PPV-2385025A.mp4",
+   "sha256": "d2b12a8d2ec3ff4b457578f3278c2da3eabdb1bc3ac1bdc70f44abea17e2e430"
+  },
+  {
+   "path": "d\\FC2-PPV-2389900A.mp4",
+   "sha256": "a732b3569e9d51811bd0920bcef051408b4041b391730a513e8bd99aac613db3"
+  },
+  {
+   "path": "d\\FC2-PPV-4565638 关西讹里太可爱了，她的黑色双马尾大奶子\\2.jpg",
+   "sha256": "d011f6a64ff14130182959a40991270d46603ca177520ca477bf3db06bc82ab4"
+  },
+  {
+   "path": "d\\FC2-PPV-4565638 关西讹里太可爱了，她的黑色双马尾大奶子\\cover.jpg",
+   "sha256": "cd457b30f7d97522f01cce352307b67e7bfa061070ef796d42e0ce468a27cb76"
+  },
+  {
+   "path": "d\\FC2-PPV-4565638 关西讹里太可爱了，她的黑色双马尾大奶子\\FC2PPV 4565638.mp4",
+   "sha256": "6898a9dbbff8e56d8c16110c9f7d05d5d29b03a9e9840271b736983f8fbe50d9"
+  },
+  {
+   "path": "d\\FC2-PPV-4566647 美女的福利是口交和颜射\\FC2PPV-4566647.jpg",
+   "sha256": "36c2a729208a397aa53dee5c34bc0f0a0c4c5bcb1fc210a8ce2200c4888bc42a"
+  },
+  {
+   "path": "d\\FC2-PPV-4566647 美女的福利是口交和颜射\\FC2PPV-4566647.mp4",
+   "sha256": "7d7b04fbe153c9fb578c7b3e94518334d56a044d4d17df91a214ec6f4d83b0c6"
+  },
+  {
+   "path": "d\\FC2PPV 1713543.mp4",
+   "sha256": "37700e9077188a2b179174dab5538bf87b147dc72d9690173e4f00fa09d98408"
+  },
+  {
+   "path": "e\\FC2-PPV-2733270 work\\backdrop.png",
+   "sha256": "aa9eafde00e6eca58fa4cae01f842da51ff68bd9e80b5f57a52faabd8f2855f4"
+  },
+  {
+   "path": "e\\FC2-PPV-2733270 work\\cover.jpg",
+   "sha256": "b08594f9ac4a5cd84be94ba3376fe0d9d74a5705cd38c9c4caa60c21a81dae03"
+  },
+  {
+   "path": "e\\FC2-PPV-2733270 work\\FC2PPV 2733270.mp4",
+   "sha256": "90f35b9733f055801ac5a870e1ee7ba656d7153dff731e031de4d8b674c6318f"
+  },
+  {
+   "path": "e\\FC2-PPV-2733270 work\\shot1.jpg",
+   "sha256": "ee987b4fc8621a54d7ca71e181242b2d6cf8ad690d9afb50ffde4ac3087beef9"
+  }
+ ]
+}
