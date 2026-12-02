@@ -31,40 +31,48 @@ class _Item:
 
 # ---------------------------------------------------------------- 识别
 
-@pytest.mark.parametrize("names,complete", [
-    (["489155.com@FC2PPV-4916111-1.mp4", "489155.com@FC2PPV-4916111-2.mp4"], True),
-    (["FC2-4917715-cd1.mp4", "FC2-4917715-cd2.mp4"], True),
-    (["a@FC2PPV-4918854-3.mp4", "a@FC2PPV-4918854-1.mp4", "a@FC2PPV-4918854-2.mp4"], True),
-    (["x@FC2PPV-4699133-1.mp4", "x@FC2PPV-4699133-3.mp4"], False),                   # 缺第 2 段
-    (["FC2-4825061.mp4", "【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4"], False),     # 都没有分段后缀
-    (["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"], False),                          # 写法不一致
-    (["FC2-1700001-1.mp4", "FC2-1700001-2.mkv"], False),                            # 扩展名不同
-    (["FC2-1700001-2.mp4", "FC2-1700001-3.mp4"], False),                            # 缺第 1 段
+def _items(tmp_path, names):
+    items = []
+    for i, name in enumerate(names):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(f"part {i} {name}".encode())          # rc8：同号文件要比较内容（重复下载），所以文件要真实存在
+        items.append(_Item(str(path)))
+    return items
+
+
+@pytest.mark.parametrize("names", [
+    ["489155.com@FC2PPV-4916111-1.mp4", "489155.com@FC2PPV-4916111-2.mp4"],
+    ["FC2-4917715-cd1.mp4", "FC2-4917715-cd2.mp4"],
+    ["a@FC2PPV-4918854-3.mp4", "a@FC2PPV-4918854-1.mp4", "a@FC2PPV-4918854-2.mp4"],
 ])
-def test_complete_sets_are_recognised_and_nothing_else(tmp_path, names, complete):
-    items = [_Item(str(tmp_path / n)) for n in names]
+def test_complete_sets_are_recognised_as_cd_sets(tmp_path, names):
+    analysis = analyse(_items(tmp_path, names))
+    (part_set,) = analysis.sets.values()
+    assert not part_set.plain
+    assert [segment_info(os.path.basename(p))[1] for p in part_set.members] == list(range(1, len(names) + 1))
+    assert len(analysis.items) == 1 and not analysis.notes
+
+
+@pytest.mark.parametrize("names", [
+    ["x@FC2PPV-4699133-1.mp4", "x@FC2PPV-4699133-3.mp4"],                       # 缺第 2 段
+    ["FC2-4825061.mp4", "【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4"],         # 都没有分段后缀
+    ["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"],                              # 写法不一致
+    ["FC2-1700001-1.mp4", "FC2-1700001-2.mkv"],                                # 扩展名不同
+    ["FC2-1700001-2.mp4", "FC2-1700001-3.mp4"],                                # 缺第 1 段
+])
+def test_irregular_groups_are_numbered_plainly_since_rc8(tmp_path, names):
+    """rc5 把这些整组阻塞；rc8（Owner 的真实文件）起不能确定顺序但内容不同的文件按 ``-1 … -N`` 编号整理（不再阻塞）。"""
+    analysis = analyse(_items(tmp_path, names))
+    (part_set,) = analysis.sets.values()
+    assert part_set.plain and part_set.count == len(names) and not analysis.notes
+
+
+def test_parts_in_different_directories_are_a_cd_set_since_rc8(tmp_path):
+    items = _items(tmp_path, ["a/FC2-1700001-1.mp4", "b/FC2-1700001-2.mp4"])
     analysis = analyse(items)
-    assert bool(analysis.sets) is complete
-    if complete:
-        (part_set,) = analysis.sets.values()
-        assert [segment_info(os.path.basename(p))[1] for p in part_set.members] == list(range(1, len(names) + 1))
-        assert len(analysis.items) == 1 and not analysis.notes
-    else:
-        assert len(analysis.items) == len(names) and len(analysis.notes) == len(names)
-
-
-def test_parts_in_different_directories_are_not_a_set(tmp_path):
-    items = [_Item(str(tmp_path / "a" / "FC2-1700001-1.mp4")), _Item(str(tmp_path / "b" / "FC2-1700001-2.mp4"))]
-    analysis = analyse(items)
-    assert not analysis.sets and all("不在同一个目录" in n for n in analysis.notes.values())
-
-
-def test_a_window_never_splits_a_set(tmp_path):
-    items = [_Item(str(tmp_path / n)) for n in ("FC2-1700001-1.mp4", "FC2-1700002.mp4", "FC2-1700001-2.mp4")]
-    window, remaining = next_window(items, set(), 1)
-    assert [os.path.basename(i.source_path) for i in window] == ["FC2-1700001-1.mp4", "FC2-1700001-2.mp4"]
-    assert remaining == 1
-
+    (part_set,) = analysis.sets.values()
+    assert not part_set.plain and part_set.count == 2 and not analysis.notes
 
 # ---------------------------------------------------------------- 真实 P4 链路（Owner 的批次命名）
 

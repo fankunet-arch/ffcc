@@ -39,10 +39,14 @@ _WORK_DIR_RE = re.compile(r"^FC2[-_]*(?:PPV[-_]*)?([0-9]{5,8})(?![A-Za-z0-9])(?!
 _DIGITS = "0123456789"
 
 
-# ---- 与 FFCC 1.0.0rc7 的 fc2_recognition_text 相同的折叠（空格前缀 / 数字后一个字母）-------------------------------------------------
+# ---- 与 FFCC 1.0.0rc8 的 fc2_recognition_text 相同的折叠（空格前缀 / 数字后一个字母 / fc3372316 / (FC2)(407820)）-------------------------------
+
+_CLOSERS = frozenset(")]）】")
+_OPENERS = frozenset("([（【")
+
 
 def _skip(name: str, index: int) -> int:
-    while index < len(name) and (name[index] in "-_" or name[index].isspace()):
+    while index < len(name) and (name[index] in "-_" or name[index].isspace()):   # any white space (NBSP, ideographic space ...)
         index += 1
     return index
 
@@ -52,11 +56,41 @@ def _ascii_alnum(char: str) -> bool:
 
 
 def fc2_recognition_text(name: str) -> str:
+    """rc7: the text the frozen Phase 1 grammar is applied to. Two real-world spellings the grammar rejects are folded to
+    the form it accepts; everything else is returned unchanged:
+
+    * a *space-separated* prefix -- ``FC2PPV 4565638`` / ``FC2 PPV 4565638`` / ``FC2-PPV 4565638`` -> ``FC2-4565638``;
+    * (rc8) ``fc3372316`` -- ``fc`` directly followed by a whole 6-8 digit token (no ``2``) -> ``FC2-3372316``;
+    * a single ASCII letter glued to the digits, a part marker such as ``FC2-PPV-2385025A`` (``A`` / ``B``) ->
+      ``FC2-2385025`` (the letter is dropped for recognition only; the file itself is never renamed by this).
+
+    The Phase 1 grammar (``FC2[-_]*(PPV[-_]*)?<5-8 digits>`` not followed by a letter / digit, pinned by the Amane plugin)
+    stays the only parser. This changes nothing for names that were recognised before (a fold happens only when a space was
+    skipped or a trailing letter was dropped; the digits are kept). Guards against false positives: ``FC2`` must not be glued
+    to a preceding letter / digit, the digit run must be a whole 5-8 digit token (a trailing *single* letter followed by a
+    non-alphanumeric character or the end is the only exception), and a space form *without* ``PPV`` needs exactly 6 or 7
+    digits (``FC2 12345`` / ``FC2 20231105`` in a title are left alone); a letter may be followed by a CJK character. Pure string scanning (no regex in this package)."""
     parts: list[str] = []
-    copied = 0
+    copied = 0                                   # name[:copied] has been copied to ``parts``
     index = 0
     while index < len(name):
-        if name[index:index + 3].upper() != "FC2" or (index > 0 and _ascii_alnum(name[index - 1])):
+        if (index > 0 and _ascii_alnum(name[index - 1])) or name[index:index + 2].upper() != "FC":
+            index += 1
+            continue
+        if name[index + 2:index + 3] in _DIGITS[:2] + _DIGITS[3:] and name[index + 2:index + 3] != "":
+            # rc8：“fc3372316”（FC 后面直接是 6–8 位数字、没有 “2”）——下载站常见的小写简写；数字必须是完整的一段
+            end = index + 2
+            while end < len(name) and name[end] in _DIGITS:
+                end += 1
+            if 6 <= end - index - 2 <= 8 and (end >= len(name) or not (_ascii_alnum(name[end]) or name[end].isdigit())):
+                parts.append(name[copied:index])
+                parts.append("FC2-" + name[index + 2:end])
+                copied = end
+                index = end
+            else:
+                index += 2
+            continue
+        if name[index:index + 3].upper() != "FC2":
             index += 1
             continue
         start = index
@@ -64,16 +98,20 @@ def fc2_recognition_text(name: str) -> str:
         has_ppv = name[cursor:cursor + 3].upper() == "PPV"
         if has_ppv:
             cursor = _skip(name, cursor + 3)
+        # rc8：``(FC2)(407820)`` —— “FC2” 与数字各放在一对括号里（收尾括号紧跟开头括号）
+        bracketed = name[cursor:cursor + 1] in _CLOSERS and name[cursor + 1:cursor + 2] in _OPENERS
+        if bracketed:
+            cursor += 2
         end = cursor
         while end < len(name) and name[end] in _DIGITS:
             end += 1
         count = end - cursor
         whole_token = end >= len(name) or not (_ascii_alnum(name[end]) or name[end].isdigit())
         letter = (not whole_token and end < len(name) and name[end].isascii() and name[end].isalpha()
-                  and (end + 1 >= len(name) or not name[end + 1].isalnum() or ord(name[end + 1]) >= 0x2E80))
+                  and (end + 1 >= len(name) or not name[end + 1].isalnum() or ord(name[end + 1]) >= 0x2E80))   # CJK may follow
         spaced = any(char.isspace() for char in name[start:cursor])
-        if (5 <= count <= 8 and (whole_token or letter) and (spaced or letter)
-                and (not spaced or has_ppv or count in (6, 7))):
+        if (5 <= count <= 8 and (whole_token or letter) and (spaced or letter or bracketed)
+                and (not spaced or has_ppv or bracketed or count in (6, 7))):
             parts.append(name[copied:start])
             parts.append("FC2-" + name[cursor:end])
             copied = end + 1 if letter else end
@@ -85,6 +123,9 @@ def fc2_recognition_text(name: str) -> str:
 
 
 def numbers_in(name: str) -> list[str]:
+    stem = os.path.splitext(name)[0]
+    if 6 <= len(stem) <= 8 and stem.isascii() and stem.isdigit():       # 纯数字文件名：番号的数字部分（rc8，Owner 的规则）
+        return [f"FC2-{stem}"]
     seen: list[str] = []
     for match in _TOKEN_RE.finditer(fc2_recognition_text(name)):
         number = f"FC2-{match.group(1)}"

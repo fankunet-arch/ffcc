@@ -457,9 +457,9 @@ class OrganizerApp:
 
         def scan():
             from fc2_metadata_core.normalize import normalize_fc2_number
-            from fc2_organizer.orchestration.recognition import fc2_recognition_text
+            from fc2_organizer.orchestration.recognition import fc2_path_recognition_text
             result = OrganizerSession.scan(source)
-            numbers = [normalize_fc2_number(fc2_recognition_text(Path(item.source_path).name)).canonical
+            numbers = [normalize_fc2_number(fc2_path_recognition_text(item.source_path)).canonical
                        for item in result.items]
             return result, numbers
 

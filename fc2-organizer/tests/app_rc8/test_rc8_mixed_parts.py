@@ -64,14 +64,11 @@ def test_owner_special_files_are_numbered_in_a_stable_order(tmp_path):
 def test_complete_version_next_to_its_parts_is_numbered_not_blocked(tmp_path):
     analysis = _analyse(tmp_path, ["FC2-1700001.mp4", "FC2-1700001-1.mp4", "FC2-1700001-2.mp4"])
     (part_set,) = analysis.sets.values()
-    assert part_set.plain and [os.path.basename(p) for p in part_set.members] == ["FC2-1700001-1.mp4", "FC2-1700001-2.mp4", "FC2-1700001.mp4"]
+    assert part_set.plain and [os.path.basename(p) for p in part_set.members] == ["FC2-1700001.mp4", "FC2-1700001-1.mp4", "FC2-1700001-2.mp4"]
 
 
 @pytest.mark.parametrize("names,reason", [
     (["FC2-1700001.mp4", "FC2-1700001 (1).mp4"], "括号"),                         # 浏览器重复下载的编号
-    (["FC2-1700001.mp4", "FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"], "写法不一致"),
-    (["FC2-1700001.mp4", "FC2-1700001-2.mp4", "FC2-1700001_2.mp4"], "序号重复"),
-    (["FC2-1700001-1.mp4", "FC2-1700001-3.mp4"], "缺第 2 段"),                     # 没有无后缀文件：规则不变
     (["FC2-1700001.mp4", "FC2-1700001-1.mp4 FC2-1700002.mp4"], "多个不同的 FC2 番号"),
 ])
 def test_still_blocked(tmp_path, names, reason):
@@ -129,3 +126,44 @@ def test_owner_batch_end_to_end(tmp_path):
             target = lab.library / number / f"{number}{suffix}.mp4"
             assert target.is_file() and _sha(target) == before[rel] and not (lab.src / rel).exists(), (number, rel)
         assert not (lab.library / number / f"{number}.mp4").exists()
+
+
+def test_parts_in_different_folders_are_a_complete_cd_set(tmp_path):
+    """Owner 的真实文件：每个分段各下载在自己的文件夹（``FC2-PPV-4569422-1 …\\…-1.mp4``、``FC2-PPV-4569422-2 …\\…-2.mp4``）。"""
+    names = [f"FC2-PPV-4570572-{k} 标题\\kfa55.com@FC2PPV-4570572-{k}.mp4" for k in range(1, 8)]
+    analysis = _analyse(tmp_path, [n.replace("\\", "/") for n in names])
+    (part_set,) = analysis.sets.values()
+    assert not part_set.plain and part_set.count == 7 and not analysis.notes
+
+
+@pytest.mark.parametrize("names", [
+    ["FC2PPV-4592316-0.mp4", "FC2PPV-4592316-1.mp4", "FC2PPV-4592316-2.mp4", "FC2PPV-4592316-3.mp4"],      # 从 0 开始
+    ["FC2PPV-4604501-1.mp4", "FC2PPV-4604501-3.mp4", "FC2PPV-4604501-4.mp4"],                              # 缺第 2 段
+    ["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"],                                                         # 写法不一致
+    ["FC2-1700001-1.mp4", "FC2-1700001-2.mkv"],                                                           # 扩展名不同
+    ["a/FC2-1700001-1.mp4", "b/FC2-1700001-1.mp4"],                                                       # 序号重复（内容不同）
+    ["FC2PPV-4592312-.mp4", "FC2-PPV-4592312.mp4", "FC2PPV-4592312-3.mp4", "FC2PPV-4592312-4.mp4"],        # 两个无后缀 + 3、4
+])
+def test_irregular_numbering_is_numbered_plainly(tmp_path, names):
+    analysis = _analyse(tmp_path, names)
+    (part_set,) = analysis.sets.values()
+    assert part_set.plain and part_set.count == len(names) and not analysis.notes
+    numbered = [p for p in part_set.members if "-" in os.path.basename(p)[-8:] and os.path.basename(p).rsplit("-", 1)[-1][:1].isdigit()]
+    ranks = [int(os.path.basename(p).rsplit("-", 1)[-1].split(".")[0]) for p in numbered if os.path.basename(p).rsplit("-", 1)[-1].split(".")[0].isdigit()]
+    assert ranks == sorted(ranks)                                          # 有数字后缀的按序号排列
+
+
+def test_three_copies_of_the_same_two_parts_are_blocked_as_duplicates(tmp_path):
+    """Owner 的 FC2-4591393：``-1`` / ``-2`` 在三个文件夹里各一份（内容相同）→ 重复下载，不整理。"""
+    names = ["a/FC2PPV-4591393-1.mp4", "a/FC2PPV-4591393-2.mp4", "b/FC2PPV-4591393-1.mp4", "b/FC2PPV-4591393-2.mp4"]
+    contents = {"a/FC2PPV-4591393-1.mp4": b"one", "b/FC2PPV-4591393-1.mp4": b"one",
+                "a/FC2PPV-4591393-2.mp4": b"two", "b/FC2PPV-4591393-2.mp4": b"two"}
+    analysis = _analyse(tmp_path, names, contents)
+    assert not analysis.sets and all("逐字节相同" in note for note in analysis.notes.values())
+
+
+def test_bare_digit_file_names_group_with_their_numbered_siblings(tmp_path):
+    """文件名只有数字的文件（``4535253.mp4``）按番号识别，与同号的 ``-1`` / ``-2`` 一起编号。"""
+    analysis = _analyse(tmp_path, ["FC2-PPV-4535253 标题/4535253.mp4", "FC2-PPV-4535253 标题/FC2PPV-4535253-2.mp4"])
+    (part_set,) = analysis.sets.values()
+    assert not part_set.plain and os.path.basename(part_set.members[0]) == "4535253.mp4"

@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass
 
 from fc2_metadata_core.normalize import normalize_fc2_number
-from fc2_organizer.orchestration.recognition import fc2_recognition_text
+from fc2_organizer.orchestration.recognition import fc2_path_recognition_text, fc2_recognition_text
 
 __all__ = ["MAX_PARTS", "PartSet", "MultipartAnalysis", "segment_info", "analyse", "part_target_name",
            "number_of"]
@@ -55,7 +55,7 @@ class MultipartAnalysis:
 
 
 def number_of(path: str) -> str | None:
-    return normalize_fc2_number(fc2_recognition_text(os.path.basename(path))).canonical
+    return normalize_fc2_number(fc2_path_recognition_text(path)).canonical      # rc8：只有数字的文件名由所在文件夹名确认
 
 
 def segment_info(name: str) -> tuple[str, int] | None:
@@ -105,81 +105,46 @@ def _identical_pairs(paths: list[str]) -> list[tuple[str, str]] | None:
     return pairs
 
 
-def _mixed_reason(paths: list[str], infos: list) -> tuple[str | None, list[str], bool]:
-    """rc8（Owner 2026-12-02 的真实文件）：同号文件里**有的**带分段后缀、有的没有。
+def _order_key(path: str) -> tuple[str, str]:
+    return os.path.basename(path).casefold(), os.path.normcase(path)
 
-    * 恰好一个没有后缀，其余是 2、3 … N 且写法一致（``X.mp4`` + ``X-2.mp4``、``X.mp4`` + ``X_2.mp4``）：没有后缀的是第 1 段，
-      按完整分段组整理为 ``-cd1`` … ``-cdN``；
-    * 其它混合（``X_1`` / ``X_2`` / ``X_sp1`` / ``X_sp2``、完整版与分段并存 …）：不能确定哪个是哪段，按 rc6 的“同号不同文件”规则编号为
-      ``-1`` … ``-N``（有数字分段后缀的按序号在前，其余按文件名顺序）。
-    两种情况下都要求没有逐字节相同的文件（重复下载）；括号序号（``(1)``）、多个番号、分段序号重复、写法混用、超过上限仍然阻塞。"""
+
+def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
+    """完整分段组 / 编号组返回 ``(None, 排好序的路径, plain)``；否则返回 ``(原因, [], False)``。
+
+    * ``plain = False``（目标 ``<名>-cd1`` … ``-cdN``）：分段齐全——写法一致的数字后缀恰好是 1..N，或者恰好一个没有后缀的文件（第 1 段）加上 2..N，
+      扩展名相同。分段可以放在不同的文件夹里（Owner 2026-12-02：每个分段各下载在自己的文件夹）。
+    * ``plain = True``（rc6 / rc8，目标 ``<名>-1`` … ``-N``）：其它情况——都没有后缀（rc6）、完整版与分段并存、``_sp`` 之类的特别篇、缺号、
+      从 0 开始、写法不一致、扩展名不同……不能确定哪个是哪段，但内容不同的文件都是这部作品的文件，按顺序编号整理（一个没有后缀的文件在最前，
+      有数字后缀的按序号，其余按文件名）。
+    不整理（整组阻塞、源文件保留）：文件名含多个番号、有逐字节相同的文件（重复下载，只需保留一个）、括号序号（``(1)``，通常是重复下载自动加的）、
+      文件无法读取、超过 ``MAX_PARTS`` 个。"""
+    if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
+        return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [], False)        # R5-03（rc3 F03 同一规则）
     if len(paths) > MAX_PARTS:
         return (f"文件超过 {MAX_PARTS} 个", [], False)
-    if any(i is not None and (i[0].startswith("(") or i[1] == 0) for i in infos):
-        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)
-    styled = [(i, p) for i, p in zip(infos, paths) if i is not None]
-    if len({i[0] for i, _p in styled}) > 1:
-        return ("分段后缀的写法不一致", [], False)
-    if len({i[1] for i, _p in styled}) != len(styled):
-        return ("分段序号重复", [], False)
+    infos = [segment_info(os.path.basename(p)) for p in paths]
+    if any(i is not None and i[0].startswith("(") for i in infos):
+        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)   # R5-06
     pairs = _identical_pairs(paths)
     if pairs is None:
         return ("其中有文件无法读取，无法确认内容是否相同", [], False)
     if pairs:
         a, b = pairs[0]
         return (f"其中 {os.path.basename(a)} 与 {os.path.basename(b)} 逐字节相同（重复下载），只需保留一个", [], False)
-    numbered = [p for _i, p in sorted(styled, key=lambda t: t[0][1])]
-    unsuffixed = sorted((p for i, p in zip(infos, paths) if i is None), key=lambda p: (os.path.basename(p).casefold(), os.path.normcase(p)))
-    one_unsuffixed = len(unsuffixed) == 1
-    consecutive = sorted(i[1] for i, _p in styled) == list(range(2, len(styled) + 2))
-    same_place = (len({os.path.normcase(os.path.dirname(p)) for p in paths}) == 1
-                  and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
-    if one_unsuffixed and consecutive and same_place:
+    styled = [(i, p) for i, p in zip(infos, paths) if i is not None]
+    unsuffixed = sorted((p for i, p in zip(infos, paths) if i is None), key=_order_key)
+    numbered = [p for _i, p in sorted(styled, key=lambda t: (t[0][1], _order_key(t[1])))]
+    numbers = sorted(i[1] for i, _p in styled)
+    regular = (len({i[0] for i, _p in styled}) <= 1 and len(set(numbers)) == len(numbers)
+               and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
+    if regular and not unsuffixed and numbers == list(range(1, len(numbers) + 1)):
+        return None, numbered, False
+    if regular and len(unsuffixed) == 1 and styled and numbers == list(range(2, len(numbers) + 2)):
         return None, unsuffixed + numbered, False
+    if len(unsuffixed) == 1:
+        return None, unsuffixed + numbered, True
     return None, numbered + unsuffixed, True
-
-
-def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
-    """完整分段组返回 ``(None, 按序号排列的路径, 是否为“无后缀、内容不同”的编号组)``；否则返回 ``(原因, [], False)``。"""
-    if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
-        return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [], False)        # R5-03（rc3 F03 同一规则）
-    infos = [segment_info(os.path.basename(p)) for p in paths]
-    plain = sum(1 for i in infos if i is None)
-    if plain == len(paths):
-        # rc6（Owner 2026-12-02）：同号、都没有分段后缀的文件。Owner 确认它们是目录中两个不同的文件——内容不同就按文件名顺序
-        # 编号为 -1、-2 …整理；逐字节相同的是重复下载，不能整理成两段（只保留一个）
-        if len(paths) > MAX_PARTS:
-            return (f"文件超过 {MAX_PARTS} 个", [], False)
-        pairs = _identical_pairs(paths)
-        if pairs is None:
-            return ("其中有文件无法读取，无法确认内容是否相同", [], False)
-        if pairs:
-            a, b = pairs[0]
-            return (f"其中 {os.path.basename(a)} 与 {os.path.basename(b)} 逐字节相同（重复下载），只需保留一个", [], False)
-        ordered = sorted(paths, key=lambda p: (os.path.basename(p).casefold(), os.path.normcase(p)))
-        return None, ordered, True
-    if plain:
-        return _mixed_reason(paths, infos)
-    if any(style.startswith("(") for style, _k in infos):
-        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)   # R5-06
-    if len({style for style, _k in infos}) > 1:
-        return ("分段后缀的写法不一致", [], False)
-    if len({os.path.normcase(os.path.dirname(p)) for p in paths}) > 1:
-        return ("这些分段不在同一个目录中", [], False)
-    if len({os.path.splitext(p)[1].lower() for p in paths}) > 1:
-        return ("这些分段的文件类型（扩展名）不同", [], False)
-    numbers = [k for _s, k in infos]
-    if len(set(numbers)) != len(numbers):
-        return ("分段序号重复", [], False)
-    if len(paths) > MAX_PARTS:
-        return (f"分段超过 {MAX_PARTS} 个", [], False)
-    missing = sorted(set(range(1, max(numbers) + 1)) - set(numbers))
-    if 0 in numbers or missing:
-        text = "、".join(str(k) for k in missing) if missing else "0"
-        return (f"分段不完整（缺第 {text} 段）" if missing else "分段序号从 0 开始，无法确定顺序", [], False)
-    ordered = [p for _k, p in sorted(zip(numbers, paths))]
-    return None, ordered, False
-
 
 def analyse(items) -> MultipartAnalysis:
     """把一批扫描条目中的完整分段组折叠为第 1 段，其余同号条目照旧交给 P4（P4 会按同号阻塞）并附上具体原因。"""

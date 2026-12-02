@@ -41,6 +41,12 @@ SAMPLES = {   # 合成视频文件名 → (预期番号, 类型, 序号)。类�
     "FC2PPV 1713543.mp4": ("FC2-1713543", None, None),                     # rc7：前缀与数字之间是空格
     "FC2-PPV-2086710A.mp4": ("FC2-2086710", None, None),                   # rc7：数字后紧跟一个分段字母
     "w/FC2-PPV-2733270 folder/FC2PPV 2733270.mp4": ("FC2-2733270", None, None),   # rc7：作品专用目录 + 旁边的封面图片
+    "fc4566647.mp4": ("FC2-4566647", None, None),                          # rc8：小写简写（没有 “2”）
+    "4565638.mp4": ("FC2-4565638", None, None),                            # rc8：只有数字的文件名
+    "(FC2)(2385025)标题.mp4": ("FC2-2385025", None, None),                  # rc8：FC2 与数字各在一对括号里
+    "FC2-PPV-2389900.mp4": ("FC2-2389900", "cd", 1),                       # rc8：没有后缀 + -2 → 第 1 段 + 第 2 段
+    "FC2PPV-2389900-2.mp4": ("FC2-2389900", "cd", 2),
+    "x/FC2-PPV-4569422 folder/video.mp4": ("FC2-4569422", None, None),     # rc8：番号只在文件夹名里
 }
 # rc7：影片旁边的图片（合成 JPEG，由门禁自己生成）：整理后应移动并改名为 <名>-poster.jpg，字节不变
 USER_IMAGES = {"w/FC2-PPV-2733270 folder/FC2PPV 2733270.mp4": "cover.jpg"}

@@ -21,7 +21,7 @@ from fc2_organizer.discovery import DiscoveredMediaItem
 from fc2_organizer.orchestration.errors import OrchestrationInputError, OrchestrationResourceLimitError
 from fc2_organizer.orchestration.models import MAX_BATCH_ITEMS, IssueReason, ResourceLimitReason, type_name
 
-__all__ = ["Recognition", "bounded_snapshot", "validate_media_items", "recognize", "fc2_recognition_text"]
+__all__ = ["Recognition", "bounded_snapshot", "validate_media_items", "recognize", "fc2_recognition_text", "fc2_path_recognition_text"]
 
 _MAX_REPORTED_INVALID = 10
 _TEXT_TYPES = (str, bytes, bytearray, memoryview)
@@ -204,8 +204,48 @@ def fc2_recognition_text(name: str) -> str:
     return "".join(parts)
 
 
+def fc2_path_recognition_text(path: str) -> str:
+    """rc8（Owner 2026-12-02：“有文件夹获取番号的，也有文件名取番号的，也有纯文件名取番号的，文件会保存的特别乱，这就是刮削器整理的意义”）：
+    一个文件的番号按这个顺序取，先找到的为准：
+
+    ① 文件名里的番号（``fc2_recognition_text(<文件名>)``，含 rc7 / rc8 的各种写法）；
+    ② 文件名**只有**数字（``4535253.mp4``——“纯数字一般情况下就是番号的数字部分”）：6–8 位数字直接接受；5 位数字太像普通编号，只有所在文件夹名里有同一个
+       FC2 番号才接受；带别的文字的文件名（``4535253_sp``、``2024-01-01``）与 9 位以上数字不折叠；
+    ③ 文件名里没有番号：用最近两级文件夹名里的 FC2 番号（先近后远；某一级里有多个不同的番号就放弃）。
+
+    纯字符串处理（本包不用正则）。"""
+    name = os.path.basename(path)
+    folded = fc2_recognition_text(name)
+    if normalize_fc2_number(folded).status is FC2RecognitionStatus.RECOGNIZED:
+        return folded                                                        # ① 文件名里的番号
+    dot = name.rfind(".")
+    stem, extension = (name[:dot], name[dot:]) if dot > 0 else (name, "")
+    folders = path.replace("\\", "/").rstrip("/").split("/")[:-1]
+    folder_number = _folder_number(folders)
+    if 5 <= len(stem) <= 8 and all(char in _DIGITS for char in stem):        # ② 纯数字文件名
+        if len(stem) >= 6 or folder_number == "FC2-" + stem:
+            return "FC2-" + stem + extension
+    if folder_number is not None:                                            # ③ 文件名里没有番号：用所在文件夹名里的番号
+        return folder_number + extension
+    return folded
+
+
+def _folder_number(folders: list[str]) -> str | None:
+    """最近两级文件夹名里的 FC2 番号（先近后远；某一级里有多个不同的番号就放弃，不猜）；没有则 ``None``。"""
+    for folder in reversed(folders[-2:]):
+        text = fc2_recognition_text(folder)
+        verdict = normalize_fc2_number(text)
+        if verdict.status is not FC2RecognitionStatus.RECOGNIZED:
+            continue
+        digits = verdict.canonical[4:]
+        if normalize_fc2_number(text.replace(digits, "", 1)).status is FC2RecognitionStatus.RECOGNIZED:
+            return None
+        return verdict.canonical
+    return None
+
+
 def _canonical_number(item: DiscoveredMediaItem) -> str | None:
-    result = normalize_fc2_number(fc2_recognition_text(os.path.basename(item.source_path)))
+    result = normalize_fc2_number(fc2_path_recognition_text(item.source_path))
     return result.canonical if result.status is FC2RecognitionStatus.RECOGNIZED else None
 
 
