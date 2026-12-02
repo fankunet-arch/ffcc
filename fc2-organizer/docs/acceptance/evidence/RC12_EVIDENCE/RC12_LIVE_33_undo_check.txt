@@ -1,0 +1,3 @@
+moved rows 902 | original path exists 902 | archived path still exists 0
+files under archived paths after run 1226 | back at original place 1226 | content differs 0
+restored 100.0% of rows, 100.0% of files

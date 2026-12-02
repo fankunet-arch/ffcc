@@ -1,0 +1,17 @@
+FAILED -> FAILED FC2-2426948 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+READY -> PARTIAL FC2-4593459 | P:  | R: 
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> FAILED FC2-762855 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> BLOCKED  | P: 文件名中未识别到 FC2 番号（number_recognition） | R: 文件名中未识别到 FC2 番号（number_recognition）
+FAILED -> FAILED FC2-1814347 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+FAILED -> FAILED FC2-1815773 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+FAILED -> FAILED FC2-734846 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+FAILED -> FAILED FC2-2409228 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+FAILED -> FAILED FC2-2463433 | P: 所有来源都未取得元数据（metadata） | R: 所有来源都未取得元数据（metadata）
+rows 986 去向 equal after wording normalisation 986

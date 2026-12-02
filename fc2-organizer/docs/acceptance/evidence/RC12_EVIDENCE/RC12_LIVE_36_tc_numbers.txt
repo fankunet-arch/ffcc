@@ -1,0 +1,36 @@
+== TC-01 true versions -> one kept, one 重复
+   4569231 {'SUCCESS': 1, 'DUPLICATE': 1}  | poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart
+== TC-02 full + parts, not blocked, nothing archived
+   4588403 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== TC-03 complete film + second half kept
+   4592316 {'SUCCESS': 1} 提醒✓ | 多分段作品：4 / 4 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== TC-04 full film with five parts, nothing archived
+   4591062 {'SUCCESS': 1} 提醒✓ | 多分段作品：6 / 6 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== TC-05 complete single file never in 重复
+   4586357 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4586837 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4588324 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4590692 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供
+   4590972 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供
+   4591021 {'SUCCESS': 1, 'DUPLICATE': 1}  | 多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4592312 {'SUCCESS': 1} 提醒✓ | 多分段作品：7 / 7 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4593313 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4593518 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4594742 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4595444 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4595480 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4597160 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4597479 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4598677 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== TC-06 real parts organised as -cdN, nothing archived
+   4570572 {'SUCCESS': 1}  | 多分段作品：7 / 7 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4569407 {'SUCCESS': 1}  | 多分段作品：4 / 4 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4535193 {'SUCCESS': 1}  | 多分段作品：3 / 3 段已入库；来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供
+   4568698 {'SUCCESS': 1}  | 多分段作品：3 / 3 段已入库；来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供
+   4569422 {'SUCCESS': 1}  | 多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== TC-13 old fake parts flagged, left alone
+   4534438 {'SUCCESS': 1} 提醒✓ | 多分段作品：5 / 5 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+== weak match: warning only (calibration deviations)
+   4588428 {'SUCCESS': 1} 提醒✓ | 多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4601993 {'SUCCESS': 1} 提醒✓ | 多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar
+   4595758 {'SUCCESS': 1} 提醒✓ | 多分段作品：3 / 3 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanar

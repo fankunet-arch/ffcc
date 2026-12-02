@@ -1,0 +1,2 @@
+rows 986 same source+status in same order 986 | 去向 equal (ignoring 将/已) 958
+preview→result status {('READY', 'SUCCESS'): 906, ('FAILED', 'FAILED'): 7, ('DUPLICATE', 'DUPLICATE'): 14, ('READY', 'PARTIAL'): 1, ('FAILED', 'BLOCKED'): 8, ('BLOCKED', 'BLOCKED'): 48, ('HOLD', 'HOLD'): 2}

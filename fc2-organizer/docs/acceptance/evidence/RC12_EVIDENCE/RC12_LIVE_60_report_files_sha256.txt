@@ -1,0 +1,15 @@
+4ef6e7ae16eb292358660344ba31171f84da5e5fc695b92940b686484a062342     2164461  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\preview-20261202-202931.csv
+b92bb01865dcc4cb0ea663985d6cb53abf79f13f59d7f036b7e73f01add1fa99     2375451  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\preview-20261202-202931.json
+513893e80766fe62f8542c6acf3dea17dfe7358f3c00d2fe69ca965ea294457d      933485  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\preview-20261202-203306.csv
+45e03aece43bfbbdb9643c1de5cfd92fb2bd37b248b3ec32f60d040fe821c211     1006841  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\preview-20261202-203306.json
+c203a7d7b0a584437a8bc19b262e76f16c3a8c4bfd1794e1cbacc820a7ee4b6f     1610741  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\result-20261202-202946.csv
+a965f4408251165de30e974131973ae10ae3e3fc0d999998c9e1c15e7d6aa340     1821713  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\result-20261202-202946.json
+87fa1bf5c5d07475404a2a1b082136bcf63ce3950d1f07b3367eac26e05f94e8      682687  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\result-20261202-203311.csv
+a3abdd7f3ab5c8d29d8f70c2f6d20e2192d18c18b7ae196c5d162972f7fd987a      756020  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\home\reports\result-20261202-203311.json
+293be95e10836765c70a129bcc527d36fdae0200a2d18bef471d2394ea0de54c     5222149  C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\evidence\11_organize.log
+c4900f730f998b0a9e50185816a4cfca72dbaef38315427cb78fd3fa7c62b170      636537  C:\yyy\_restore_extras\20261202-203512\yyy\FC2PPV\_FFCC\记录-20261202-202942.csv
+e3be8e0b9df6c64b625d9bd00c3d37b61a907f3c32a145f90a1988ad26c567a0      222457  C:\yyy\_restore_extras\20261202-203512\yyy\FC2PPV\_FFCC\记录-20261202-203310.csv
+6d84feafc646c80b02b98c688fc8729c683e1b41874bcbcec7e3f51b77b583f7     4407516  C:\Users\ctgVD\.claude\jobs\2d173a59\tmp\snap12_before.json
+c1534c3b059343fc12642bbe8ca7104802c3ee6d7816c893da06ade139dbebcd     5649079  C:\Users\ctgVD\.claude\jobs\2d173a59\tmp\snap12_after.json
+00e97c19f6eca5d5985e0a75acebcf049d9d64e60ce5593b16f9ef65d36fbbd6     5548111  C:\Users\ctgVD\.claude\jobs\2d173a59\tmp\snap12_undo.json
+6d84feafc646c80b02b98c688fc8729c683e1b41874bcbcec7e3f51b77b583f7     4407516  C:\Users\ctgVD\.claude\jobs\2d173a59\tmp\snap12_restored.json

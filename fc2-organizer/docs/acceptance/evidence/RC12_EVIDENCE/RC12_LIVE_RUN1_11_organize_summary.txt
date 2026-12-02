@@ -1,0 +1,11 @@
+预览汇总：共 716；可整理 666；阻塞 0；未就绪 15；带警告 701
+预览已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\reports\preview-20261202-200733.csv
+结果：成功 666；部分成功 0；失败 7；已取消 0；阻塞 43；未开始 0；可重试 7
+结果已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\reports\result-20261202-200749.csv；执行记录：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\journal\run-20261202-200734-4b9f5e78.json
+已移进 _FFCC：667 项；归档记录：C:\yyy\FC2PPV\_FFCC\记录-20261202-200745.csv（可用 undo-archive 还原）
+预览汇总：共 254；可整理 241；阻塞 0；未就绪 0；带警告 254
+预览已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\reports\preview-20261202-201018.csv
+结果：成功 241；部分成功 0；失败 0；已取消 0；阻塞 13；未开始 0；可重试 0
+结果已导出：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\reports\result-20261202-201023.csv；执行记录：C:\Claude\Projects\UserProjects\ffcc-audit-rc12-20261202\home\journal\run-20261202-201018-ecf8682d.json
+已移进 _FFCC：235 项；归档记录：C:\yyy\FC2PPV\_FFCC\记录-20261202-201022.csv（可用 undo-archive 还原）
+exit=2 enc=utf-8

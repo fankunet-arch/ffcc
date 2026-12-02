@@ -21,6 +21,20 @@ TC-01–TC-14 对应 `tests/app_rc12` 中以 `test_tcNN_` 开头的用例（TC-0
 
 审计镜像第一次全量实测（构建 f698324）发现：多分段组的提醒只在预览里、结果报告里丢失（EL-101，P3，不影响文件去向）。已在应用层 `report.result_rows` 补上，新增 `test_the_dedup_warning_of_the_preview_is_kept_in_the_result`（3 个真实番号，修复前 3 个失败、修复后通过），重新构建后重新做全量实测。
 
+## 发布门禁与实测结果（交付构建 98677dd）
+
+| 门禁（任务卡） | 结果 | 证据 |
+|---|---|---|
+| 1. 全量回归 + 新增测试 | 通过：10,014 passed / 40 skipped / 0 failed（rc12 新增 107 个，含 EL-101 的 3 个） | `RC12_REGRESSION_utf8_98677dd.txt` |
+| 发布包门禁 G1–G8 | 全部通过 | `RC12_RELEASE_GATE_RESULT.json` |
+| 2. 审计镜像全量实测 + 三方对照 | rc12：970 条，SUCCESS 906 / BLOCKED 56 / FAILED 7 / PARTIAL 1（rc10 904 / 67 / 7，rc11 897 / 58 / 15） | `RC12_LIVE_FULL_RUN_REPORT.md`、`RC12_LIVE_40_three_way.md` |
+| 3. 守恒 0 丢失、undo-archive 100% 还原 | 丢失 0；902 / 902 项、1,226 / 1,226 个文件还原，内容不同 0 | `RC12_LIVE_21`、`RC12_LIVE_33` |
+| 预览去向与执行一致 | 986 / 986 行一致 | `RC12_LIVE_34_*` |
+| 4. CHANGELOG 不写未验证阈值 | 阈值只引用校准表（171 对，实测值） | `RC12_F1_CALIBRATION.md` |
+
+PARTIAL 1 条（4593459）是来源图片下载超时，影片已全部入库。未修的 P3 两条（残留文件夹归档子目录、无番号条目预览状态码）见实测报告第 5 节。
+发布包里的本文件与 CHANGELOG 是构建时的版本（没有本节）；本节随后续的证据提交加入，不改动任何程序代码。
+
 ## 不变量
 
 * 核心包零改动（scope gate 红孪生 `test_rc12_changes_only_the_application_layer`）。

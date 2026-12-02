@@ -1,0 +1,28 @@
+[PASS] runtime: Python 3.14.10；C:\Claude\Projects\UserProjects\ffcc-audit-rc12b-20261202\install\current\runtime\python.exe（6 ms）
+[PASS] dependencies: 9 个分发包、294 个文件（根依赖：httpx, pillow）（43 ms）
+[PASS] imports: 导入 221 个模块；可选依赖缺失（允许）9 个（548 ms）
+        允许：PIL.FpxImagePlugin（可选依赖 olefile 未随附）
+        允许：PIL.MicImagePlugin（可选依赖 olefile 未随附）
+        允许：anyio._backends._trio（可选依赖 trio 未随附）
+        允许：httpcore._async.http2（可选依赖 h2 未随附）
+        允许：httpcore._async.socks_proxy（可选依赖 socksio 未随附）
+        允许：httpcore._backends.trio（可选依赖 trio 未随附）
+        允许：httpcore._sync.http2（可选依赖 h2 未随附）
+        允许：httpcore._sync.socks_proxy（可选依赖 socksio 未随附）
+        允许：httpx._main（可选依赖 click 未随附）
+[PASS] local_http: 本机临时 HTTP 服务：元数据页面 + PNG / WebP 图片（542 ms）
+        通过：生产元数据传输取得并解析页面（3 ms）
+        通过：/cover.png → JPEG 96×64（726 字节）
+        通过：/cover.webp → JPEG 96×64（737 字节）
+[PASS] network: 真实联网正常：可用来源 fc2db_net（13102 ms）
+        连接 fc2db_net：HTTPS 连接成功（HTTP 200，1415 ms）
+        连接 ppvdatabank：HTTPS 连接成功（HTTP 200，1808 ms）
+        连接 av123：HTTPS 连接成功（HTTP 200，6990 ms）
+        连接 javarchive：HTTPS 连接成功（HTTP 200，392 ms）
+        来源 fc2db_net：可正常访问（success，555 ms）
+        来源 ppvdatabank：可访问，但没有该测试作品（not_found/not_found，808 ms）
+        来源 av123：可访问，但没有该测试作品（not_found/not_found，225 ms）
+        来源 javarchive：可访问，但没有该测试作品（not_found/not_found，877 ms）
+自检结论：通过
+
+exit=0 enc=oem
