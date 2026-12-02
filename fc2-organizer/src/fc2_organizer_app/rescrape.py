@@ -25,6 +25,7 @@ from typing import Callable
 
 from fc2_metadata_core.batch import BatchConfig, BatchScheduler
 from fc2_metadata_core.normalize import normalize_fc2_number
+from fc2_organizer.orchestration.recognition import fc2_recognition_text
 from fc2_organizer.discovery import DiscoveredMediaItem, discover_media
 from fc2_organizer.images import ImageAcquisitionPolicy, ImageAcquisitionResult
 from fc2_organizer.images.acquisition import acquire_images
@@ -183,7 +184,7 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
             break
         name = os.path.basename(item.source_path)
         directory = os.path.dirname(item.source_path)
-        number = normalize_fc2_number(name).canonical
+        number = normalize_fc2_number(fc2_recognition_text(name)).canonical
         if number is None:
             raw.append([item, directory, None, "unrecognized", "文件名中未识别到 FC2 番号"])
             continue

@@ -167,6 +167,10 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         excluded = _excluded_reason(item.index, round_)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
         gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
+        images = [s for s in subs if s.kind == "image"]
+        if images and item.state is PreviewState.READY:       # rc7：影片旁边的图片会随影片移动并改名
+            gaps.append("将移动同目录图片：" + "、".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}"
+                                                  for s in images[:3]) + ("…" if len(images) > 3 else ""))
         # rc5：同号但不是完整分段组的条目（P4 按同号阻塞），原因写明缺哪一段 / 为什么不能整理
         reason = excluded or round_.multipart_notes.get(item.index) or _reason(item.issue)
         target = item.final_media_path or ""
@@ -184,7 +188,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             status="阻塞" if excluded else state_text[item.state],
             reason=reason,
             target_media_path=target, title=title, field_sources=sources,
-            subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs),
+            subtitles="; ".join(f"{Path(s.source_path).name} → {Path(s.target_path).name}" for s in subs if s.kind != "image"),
             warnings=",".join(w.value for w in item.warnings), retryable="",
             status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
     return rows
@@ -207,8 +211,12 @@ def _result_code(item, companions, too_long: bool) -> tuple[str, list[str]]:
         if bad_parts:   # rc5：多分段作品中未入库的分段（源文件保留在原处）
             gaps.extend(f"分段 {Path(c.plan.target_path).name} 未入库（{c.detail or COMPANION_TEXT[c.status]}）"
                         for c in bad_parts)
-        if len(bad) > len(bad_parts):
-            gaps.append(f"{len(bad) - len(bad_parts)} 个字幕未完成")
+        bad_images = [c for c in bad if c.plan.kind == "image"]
+        bad_subs = [c for c in bad if c.plan.kind not in ("part", "image")]
+        if bad_subs:
+            gaps.append(f"{len(bad_subs)} 个字幕未完成")
+        if bad_images:      # rc7：影片旁边的图片没有移动（源文件保留在原处）
+            gaps.append(f"{len(bad_images)} 张图片未移动（{bad_images[0].detail or COMPANION_TEXT[bad_images[0].status]}）")
         if status is ExecutionStatus.SUCCESS:
             return ("PARTIAL" if bad or download_failed else "SUCCESS"), gaps
         if status is ExecutionStatus.PARTIAL:
@@ -232,6 +240,8 @@ def _result_status(item, companions) -> str:
         if status is ExecutionStatus.SUCCESS:
             if any(c.plan.kind == "part" for c in bad):
                 return "部分成功（多分段作品未全部入库，未入库的分段保留在原处，可重试）"
+            if bad and all(c.plan.kind == "image" for c in bad):
+                return "部分成功（图片未移动，源图片保留在原处，可重试）"
             return "部分成功（字幕未完成，可重试字幕）" if bad else "成功"
         if status is ExecutionStatus.PARTIAL:
             # G2-04：区分“影片已入库、附属文件未完成”与“影片尚未入库（源仍在，可续传）”
@@ -291,7 +301,7 @@ def result_rows(run: RunResult) -> list[ReportRow]:
             reason=excluded or run.multipart_notes.get(item.index) or _source_aware(_reason(item.issue), item),
             target_media_path=target, title=title, field_sources=sources,
             subtitles="; ".join(f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
-                                for c in companions if c.plan.kind != "part"),
+                                for c in companions if c.plan.kind not in ("part", "image")),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
     return rows

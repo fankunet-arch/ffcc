@@ -29,6 +29,9 @@ AUTHORIZED_TEST_FILES = {name for name, _commit in AUTHORIZED_TEST_CHANGES}
 # rc6：CLOSED 包 fc2_organizer 中被 Owner 授权修改的 4 个文件（逐个列出，不用通配）
 RC6_CORE_FILES = (r"src/fc2_organizer/planning/policy\.py", r"src/fc2_organizer/planning/planner\.py",
                   r"src/fc2_organizer/planning/paths\.py", r"src/fc2_organizer/execution/validation\.py")
+# rc7：Owner 真实文件 ``FC2PPV 4565638.mp4``（番号前缀与数字之间是空格）未被识别；识别在 CLOSED 的 orchestration 里，
+# 只授权这 1 个文件（外加共享函数 ``fc2_recognition_text``；Phase 1 的语法本身——Amane 插件固定的核心——仍为零 diff）
+RC7_CORE_FILES = (r"src/fc2_organizer/orchestration/recognition\.py",)
 ALLOWED = (
     r"src/fc2_amane_batch/.+", r"src/fc2_organizer_app/.+", r"tests/amane_batch/.+", r"tests/app_v1/.+",
     r"tools/(run_amane_batch_gate|run_p6_fatal_gate|diag_image_coverage|build_v1_release|verify_v1_install)\.py",
@@ -48,17 +51,19 @@ ALLOWED = (
     # 以及 CLOSED 的 fc2_organizer 中**按文件名逐个**授权的 4 个文件（可选的“带标题名称”策略，默认关闭，旧布局与全部既有测试不变）
     r"tests/app_rc6/.+", r"docs/review/RC6_.+", r"docs/acceptance/evidence/RC6_EVIDENCE/.+",
     *RC6_CORE_FILES,
+    r"tests/app_rc7/.+", r"docs/review/RC7_.+", r"docs/acceptance/evidence/RC7_EVIDENCE/.+", *RC7_CORE_FILES,
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
 )
 ZERO_DIFF = (
-    r"src/fc2_metadata_core/.+", r"src/fc2_organizer/(?!planning/(?:policy|planner|paths)\.py$|execution/validation\.py$).+",
+    r"src/fc2_metadata_core/.+",
+    r"src/fc2_organizer/(?!planning/(?:policy|planner|paths)\.py$|execution/validation\.py$|orchestration/recognition\.py$).+",
     r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/).+",
 )
 
 
@@ -195,6 +200,23 @@ def test_rc6_core_authorisation_is_exactly_four_files_and_nothing_else():
                  "src/fc2_organizer/planning/models.py", "src/fc2_organizer/planning/__init__.py",
                  "src/fc2_organizer/materialization/atomic.py", "src/fc2_organizer/images/jpeg.py",
                  "src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_metadata_core/aggregation/merge.py"):
+        assert zero(name) and not allowed(name), name
+
+
+def test_rc7_core_authorisation_is_exactly_one_more_file_and_the_grammar_stays_frozen():
+    """rc7 红孪生：只多授权 orchestration/recognition.py 一个文件；Phase 1 语法（fc2_number.py，Amane 插件固定）与同包其它文件仍零 diff。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("src/fc2_organizer/orchestration/recognition.py", "tests/app_rc7/test_rc7_names.py",
+                 "docs/review/RC7_LIVE_PRODUCTION_TEST_REPORT.md", "docs/acceptance/evidence/RC7_EVIDENCE/x.json"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_organizer/orchestration/preview.py",
+                 "src/fc2_organizer/orchestration/models.py", "src/fc2_organizer/discovery/scanner.py",
+                 "src/fc2_organizer/execution/transfer.py"):
         assert zero(name) and not allowed(name), name
 
 

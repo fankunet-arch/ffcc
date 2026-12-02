@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 
 from fc2_metadata_core.normalize import normalize_fc2_number
+from fc2_organizer.orchestration.recognition import fc2_recognition_text
 
 __all__ = ["MAX_PARTS", "PartSet", "MultipartAnalysis", "segment_info", "analyse", "part_target_name",
            "number_of"]
@@ -54,13 +55,13 @@ class MultipartAnalysis:
 
 
 def number_of(path: str) -> str | None:
-    return normalize_fc2_number(os.path.basename(path)).canonical
+    return normalize_fc2_number(fc2_recognition_text(os.path.basename(path))).canonical
 
 
 def segment_info(name: str) -> tuple[str, int] | None:
     """文件名在（第一个）番号之后的分段信息 ``(写法, 序号)``；没有分段后缀返回 ``None``。"""
     from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
-    stem = os.path.splitext(name)[0]
+    stem = fc2_recognition_text(os.path.splitext(name)[0])
     match = _FC2_TOKEN_RE.search(stem)
     if match is None:
         return None
@@ -74,7 +75,7 @@ def segment_info(name: str) -> tuple[str, int] | None:
 
 def _distinct_numbers(name: str) -> set[str]:
     from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
-    return {m.group(1) for m in _FC2_TOKEN_RE.finditer(name)}
+    return {m.group(1) for m in _FC2_TOKEN_RE.finditer(fc2_recognition_text(name))}
 
 
 def part_target_name(stem: str, index: int, extension: str, *, plain: bool = False) -> str:

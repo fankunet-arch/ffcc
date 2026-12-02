@@ -29,6 +29,7 @@ from fc2_organizer.orchestration import (
 )
 from fc2_metadata_core.batch import BatchConfig
 from fc2_organizer.execution import ExecutionStatus
+from fc2_organizer.orchestration.recognition import fc2_recognition_text
 from fc2_organizer.planning import OutputPolicy
 
 from fc2_organizer_app.companions import (
@@ -42,6 +43,7 @@ from fc2_organizer_app.companions import (
 )
 from fc2_organizer_app.covers import poster_from_thumb
 from fc2_organizer_app.multipart import PartSet, analyse, part_target_name
+from fc2_organizer_app.sidecar_images import find_images, plan_images
 from fc2_organizer_app.engines import EngineBundle, build_engine
 from fc2_organizer_app.imaging import ensure_converting
 from fc2_organizer_app.journal import RunJournal, file_identity, release_active
@@ -159,7 +161,7 @@ def distinct_numbers(name: str) -> list[str]:
     """文件名中出现的全部不同 FC2 番号（按 Core 冻结语法逐个匹配；rc3 F03 只用于识别“多个番号、无法确定”的文件）。"""
     from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
     seen: list[str] = []
-    for match in _FC2_TOKEN_RE.finditer(name):
+    for match in _FC2_TOKEN_RE.finditer(fc2_recognition_text(name)):
         number = f"FC2-{match.group(1)}"
         if number not in seen:
             seen.append(number)
@@ -181,7 +183,7 @@ def segment_suffix(name: str) -> str | None:
     这样的文件可能只是多分段作品中的一段，也可能是重复副本，软件无法判断它是否是完整作品；现有架构不支持把多个分段
     整理到同一作品（不建设多分段管理），因此这类条目一律不整理、源文件保留、提示人工处理。"""
     from fc2_metadata_core.normalize.fc2_number import _FC2_TOKEN_RE
-    stem = os.path.splitext(name)[0]
+    stem = fc2_recognition_text(os.path.splitext(name)[0])
     match = _FC2_TOKEN_RE.search(stem)
     if match is None:
         return None
@@ -366,7 +368,8 @@ class OrganizerSession:
                 part_sets[item.index] = analysis.sets[key]
             if key in analysis.notes:
                 notes[item.index] = analysis.notes[key]
-        round_ = self._attach_companions(preview, discovery, part_sets, notes)
+        round_ = self._attach_companions(preview, discovery, part_sets, notes,
+                                         source_root=source_dir if source_dir is not None else (discovery.root if discovery is not None else None))
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
         return round_
@@ -382,7 +385,8 @@ class OrganizerSession:
         indices = {item.index for item in preview.items}
         round_ = self._attach_companions(preview, None,
                                          {i: s for i, s in run.part_sets.items() if i in indices},
-                                         {i: n for i, n in run.multipart_notes.items() if i in indices})
+                                         {i: n for i, n in run.multipart_notes.items() if i in indices},
+                                         source_root=run.source_dir)
         round_.source_dir = run.source_dir
         return round_
 
@@ -407,7 +411,8 @@ class OrganizerSession:
         self._journals = []
 
     def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None,
-                           part_sets: dict | None = None, multipart_notes: dict | None = None) -> PreviewRound:
+                           part_sets: dict | None = None, multipart_notes: dict | None = None,
+                           source_root: str | None = None) -> PreviewRound:
         part_sets = part_sets or {}
         all_sources = [item.media_item.source_path for item in preview.items]
         # rc5：第 2..N 段也参加字幕归属（每段的字幕跟随该段）
@@ -422,6 +427,7 @@ class OrganizerSession:
         too_long: dict[int, int] = {}
         check_length = not long_paths_enabled()
         library_dirs = library_work_directories(self.library_root)
+        seen_images: set[str] = set()
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
@@ -459,6 +465,16 @@ class OrganizerSession:
                 part_plans[item.index] = parts
             plans, rejected = plan_companions(item.index, media_target, found.get(item.source_path, []))
             plans = plans + extra_plans
+            if item.canonical_number and item.index not in multipart_blocked:
+                # rc7：影片旁边的图片（封面 / 截图）随影片移动并改名到作品目录（归属规则见 sidecar_images）
+                images = [p for p in find_images(item.source_path, item.canonical_number, source_root)
+                          if os.path.normcase(p) not in seen_images]
+                seen_images.update(os.path.normcase(p) for p in images)
+                taken = {os.path.basename(p).casefold() for p in (media_target, item.final_media_path)}
+                taken |= {os.path.basename(p.target_path).casefold() for p in plans + parts}
+                image_plans, image_refused = plan_images(item.index, item.final_media_path, images, taken)
+                plans = plans + image_plans
+                refused.extend(image_refused)
             if plans:
                 companions[item.index] = plans
             refused.extend(rejected)
@@ -621,11 +637,11 @@ class OrganizerSession:
                     part_failed = part_failed or (plan.kind == "part" and outcome.status is not CompanionStatus.MOVED)
                     outcomes.append(outcome)
                 elif film_in_library(item):
-                    what = "其余分段" if plan.kind == "part" else "字幕"
+                    what = {"part": "其余分段", "image": "图片"}.get(plan.kind, "字幕")
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
                                                      f"影片已入库但附属文件未完成：{what}在续传完成后移动"))
                 else:
-                    what = "该分段" if plan.kind == "part" else "字幕"
+                    what = {"part": "该分段", "image": "图片"}.get(plan.kind, "字幕")
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
                                                      f"影片尚未进入媒体库，{what}保留在原处"))
         return outcomes
@@ -656,6 +672,10 @@ class OrganizerSession:
                 if rename_errors[index] is not None:
                     retried.append(CompanionOutcome(outcome.plan, CompanionStatus.FAILED, rename_errors[index]))
                     continue
+            if outcome.plan.kind == "image":       # rc7：图片按记录的目标路径重新建立计划（不依赖影片主名）
+                fresh_image = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path, kind="image")
+                retried.append(move_companion(fresh_image) if fresh_image is not None else outcome)
+                continue
             if outcome.plan.kind == "part":
                 fresh_part = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path)
                 moved = move_companion(fresh_part) if fresh_part is not None else outcome

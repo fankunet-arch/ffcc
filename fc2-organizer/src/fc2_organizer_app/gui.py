@@ -96,6 +96,20 @@ def _status_tag(status: str) -> str:
     return next((key for key in sorted(STATUS_COLOURS, key=len, reverse=True) if status.startswith(key)), "")
 
 
+def attach_scrollbars(container, tree) -> None:
+    """rc7：给表格加纵向 + 横向滚动条。用 grid 布局：滚动条的位置固定、永远占得到空间——
+    表格列总宽超过窗口时（高分辨率缩放、窗口较小），不会再把滚动条挤到窗口外面（Owner：“没有下拉框，无法下拉”）。
+    鼠标滚轮由 Treeview 自带的绑定处理。"""
+    vertical = ttk.Scrollbar(container, orient="vertical", command=tree.yview)
+    horizontal = ttk.Scrollbar(container, orient="horizontal", command=tree.xview)
+    tree.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+    tree.grid(row=0, column=0, sticky="nsew")
+    vertical.grid(row=0, column=1, sticky="ns")
+    horizontal.grid(row=1, column=0, sticky="we")
+    container.rowconfigure(0, weight=1)
+    container.columnconfigure(0, weight=1)
+
+
 class _LoopThread:
     def __init__(self) -> None:
         self.loop = asyncio.new_event_loop()
@@ -219,10 +233,7 @@ class OrganizerApp:
             self.table.column(column, width=width, anchor="w", stretch=column in ("source", "target", "reason"))
         for status, colour in STATUS_COLOURS.items():
             self.table.tag_configure(status, foreground=colour)
-        scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
-        self.table.configure(yscrollcommand=scroll.set)
-        self.table.pack(side="left", fill="both", expand=True)
-        scroll.pack(side="right", fill="y")
+        attach_scrollbars(table_frame, self.table)
         self.table.bind("<<TreeviewSelect>>", self._on_select)
 
         self.detail = tk.Text(main, height=6, bg=CARD, fg=INK, relief="flat", wrap="word",
@@ -446,8 +457,10 @@ class OrganizerApp:
 
         def scan():
             from fc2_metadata_core.normalize import normalize_fc2_number
+            from fc2_organizer.orchestration.recognition import fc2_recognition_text
             result = OrganizerSession.scan(source)
-            numbers = [normalize_fc2_number(Path(item.source_path).name).canonical for item in result.items]
+            numbers = [normalize_fc2_number(fc2_recognition_text(Path(item.source_path).name)).canonical
+                       for item in result.items]
             return result, numbers
 
         async def work():
@@ -835,12 +848,14 @@ class RescrapeWindow:
             button.pack(side="left", padx=(0, 6))
             self.buttons[key] = button
         columns = ("index", "state", "number", "missing", "result", "detail")
-        self.table = ttk.Treeview(frame, columns=columns, show="headings", selectmode="extended")
+        holder = ttk.Frame(frame)
+        holder.pack(fill="both", expand=True, pady=8)
+        self.table = ttk.Treeview(holder, columns=columns, show="headings", selectmode="extended")
         for column, heading, width in zip(columns, ("#", "状态", "番号", "缺失的附属文件", "结果", "说明 / 写入"),
                                           (50, 110, 120, 220, 110, 520)):
             self.table.heading(column, text=heading)
             self.table.column(column, width=width, anchor="w", stretch=column == "detail")
-        self.table.pack(fill="both", expand=True, pady=8)
+        attach_scrollbars(holder, self.table)       # rc7：批量重刮窗口的表格原来没有滚动条
         self.status_var = tk.StringVar(value="选择目录后点击“扫描媒体库（只读）”。")
         ttk.Label(frame, textvariable=self.status_var).pack(fill="x")
         self._update()

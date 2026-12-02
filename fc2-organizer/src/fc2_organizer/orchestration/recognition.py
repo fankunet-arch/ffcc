@@ -21,7 +21,7 @@ from fc2_organizer.discovery import DiscoveredMediaItem
 from fc2_organizer.orchestration.errors import OrchestrationInputError, OrchestrationResourceLimitError
 from fc2_organizer.orchestration.models import MAX_BATCH_ITEMS, IssueReason, ResourceLimitReason, type_name
 
-__all__ = ["Recognition", "bounded_snapshot", "validate_media_items", "recognize"]
+__all__ = ["Recognition", "bounded_snapshot", "validate_media_items", "recognize", "fc2_recognition_text"]
 
 _MAX_REPORTED_INVALID = 10
 _TEXT_TYPES = (str, bytes, bytearray, memoryview)
@@ -122,8 +122,68 @@ class Recognition:
     conflict_with: tuple[int, ...]
 
 
+_SPACES = " \t\u3000"
+_SKIPPED = _SPACES + "-_"
+_DIGITS = "0123456789"
+
+
+def _skip(name: str, index: int) -> int:
+    while index < len(name) and name[index] in _SKIPPED:
+        index += 1
+    return index
+
+
+def _ascii_alnum(char: str) -> bool:
+    return char.isascii() and char.isalnum()
+
+
+def fc2_recognition_text(name: str) -> str:
+    """rc7: the text the frozen Phase 1 grammar is applied to. Two real-world spellings the grammar rejects are folded to
+    the form it accepts; everything else is returned unchanged:
+
+    * a *space-separated* prefix -- ``FC2PPV 4565638`` / ``FC2 PPV 4565638`` / ``FC2-PPV 4565638`` -> ``FC2-4565638``;
+    * a single ASCII letter glued to the digits, a part marker such as ``FC2-PPV-2385025A`` (``A`` / ``B``) ->
+      ``FC2-2385025`` (the letter is dropped for recognition only; the file itself is never renamed by this).
+
+    The Phase 1 grammar (``FC2[-_]*(PPV[-_]*)?<5-8 digits>`` not followed by a letter / digit, pinned by the Amane plugin)
+    stays the only parser. This changes nothing for names that were recognised before (a fold happens only when a space was
+    skipped or a trailing letter was dropped; the digits are kept). Guards against false positives: ``FC2`` must not be glued
+    to a preceding letter / digit, the digit run must be a whole 5-8 digit token (a trailing *single* letter followed by a
+    non-alphanumeric character or the end is the only exception), and a space form *without* ``PPV`` needs at least 6 digits
+    (``FC2 12345`` in a title is left alone). Pure string scanning (no regex in this package)."""
+    parts: list[str] = []
+    copied = 0                                   # name[:copied] has been copied to ``parts``
+    index = 0
+    while index < len(name):
+        if name[index:index + 3].upper() != "FC2" or (index > 0 and _ascii_alnum(name[index - 1])):
+            index += 1
+            continue
+        start = index
+        cursor = _skip(name, index + 3)
+        has_ppv = name[cursor:cursor + 3].upper() == "PPV"
+        if has_ppv:
+            cursor = _skip(name, cursor + 3)
+        end = cursor
+        while end < len(name) and name[end] in _DIGITS:
+            end += 1
+        count = end - cursor
+        whole_token = end >= len(name) or not (_ascii_alnum(name[end]) or name[end].isdigit())
+        letter = (not whole_token and end < len(name) and name[end].isascii() and name[end].isalpha()
+                  and (end + 1 >= len(name) or not name[end + 1].isalnum()))
+        spaced = any(char in _SPACES for char in name[start:cursor])
+        if (5 <= count <= 8 and (whole_token or letter) and (spaced or letter)
+                and (not spaced or has_ppv or count >= 6)):
+            parts.append(name[copied:start])
+            parts.append("FC2-" + name[cursor:end])
+            copied = end + 1 if letter else end
+            index = copied
+        else:
+            index = start + 3
+    parts.append(name[copied:])
+    return "".join(parts)
+
 def _canonical_number(item: DiscoveredMediaItem) -> str | None:
-    result = normalize_fc2_number(os.path.basename(item.source_path))
+    result = normalize_fc2_number(fc2_recognition_text(os.path.basename(item.source_path)))
     return result.canonical if result.status is FC2RecognitionStatus.RECOGNIZED else None
 
 

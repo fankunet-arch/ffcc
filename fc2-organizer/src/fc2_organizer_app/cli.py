@@ -184,9 +184,10 @@ async def _doctor(args, home: Path) -> int:
 def cmd_scan(args, home: Path) -> int:
     result = OrganizerSession.scan(os.path.abspath(args.source))
     from fc2_metadata_core.normalize import normalize_fc2_number
+    from fc2_organizer.orchestration.recognition import fc2_recognition_text
     recognized = 0
     for item in result.items:
-        verdict = normalize_fc2_number(Path(item.source_path).name)
+        verdict = normalize_fc2_number(fc2_recognition_text(Path(item.source_path).name))
         number = verdict.canonical or "（未识别番号）"
         recognized += verdict.canonical is not None
         print(f"[{item.index:>4}] {number:<14} {item.relative_path}")
