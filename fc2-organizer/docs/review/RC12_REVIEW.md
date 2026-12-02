@@ -19,6 +19,8 @@
 
 TC-01–TC-14 对应 `tests/app_rc12` 中以 `test_tcNN_` 开头的用例（TC-01–TC-06、TC-13 用审计镜像的真实指纹、真实时长 / 分辨率）；TC-15 是审计镜像全量实测（见 `docs/acceptance/evidence/RC12_EVIDENCE/`）。
 
+审计镜像第一次全量实测（构建 f698324）发现：多分段组的提醒只在预览里、结果报告里丢失（EL-101，P3，不影响文件去向）。已在应用层 `report.result_rows` 补上，新增 `test_the_dedup_warning_of_the_preview_is_kept_in_the_result`（3 个真实番号，修复前 3 个失败、修复后通过），重新构建后重新做全量实测。
+
 ## 不变量
 
 * 核心包零改动（scope gate 红孪生 `test_rc12_changes_only_the_application_layer`）。

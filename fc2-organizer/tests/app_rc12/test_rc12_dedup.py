@@ -12,7 +12,7 @@ import pytest
 
 from fc2_organizer_app import dedup, trickfp
 from fc2_organizer_app.multipart import analyse
-from fc2_organizer_app.report import preview_rows
+from fc2_organizer_app.report import preview_rows, result_rows
 from fc2_organizer_app.workflow import executable_count
 
 from app_rc11._media import mp4_bytes, write_sheets
@@ -251,6 +251,34 @@ def test_tc02_full_chain_is_not_blocked_and_nothing_goes_to_ffcc(tmp_path, monke
     videos = sorted(p for p in lab.tree(lab.library) if p.endswith(".mp4"))
     assert videos == ["FC2-4588403/FC2-4588403-1.mp4", "FC2-4588403/FC2-4588403-2.mp4", "FC2-4588403/FC2-4588403-3.mp4"]
     assert not any("重复" in p for p in lab.tree(lab.src))
+
+
+@pytest.mark.parametrize("number, folder, first, marker", [
+    ("4588403", "FC2-PPV-4588403", "FC2-PPV-4588403.mp4", "包含在"),
+    ("4534438", "FC2-4534438", None, "疑似以前整理成假分段"),
+    ("4601993", "FC2-PPV-4601993", None, "疑似"),
+])
+def test_the_dedup_warning_of_the_preview_is_kept_in_the_result(tmp_path, monkeypatch, number, folder, first, marker):
+    """rc12 TC-15 实测发现：多分段组的“包含 / 疑似 / 疑似以前整理成假分段”提醒只在预览里，结果的“缺口”里丢了。
+    结果是 Owner 事后核对的依据（例：4601993 需人工确认），两边都要有同一句提醒。"""
+    lab = Lab(tmp_path, [success_film("a", f"{folder}/{first or 'x.mp4'}", f"FC2-{number}")])
+    for path in (lab.src / folder).iterdir():
+        path.unlink()
+    materialize(lab.src, number, monkeypatch, dedup)
+
+    async def scenario():
+        async with lab.session() as session:
+            discovery = session.scan(str(lab.src))
+            round_ = await session.preview(discovery.items, discovery=discovery)
+            rows = preview_rows(round_)
+            run = await session.execute(round_)
+            session.abandon()
+            return rows, run
+    rows, run = lab.run(scenario())
+    (preview_row,) = [r for r in rows if r.number == f"FC2-{number}" and r.status_code == "READY"]
+    (result_row,) = [r for r in result_rows(run) if r.number == f"FC2-{number}" and r.status_code != "DUPLICATE"]
+    warning = next(part for part in preview_row.gaps.split("；") if marker in part)
+    assert result_row.status_code in ("SUCCESS", "PARTIAL") and warning in result_row.gaps
 
 
 def test_preview_does_not_promise_archiving_when_the_kept_item_will_not_run(tmp_path):

@@ -437,6 +437,10 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         retry_text = _retry_text(run, item.canonical_number)          # rc12 F10
         if retry_text:
             gaps.append(retry_text)
+        part_set = run.part_sets.get(item.index)
+        if part_set is not None and part_set.warning and not excluded:
+            # rc12（TC-15 实测发现）：预览里的“疑似版本 / 被包含 / 疑似以前整理成假分段”提醒，结果里也要保留（需人工确认的依据）
+            gaps.append(part_set.warning)
         number_text = item.canonical_number or ""
         moved_from = {os.path.normcase(r.original): r for r in run.archive_records if r.status == "moved"}
         moved_any = {**{os.path.normcase(r.original): r for r in run.archive_records}, **moved_from}
