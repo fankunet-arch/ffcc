@@ -1,0 +1,447 @@
+# -*- coding: utf-8 -*-
+"""FFCC 脏数据修复工具（rc9；独立、只用标准库 + 可选 Pillow）。修复媒体库里 rc7 / rc8 及更早版本留下的两类问题：
+
+  ① 快速缩略图被当成普通图片：播放器的 ``320 - 10x10\\0.jpg`` 、``1.jpg`` … 被配对工具改名成 ``<作品名>-image<K>.jpg`` 放进了作品目录。
+     本工具按图片**内容**识别（尺寸能整除 10、小图之间有拼接缝、最后一张之前格子都是满的），把它们恢复成
+     ``<作品目录>\\320 - 10x10\\0.jpg``、``1.jpg`` …。拼图超过 10 张时，旧工具是按文件名的字符串顺序编号的（0,1,10,11,…,2），
+     本工具按同样的顺序还原原来的编号，并核对“最后一张之前不应有空格”。没有 Pillow 就不识别图片（只做②）。
+  ② 目录名里重复了番号：``FC2-2213597 Fc2-Ppv 2213597 Weekend Limited …`` → ``FC2-2213597 Weekend Limited …``。
+     作品目录里以旧目录名开头的文件（影片、NFO、-poster / -fanart / -thumb / -image<K>、-cd<N>、字幕）一起改名；NFO 里的标题文字不动。
+
+安全：先预览、逐项勾选、确认后才改；全部是“改名 / 同盘移动”，不覆盖任何已存在的文件；每一步写入日志 CSV，可用“撤销”按日志还原。
+
+用法：双击 ``start_dirty_repair.cmd``；或  python ffcc_dirty_repair.py <媒体库目录>  （只预览）  [--apply 执行]  [--undo <日志.csv>]
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ffcc_sheet_detect import PillowMissing, SheetInfo, analyze_sheet, have_pillow, strip_leading_number  # noqa: E402
+
+OK = "可修复"
+_WORK_RE = re.compile(r"^FC2-([0-9]{5,8})(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
+_SHEET_NAME_RE = re.compile(r"^(?P<stem>.+)-image(?P<k>[0-9]+)(?P<ext>\.(?:jpg|jpeg|png|webp))$", re.IGNORECASE)
+MAX_SHEETS = 200
+
+
+@dataclass
+class Row:
+    kind: str                       # "sheet" 缩略图拼图 / "rename" 目录名重复番号
+    work_dir: str                   # 扫描时的作品目录
+    old: str                        # 源路径（拼图文件 / 作品目录）
+    new: str                        # 目标路径
+    status: str = OK
+    note: str = ""
+    selected: bool = field(default=False)
+    detail: str = ""                # 预览里显示的“旧 → 新”
+
+    @property
+    def movable(self) -> bool:
+        return self.status == OK
+
+
+def _work_dirs(library: str, max_depth: int = 3) -> list[str]:
+    found: list[str] = []
+
+    def walk(directory: str, depth: int) -> None:
+        try:
+            names = sorted(os.listdir(directory), key=str.casefold)
+        except OSError:
+            return
+        for name in names:
+            path = os.path.join(directory, name)
+            if not os.path.isdir(path) or os.path.islink(path):
+                continue
+            if _WORK_RE.match(name):
+                found.append(path)
+            elif depth < max_depth:
+                walk(path, depth + 1)
+
+    walk(library, 1)
+    return found
+
+
+def _sheet_rows(work_dir: str, names: list[str], warnings: list[str]) -> list[Row]:
+    candidates = []
+    for name in names:
+        match = _SHEET_NAME_RE.match(name)
+        if match and os.path.isfile(os.path.join(work_dir, name)):
+            candidates.append((int(match.group("k")), name, match.group("ext").lower()))
+    if not candidates:
+        return []
+    if not have_pillow():
+        warnings.append("没有 Pillow：无法识别快速缩略图，只处理目录名重复番号。请用 FFCC 安装目录自带的 Python 运行。")
+        return []
+    sheets: list[tuple[int, str, str, SheetInfo]] = []
+    for k, name, ext in sorted(candidates):
+        try:
+            info, _why = analyze_sheet(os.path.join(work_dir, name))
+        except PillowMissing:
+            return []
+        if info is not None:
+            sheets.append((k, name, ext, info))
+    if not sheets or len(sheets) > MAX_SHEETS:
+        return []
+    count = len(sheets)
+    extensions = {ext for _k, _n, ext, _i in sheets}
+    sizes = {(i.width, i.height) for _k, _n, _e, i in sheets}
+    ext = sorted(extensions)[0]
+    # 旧工具按 ``相对路径.casefold()`` 的字符串顺序给拼图编号 -image<K>：0,1,10,11,…,2,…；按同样的顺序还原原来的编号
+    originals = sorted((f"{index}{ext}" for index in range(count)), key=str.casefold)
+    restored = {name: originals[position] for position, (_k, name, _e, _i) in enumerate(sheets)}
+    problem = ""
+    if len(extensions) > 1 or len(sizes) > 1:
+        problem = "这些拼图的扩展名或尺寸不一致，不自动恢复"
+    else:
+        by_index = sorted(sheets, key=lambda item: int(os.path.splitext(restored[item[1]])[0]))
+        for _k, name, _e, info in by_index[:-1]:
+            if info.trailing_empty > 2 or info.empty_tiles > 10:
+                problem = "拼图的先后顺序对不上（前面的拼图里有大片空格），不自动恢复"
+                break
+    folder = sheets[0][3].folder_name
+    target_dir = os.path.join(work_dir, folder)
+    if not problem and os.path.lexists(target_dir):
+        problem = f"作品目录里已经有“{folder}”，不覆盖、不混合"
+    rows = []
+    for _k, name, _e, info in sheets:
+        target = os.path.join(target_dir, restored[name])
+        row = Row("sheet", work_dir, os.path.join(work_dir, name), target, detail=f"{name}  →  {folder}\\{restored[name]}")
+        if problem:
+            row.status, row.note = "不处理", problem
+        else:
+            row.note = f"拼图 {info.width}×{info.height}（缝比值 {info.seam_v:.0f}/{info.seam_h:.0f}）"
+        rows.append(row)
+    return rows
+
+
+def _rename_row(work_dir: str, names: list[str]) -> Row | None:
+    old_name = os.path.basename(work_dir)
+    match = _WORK_RE.match(old_name)
+    if not match:
+        return None
+    number = f"FC2-{match.group(1)}"
+    title = (match.group(2) or "").strip()
+    new_title = strip_leading_number(title, number).strip(" .")
+    if new_title == title:
+        return None
+    new_name = f"{number} {new_title}" if new_title else number
+    parent = os.path.dirname(work_dir)
+    new_path = os.path.join(parent, new_name)
+    files = [n for n in names if n.startswith(old_name) and (len(n) == len(old_name) or n[len(old_name)] in ".-")
+             and os.path.isfile(os.path.join(work_dir, n))]
+    row = Row("rename", work_dir, work_dir, new_path, detail=f"{old_name}  →  {new_name}")
+    if os.path.lexists(new_path):
+        row.status, row.note = "不处理", "改名后的目录已经存在，不合并、不覆盖"
+    else:
+        row.note = f"同时改名 {len(files)} 个文件"
+    return row
+
+
+def scan(library: str, progress=None) -> tuple[list[Row], list[str]]:
+    library = os.path.abspath(library)
+    if not os.path.isdir(library):
+        raise ValueError("媒体库目录不存在")
+    rows: list[Row] = []
+    warnings: list[str] = []
+    for index, work_dir in enumerate(_work_dirs(library), 1):
+        if progress and index % 50 == 0:
+            progress(index)
+        try:
+            names = sorted(os.listdir(work_dir), key=str.casefold)
+        except OSError:
+            continue
+        rows.extend(_sheet_rows(work_dir, names, warnings))
+        rename = _rename_row(work_dir, names)
+        if rename:
+            rows.append(rename)
+    for row in rows:
+        row.selected = row.movable
+    return rows, sorted(set(warnings))
+
+
+# ---- 执行 / 撤销 ------------------------------------------------------------------------------------------------------------------
+
+def _rename_no_overwrite(old: str, new: str) -> tuple[bool, str]:
+    if not os.path.lexists(old):
+        return False, "源已不存在"
+    if os.path.lexists(new):
+        return False, "目标已存在，未覆盖"
+    try:
+        os.rename(old, new)                # 同一个盘：原子；目标已存在时 Windows 会拒绝
+    except OSError as error:
+        return False, f"改名失败：{error}"
+    return True, "已完成"
+
+
+def execute(rows: list[Row], log_dir: str) -> dict:
+    """先处理拼图（目录还是旧名），再处理目录改名（先改里面的文件，最后改目录；中途失败就不改目录）。"""
+    os.makedirs(log_dir, exist_ok=True)
+    log_path = os.path.join(log_dir, time.strftime("dirty_repair_%Y%m%d_%H%M%S.csv"))
+    done = failed = 0
+    results: list[tuple[Row, bool, str]] = []
+    with open(log_path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["time", "op", "result", "note", "old", "new"])
+
+        def record(op: str, ok: bool, note: str, old: str, new: str) -> None:
+            writer.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), op, "ok" if ok else "failed", note, old, new])
+            handle.flush()
+
+        for row in (r for r in rows if r.kind == "sheet"):
+            target_dir = os.path.dirname(row.new)
+            if not os.path.lexists(target_dir) and os.path.isdir(os.path.dirname(target_dir)):
+                try:
+                    os.mkdir(target_dir)
+                    record("mkdir", True, "创建缩略图文件夹", "", target_dir)
+                except OSError as error:
+                    record("mkdir", False, str(error), "", target_dir)
+            ok, note = _rename_no_overwrite(row.old, row.new) if os.path.isdir(target_dir) else (False, "缩略图文件夹无法创建")
+            record("move", ok, note, row.old, row.new)
+            results.append((row, ok, note))
+        for row in (r for r in rows if r.kind == "rename"):
+            old_name, new_name = os.path.basename(row.old), os.path.basename(row.new)
+            ok, note = True, "已完成"
+            try:
+                names = sorted(os.listdir(row.old))
+            except OSError as error:
+                names, ok, note = [], False, f"无法读取目录：{error}"
+            for name in names:
+                if ok and name.startswith(old_name) and (len(name) == len(old_name) or name[len(old_name)] in ".-") \
+                        and os.path.isfile(os.path.join(row.old, name)):
+                    new_file = new_name + name[len(old_name):]
+                    file_ok, file_note = _rename_no_overwrite(os.path.join(row.old, name), os.path.join(row.old, new_file))
+                    record("rename_file", file_ok, file_note, os.path.join(row.old, name), os.path.join(row.old, new_file))
+                    if not file_ok:
+                        ok, note = False, f"文件 {name}：{file_note}；目录名未改"
+            if ok:
+                ok, note = _rename_no_overwrite(row.old, row.new)
+                record("rename_dir", ok, note, row.old, row.new)
+            results.append((row, ok, note))
+    for _row, ok, _note in results:
+        done += ok
+        failed += not ok
+    return {"done": done, "failed": failed, "log": log_path, "results": results}
+
+
+def undo(log_path: str) -> dict:
+    """按日志倒序还原（只还原 ``ok`` 的步骤；原位置已被占用或新位置不在了就跳过并说明）。"""
+    with open(log_path, newline="", encoding="utf-8-sig") as handle:
+        steps = [r for r in csv.DictReader(handle) if r["result"] == "ok"]
+    restored, skipped = 0, []
+    for step in reversed(steps):
+        op, old, new = step["op"], step["old"], step["new"]
+        if op == "mkdir":
+            try:
+                os.rmdir(new)                           # 只删空目录
+            except OSError:
+                pass
+            continue
+        ok, note = _rename_no_overwrite(new, old)
+        if ok:
+            restored += 1
+        else:
+            skipped.append((new, note))
+    return {"restored": restored, "skipped": skipped}
+
+
+# ---- 图形界面 ---------------------------------------------------------------------------------------------------------------------
+
+SETTINGS = Path(__file__).with_name("dirty_repair_settings.json")
+KIND_LABEL = {"sheet": "缩略图拼图", "rename": "目录重名"}
+
+
+def run_gui() -> None:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    try:
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        settings = {}
+    root = tk.Tk()
+    root.title("FFCC 脏数据修复工具")
+    root.geometry("1180x640")
+    root.minsize(760, 380)
+    library_var = tk.StringVar(value=settings.get("library", ""))
+    status_var = tk.StringVar(value="选好媒体库目录，点“扫描”。")
+    rows: list[Row] = []
+    by_item: dict[str, Row] = {}
+
+    top = ttk.Frame(root, padding=8)
+    top.pack(fill="x")
+    top.columnconfigure(1, weight=1)
+    ttk.Label(top, text="媒体库目录：").grid(row=0, column=0, sticky="w")
+    ttk.Entry(top, textvariable=library_var).grid(row=0, column=1, sticky="ew", padx=4, pady=2)
+
+    def browse() -> None:
+        chosen = filedialog.askdirectory(initialdir=library_var.get() or None, mustexist=True)
+        if chosen:
+            library_var.set(os.path.normpath(chosen))
+
+    ttk.Button(top, text="浏览…", command=browse).grid(row=0, column=2)
+    bar = ttk.Frame(root, padding=(8, 0))
+    bar.pack(fill="x")
+    scan_button = ttk.Button(bar, text="① 扫描")
+    scan_button.pack(side="left")
+    ttk.Button(bar, text="全选可修复", command=lambda: set_all(True)).pack(side="left", padx=(12, 0))
+    ttk.Button(bar, text="全不选", command=lambda: set_all(False)).pack(side="left", padx=4)
+    fix_button = ttk.Button(bar, text="② 修复选中的")
+    fix_button.pack(side="left", padx=(12, 0))
+    undo_button = ttk.Button(bar, text="撤销一次修复…")
+    undo_button.pack(side="left", padx=(24, 0))
+
+    holder = ttk.Frame(root, padding=8)
+    holder.pack(fill="both", expand=True)
+    holder.columnconfigure(0, weight=1)
+    holder.rowconfigure(0, weight=1)
+    columns = ("sel", "kind", "status", "work", "change", "note")
+    table = ttk.Treeview(holder, columns=columns, show="headings", selectmode="browse")
+    for key, title, width in (("sel", "选", 40), ("kind", "类型", 90), ("status", "状态", 80), ("work", "作品目录", 260),
+                              ("change", "修改（旧 → 新）", 420), ("note", "说明", 260)):
+        table.heading(key, text=title)
+        table.column(key, width=width, minwidth=40, stretch=key in ("work", "change", "note"),
+                     anchor="center" if key in ("sel", "kind", "status") else "w")
+    yscroll = ttk.Scrollbar(holder, orient="vertical", command=table.yview)
+    xscroll = ttk.Scrollbar(holder, orient="horizontal", command=table.xview)
+    table.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
+    table.grid(row=0, column=0, sticky="nsew")
+    yscroll.grid(row=0, column=1, sticky="ns")
+    xscroll.grid(row=1, column=0, sticky="ew")
+    table.tag_configure("bad", foreground="#8a8a8a")
+    table.tag_configure("done", foreground="#2e7d32")
+    table.tag_configure("failed", foreground="#c62828")
+    ttk.Label(root, textvariable=status_var, anchor="w", padding=(8, 2)).pack(fill="x")
+
+    def refresh_row(item: str) -> None:
+        row = by_item[item]
+        table.item(item, values=("☑" if row.selected else ("☐" if row.movable else "—"), KIND_LABEL[row.kind], row.status,
+                                 os.path.basename(row.work_dir), row.detail, row.note))
+
+    def update_status(extra: str = "") -> None:
+        movable = [r for r in rows if r.movable]
+        chosen = [r for r in movable if r.selected]
+        status_var.set(f"共 {len(rows)} 项：可修复 {len(movable)}，已勾选 {len(chosen)}。{extra}")
+
+    def set_all(value: bool) -> None:
+        for item, row in by_item.items():
+            if row.movable:
+                row.selected = value
+                refresh_row(item)
+        update_status()
+
+    def toggle(_event=None, item=None) -> None:
+        item = item or table.focus()
+        row = by_item.get(item)
+        if row and row.movable:
+            row.selected = not row.selected
+            refresh_row(item)
+            update_status()
+
+    def on_click(event) -> None:
+        if table.identify_region(event.x, event.y) == "cell" and table.identify_column(event.x) == "#1":
+            toggle(item=table.identify_row(event.y))
+
+    table.bind("<Button-1>", on_click)
+    table.bind("<space>", toggle)
+
+    def fill(new_rows: list[Row]) -> None:
+        nonlocal rows
+        rows = new_rows
+        table.delete(*table.get_children())
+        by_item.clear()
+        for row in rows:
+            item = table.insert("", "end", tags=() if row.movable else ("bad",))
+            by_item[item] = row
+            refresh_row(item)
+
+    def do_scan() -> None:
+        try:
+            SETTINGS.write_text(json.dumps({"library": library_var.get()}, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        status_var.set("扫描中…（识别图片内容需要一点时间）")
+        root.update_idletasks()
+        try:
+            found, warnings = scan(library_var.get().strip(),
+                                   progress=lambda n: (status_var.set(f"扫描中…已看 {n} 个作品目录"), root.update_idletasks()))
+        except ValueError as error:
+            messagebox.showerror("无法扫描", str(error))
+            return
+        fill(found)
+        update_status("  " + "；".join(warnings) if warnings else ("  没有发现需要修复的内容。" if not found else ""))
+
+    def do_fix() -> None:
+        chosen = [r for r in rows if r.movable and r.selected]
+        if not chosen:
+            messagebox.showinfo("没有可修复的项", "没有勾选任何可修复的项。")
+            return
+        if not messagebox.askyesno("确认修复", f"将处理 {len(chosen)} 项（改名 / 同盘移动，不覆盖，写日志，可撤销）。\n建议先关闭正在使用媒体库的播放器。\n\n确认开始？"):
+            return
+        outcome = execute(chosen, str(Path(__file__).with_name("logs")))
+        done = {id(row): (ok, note) for row, ok, note in outcome["results"]}
+        for item, row in by_item.items():
+            if id(row) in done:
+                ok, note = done[id(row)]
+                row.selected = False
+                row.status, row.note = ("已修复", note) if ok else ("失败", note)
+                table.item(item, tags=("done",) if ok else ("failed",))
+                refresh_row(item)
+        status_var.set(f"完成：成功 {outcome['done']}，失败 {outcome['failed']}；日志：{outcome['log']}")
+        messagebox.showinfo("完成", f"成功 {outcome['done']} 项，失败 {outcome['failed']} 项。\n\n日志：{outcome['log']}\n（要还原：“撤销一次修复…”，选这份日志。）")
+
+    def do_undo() -> None:
+        chosen = filedialog.askopenfilename(initialdir=str(Path(__file__).with_name("logs")), filetypes=[("修复日志", "*.csv")])
+        if not chosen:
+            return
+        if not messagebox.askyesno("确认撤销", "按这份日志把改过的名字 / 移动过的文件还原。\n只还原日志里成功的步骤，位置被占用的会跳过。\n\n确认？"):
+            return
+        outcome = undo(chosen)
+        text = f"已还原 {outcome['restored']} 步。"
+        if outcome["skipped"]:
+            text += f"\n跳过 {len(outcome['skipped'])} 步（例如 {outcome['skipped'][0][1]}）。"
+        messagebox.showinfo("撤销完成", text + "\n请重新扫描。")
+
+    scan_button.configure(command=do_scan)
+    fix_button.configure(command=do_fix)
+    undo_button.configure(command=do_undo)
+    root.mainloop()
+
+
+def _cli(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    if len(argv) == 2 and argv[0] == "--undo":
+        outcome = undo(argv[1])
+        print(f"已还原 {outcome['restored']} 步；跳过 {len(outcome['skipped'])} 步")
+        for path, note in outcome["skipped"]:
+            print("  跳过", path, note)
+        return 0
+    apply = "--apply" in argv
+    rest = [a for a in argv if a != "--apply"]
+    if len(rest) != 1:
+        print("用法：python ffcc_dirty_repair.py <媒体库目录> [--apply]   |   python ffcc_dirty_repair.py --undo <日志.csv>   （无参数 = 图形界面）")
+        return 2
+    rows, warnings = scan(rest[0])
+    for warning in warnings:
+        print("提示：", warning)
+    for row in rows:
+        print(row.status, "|", KIND_LABEL[row.kind], "|", row.detail, "|", row.note)
+    print(f"共 {len(rows)} 项，可修复 {sum(r.movable for r in rows)} 项")
+    if apply:
+        outcome = execute([r for r in rows if r.movable], str(Path(__file__).with_name("logs")))
+        print(f"成功 {outcome['done']}，失败 {outcome['failed']}；日志 {outcome['log']}")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        sys.exit(_cli(sys.argv[1:]))
+    run_gui()

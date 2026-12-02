@@ -24,13 +24,21 @@ from fc2_organizer_app.companions import COMPETING_VIDEO_EXTENSIONS, CompanionPl
 from fc2_organizer_app.multipart import number_of
 from fc2_organizer.orchestration.recognition import fc2_recognition_text
 
-__all__ = ["IMAGE_EXTENSIONS", "MAX_IMAGES_PER_WORK", "find_images", "plan_images", "image_target_name"]
+__all__ = ["IMAGE_EXTENSIONS", "MAX_IMAGES_PER_WORK", "find_images", "plan_images", "image_target_name",
+           "is_thumbnail_sheet_name"]
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 MAX_IMAGES_PER_WORK = 40                # 一个作品目录里最多搬运这么多张（再多就不是封面 / 截图了，不移动）
 _ROLES = (("poster", ("poster", "cover", "folder", "封面", "海报")),
           ("fanart", ("fanart", "backdrop", "background", "背景")),
           ("thumb", ("thumb", "thumbnail", "缩略")))
+
+
+def is_thumbnail_sheet_name(name: str) -> bool:
+    """rc9（Owner 2026-12-02）：播放器的“快速缩略图”拼图（Jellyfin 的 ``320 - 10x10\\0.jpg``、``1.jpg`` …）：文件名只有 1–3 位数字。
+    它们不是封面 / 截图，不能改名成 ``-image<K>`` 混进作品图片里（rc7 / rc8 的图片配对工具曾这样处理过，见修复工具）。"""
+    stem = os.path.splitext(name)[0]
+    return 1 <= len(stem) <= 3 and stem.isascii() and stem.isdigit()
 
 
 def _numbers_in(name: str) -> list[str]:
@@ -75,6 +83,8 @@ def find_images(video_path: str, number: str, source_root: str | None, cache: di
                           os.path.normcase(os.path.abspath(source_root))))
     found = []
     for name, numbers in images:
+        if is_thumbnail_sheet_name(name):
+            continue                       # rc9：``0.jpg`` / ``1.jpg`` 是快速缩略图拼图，不是封面 / 截图，原地保留
         if numbers:
             if numbers == [number]:
                 found.append(os.path.join(directory, name))

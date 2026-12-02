@@ -34,7 +34,8 @@ def test_images_in_the_works_own_folder_are_moved_and_renamed(tmp_path):
     film = success_film("a", "FC2-PPV-4565638 title/FC2PPV 4565638.mp4", "FC2-4565638")
     lab = Lab(tmp_path, [film])
     folder = "FC2-PPV-4565638 title"
-    for name, data in (("cover.jpg", b"c"), ("1.jpg", b"1"), ("2.PNG", b"2"), ("fanart.webp", b"f")):
+    # rc9：``1.jpg`` / ``2.PNG`` 这类纯数字名是播放器的快速缩略图，不再当截图搬（见 tests/app_rc9）；这里用别的名字
+    for name, data in (("cover.jpg", b"c"), ("shot1.jpg", b"1"), ("shot2.PNG", b"2"), ("fanart.webp", b"f")):
         lab.write(f"{folder}/{name}", JPEG + data)
     preview, run = _run(lab)
     assert "图片 cover.jpg → FC2-4565638-poster.jpg" in preview[0].subtitles          # 预览就能看到图片会被改成什么名字

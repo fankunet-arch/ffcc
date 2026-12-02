@@ -235,6 +235,82 @@ def test_cross_drive_rename_failure_keeps_a_copied_image_and_other_errors_fail_c
     assert ok and "手动删除" in note and (work / "x-poster.jpg").read_bytes() == b"img"
 
 
+# ---- rc9：快速缩略图（320 - 10x10\0.jpg …）不当普通图片 ---------------------------------------------------------------------------------
+
+def _sheet(path, shade=0):
+    PIL = pytest.importorskip("PIL")
+    from PIL import Image
+    image = Image.new("RGB", (1000, 560), (0, 0, 0))
+    for tile in range(100):
+        row, col = divmod(tile, 10)
+        image.paste((40 + (tile * 7 + shade) % 200, 60 + (tile * 11) % 190, 90), (col * 100, row * 56, col * 100 + 100, row * 56 + 56))
+    image.save(path, "JPEG", quality=95)
+
+
+def test_sheets_move_into_the_same_named_folder_unrenamed_and_do_not_use_image_numbers(tmp_path):
+    old, lib = make(tmp_path)
+    folder = work(lib, "FC2-4565638 标题")
+    source = old / "FC2-PPV-4565638 标题"
+    (source / "100 - 10x10").mkdir(parents=True)
+    for index in range(3):
+        _sheet(source / "100 - 10x10" / f"{index}.jpg", index)
+    (source / "cover.jpg").write_bytes(JPEG)
+    entries = by_name(ip.scan(str(old), str(lib)))
+    sheets = [e for e in entries.values() if e.kind == "sheet"]
+    assert len(sheets) == 3 and all(e.movable and e.basis == "目录名" for e in sheets)
+    assert sorted(os.path.relpath(e.target, folder) for e in sheets) == [f"100 - 10x10\\{i}.jpg" for i in range(3)]
+    assert os.path.basename(entries["FC2-PPV-4565638 标题/cover.jpg"].target) == "FC2-4565638 标题-poster.jpg"
+    outcome = ip.execute([e for e in entries.values() if e.movable], str(tmp_path / "logs"), remove_empty_dirs=True, source_root=str(old))
+    assert outcome["failed"] == 0
+    assert sorted(os.listdir(folder / "100 - 10x10")) == ["0.jpg", "1.jpg", "2.jpg"]
+    assert not (source / "100 - 10x10").exists()                           # 搬空的拼图文件夹随“删空目录”一起清掉
+    assert not any("-image" in n for n in os.listdir(folder))
+
+
+def test_existing_or_multiple_sheet_folders_block_the_group(tmp_path):
+    old, lib = make(tmp_path)
+    folder = work(lib, "FC2-4565638 标题")
+    (old / "FC2-PPV-4565638 a" / "100 - 10x10").mkdir(parents=True)
+    _sheet(old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg")
+    (folder / "100 - 10x10").mkdir()
+    assert {e.status for e in ip.scan(str(old), str(lib))} == {"缩略图冲突"}
+    (folder / "100 - 10x10").rmdir()
+    (old / "FC2-PPV-4565638 b" / "100 - 10x10").mkdir(parents=True)
+    _sheet(old / "FC2-PPV-4565638 b" / "100 - 10x10" / "0.jpg")
+    assert {e.status for e in ip.scan(str(old), str(lib))} == {"缩略图冲突"}
+
+
+def test_loose_numbered_images_are_judged_by_content(tmp_path, monkeypatch):
+    old, lib = make(tmp_path)
+    work(lib, "FC2-4565638 标题")
+    folder = old / "FC2-PPV-4565638 x"
+    folder.mkdir()
+    _sheet(folder / "0.jpg")                       # 散放的拼图：不动
+    (folder / "3.jpg").write_bytes(JPEG)           # 内容不是拼图的 3.jpg：照旧当普通图片
+    (folder / "100 - 10x10").mkdir()
+    (folder / "100 - 10x10" / "readme.jpg").write_bytes(JPEG)          # 拼图文件夹里的非数字文件：不动
+    entries = by_name(ip.scan(str(old), str(lib)))
+    assert entries["FC2-PPV-4565638 x/0.jpg"].status == "缩略图" and not entries["FC2-PPV-4565638 x/0.jpg"].movable
+    assert entries["FC2-PPV-4565638 x/3.jpg"].movable
+    assert entries["FC2-PPV-4565638 x/100 - 10x10/readme.jpg"].status == "缩略图"
+    monkeypatch.setattr(ip, "have_pillow", lambda: False)             # 没有 Pillow：看不了内容，数字名一律不动
+    entries = by_name(ip.scan(str(old), str(lib)))
+    assert entries["FC2-PPV-4565638 x/3.jpg"].status == "缩略图" and "Pillow" in entries["FC2-PPV-4565638 x/3.jpg"].note
+
+
+def test_sheet_never_overwrites(tmp_path):
+    old, lib = make(tmp_path)
+    folder = work(lib, "FC2-4565638 标题")
+    (old / "FC2-PPV-4565638 a" / "100 - 10x10").mkdir(parents=True)
+    _sheet(old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg")
+    entries = ip.scan(str(old), str(lib))
+    (folder / "100 - 10x10").mkdir()
+    (folder / "100 - 10x10" / "0.jpg").write_bytes(b"appeared after the scan")
+    outcome = ip.execute(entries, str(tmp_path / "logs"))
+    assert outcome["failed"] == 1 and (folder / "100 - 10x10" / "0.jpg").read_bytes() == b"appeared after the scan"
+    assert (old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg").exists()
+
+
 def test_links_are_not_entered_and_a_bad_digest_does_not_abort_the_run(tmp_path, monkeypatch):
     lib = tmp_path / "lib"; (lib / "FC2-1234567 t").mkdir(parents=True)
     old = tmp_path / "old"; old.mkdir()

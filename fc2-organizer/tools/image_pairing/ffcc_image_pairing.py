@@ -29,6 +29,10 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ffcc_sheet_detect import (PillowMissing, analyze_sheet, have_pillow, is_sheet_file_name,  # noqa: E402
+                               is_trickplay_dir_name)
+
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 VIDEO_EXTENSIONS = frozenset({".mp4", ".mkv", ".avi", ".wmv", ".mov", ".m4v", ".ts", ".flv", ".mpg", ".mpeg", ".rmvb", ".webm", ".iso"})
 MAX_IMAGES_PER_WORK = 40
@@ -167,6 +171,7 @@ class Entry:
     status: str = OK
     note: str = ""
     selected: bool = field(default=False)
+    kind: str = "image"              # "image" 普通图片；"sheet" 快速缩略图拼图（rc9：原样搬进作品目录里的同名文件夹，不改名）
 
     @property
     def movable(self) -> bool:
@@ -241,6 +246,44 @@ def _number_of_image(path: str, source: str, use_folder_names: bool) -> tuple[st
     return "", "", "文件名和老目录名里都没有番号（或散放在根目录）"
 
 
+def _thumbnail_note(path: str, name: str, parent_name: str) -> str:
+    """rc9：不当普通图片处理的“快速缩略图”。返回说明（空 = 是普通图片，照常配对）。
+    * ``320 - 10x10`` 文件夹里不是纯数字名的文件：不知道是什么，不动；
+    * 文件名是 1–3 位数字（``0.jpg``）但不在 ``<宽> - <列>x<行>`` 文件夹里：有 Pillow 就看内容——是拼图就不动，不是才按普通图片；没有 Pillow 一律不动。"""
+    if is_trickplay_dir_name(parent_name):
+        return "" if is_sheet_file_name(name) else "缩略图文件夹里的其它文件，不移动"
+    if not is_sheet_file_name(name):
+        return ""
+    if not have_pillow():
+        return "文件名像快速缩略图（0.jpg、1.jpg …），没有 Pillow 无法确认，不移动"
+    try:
+        info, _why = analyze_sheet(path)
+    except PillowMissing:
+        return "文件名像快速缩略图，无法确认，不移动"
+    return "快速缩略图拼图（不在“320 - 10x10”文件夹里），不移动" if info else ""
+
+
+def _plan_sheets(entries: list[Entry]) -> None:
+    """快速缩略图拼图：目标 = ``<作品目录>\\<原文件夹名>\\<原文件名>``（原样，不改名）。一个作品只接受一个来源文件夹；目标文件夹已存在就不动（不混进别的拼图）。"""
+    groups: dict[str, list[Entry]] = {}
+    for entry in entries:
+        if entry.kind == "sheet" and entry.work_dir:
+            groups.setdefault(entry.work_dir, []).append(entry)
+    for work_dir, group in groups.items():
+        source_dirs = {_norm(os.path.dirname(e.image)) for e in group}
+        folder = os.path.basename(os.path.dirname(group[0].image))
+        problem = ""
+        if len(source_dirs) > 1:
+            problem = f"同一作品有 {len(source_dirs)} 个缩略图文件夹，不自动移动"
+        elif os.path.lexists(os.path.join(work_dir, folder)):
+            problem = f"作品目录里已经有“{folder}”，不覆盖、不混合"
+        for entry in group:
+            if problem:
+                entry.status, entry.note = "缩略图冲突", problem
+            else:
+                entry.target = os.path.join(work_dir, folder, os.path.basename(entry.image))
+
+
 def scan(source: str, library: str, use_folder_names: bool = True, progress=None) -> list[Entry]:
     source, library = os.path.abspath(source), os.path.abspath(library)
     if not os.path.isdir(source):
@@ -265,6 +308,14 @@ def scan(source: str, library: str, use_folder_names: bool = True, progress=None
                 continue
             path = os.path.join(root, name)
             entry = Entry(image=path, relative=os.path.relpath(path, source))
+            parent_name = os.path.basename(root)
+            skip_note = _thumbnail_note(path, name, parent_name)
+            if skip_note:
+                entry.status, entry.note = "缩略图", skip_note
+                entries.append(entry)
+                continue
+            if is_trickplay_dir_name(parent_name) and is_sheet_file_name(name):
+                entry.kind = "sheet"
             number, basis, why = _number_of_image(path, source, use_folder_names)
             if not number:
                 entry.status, entry.note = "无法判断", why
@@ -278,10 +329,11 @@ def scan(source: str, library: str, use_folder_names: bool = True, progress=None
                 else:
                     entry.work_dir = dirs_for[0]
             entries.append(entry)
+    _plan_sheets(entries)
     # 目标名：按作品目录分组，按相对路径顺序，避开作品目录里已有的文件
     grouped: dict[str, list[Entry]] = {}
     for entry in entries:
-        if entry.work_dir:
+        if entry.work_dir and entry.kind == "image":
             grouped.setdefault(entry.work_dir, []).append(entry)
     for work_dir, group in grouped.items():
         if len(group) > MAX_IMAGES_PER_WORK:
@@ -318,13 +370,19 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def move_one(source: str, target: str) -> tuple[bool, str]:
-    """不覆盖地移动一张图片。返回 (成功, 说明)；失败时源文件保持原样。"""
+def move_one(source: str, target: str, make_dir: bool = False) -> tuple[bool, str]:
+    """不覆盖地移动一张图片。返回 (成功, 说明)；失败时源文件保持原样。``make_dir``：目标所在的文件夹不存在时建一层（快速缩略图用）。"""
     if not os.path.isfile(source):
         return False, "源图片已不存在"
     if os.path.lexists(target):
         return False, "目标已存在，未覆盖"
-    if not os.path.isdir(os.path.dirname(target)):
+    target_dir = os.path.dirname(target)
+    if make_dir and not os.path.lexists(target_dir) and os.path.isdir(os.path.dirname(target_dir)):
+        try:
+            os.mkdir(target_dir)
+        except OSError as error:
+            return False, f"无法创建缩略图文件夹，源保留：{error}"
+    if not os.path.isdir(target_dir):
         return False, "作品目录已不存在"
     try:
         os.rename(source, target)                     # 同一个盘：原子；目标已存在时 Windows 会拒绝
@@ -369,7 +427,7 @@ def execute(entries: list[Entry], log_dir: str, remove_empty_dirs: bool = False,
         writer = csv.writer(handle)
         writer.writerow(["time", "result", "note", "source", "target", "sha256"])
         for entry in entries:
-            ok, note = move_one(entry.image, entry.target)
+            ok, note = move_one(entry.image, entry.target, make_dir=entry.kind == "sheet")
             try:
                 digest = _sha256(entry.target) if ok else ""
             except OSError:
@@ -472,7 +530,8 @@ def run_gui() -> None:
         status = entry.status
         table.item(item, values=("☑" if entry.selected else ("☐" if entry.movable else "—"), status, entry.relative, entry.number,
                                  entry.basis, os.path.basename(entry.work_dir),
-                                 os.path.basename(entry.target) if entry.target else entry.note))
+                                 (os.path.relpath(entry.target, entry.work_dir) if entry.kind == "sheet"
+                                  else os.path.basename(entry.target)) if entry.target else entry.note))
 
     def update_status() -> None:
         movable = [e for e in entries if e.movable]

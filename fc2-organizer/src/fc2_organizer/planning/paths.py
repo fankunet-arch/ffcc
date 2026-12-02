@@ -18,6 +18,7 @@ from fc2_organizer.planning.errors import UnsafeTargetComponentError
 
 __all__ = [
     "display_base",
+    "strip_leading_number",
     "validate_path_component",
     "basenames_collide",
     "is_contained_within",
@@ -91,12 +92,51 @@ def _utf16_len(text: str) -> int:
     return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
+_NUMBER_OPENERS = "([（【「『［"
+_NUMBER_CLOSERS = ")]）】」』］"
+_NUMBER_SEPARATORS = "-_:：|｜/／,，、.。·・"
+
+
+def _skip_separators(text: str, index: int, chars: str) -> int:
+    while index < len(text) and (text[index] in chars or text[index].isspace()):
+        index += 1
+    return index
+
+
+def strip_leading_number(title: str, canonical_number: str) -> str:
+    """rc9: drop a *leading* repetition of the work's own number from a title.
+
+    Sources often start the title with the number again (``Fc2-Ppv 2213597 Weekend Limited ...``), which made the
+    directory ``FC2-2213597 Fc2-Ppv 2213597 Weekend Limited ...``. Only a prefix that is ``FC2`` (any case), optional
+    ``PPV``, and exactly this number's digits as a whole token (optionally wrapped in one bracket pair, followed by
+    separators) is removed; anything else -- another number, a number later in the title -- is left alone. Pure."""
+    digits = canonical_number.rsplit("-", 1)[-1]
+    if not digits.isdigit():
+        return title
+    size = len(title)
+    index = 1 if size and title[0] in _NUMBER_OPENERS else 0
+    if title[index:index + 3].upper() != "FC2":
+        return title
+    index = _skip_separators(title, index + 3, "-_")
+    if title[index:index + 3].upper() == "PPV":
+        index = _skip_separators(title, index + 3, "-_")
+    if title[index:index + len(digits)] != digits:
+        return title
+    index += len(digits)
+    if index < size and (title[index].isdigit() or (title[index].isascii() and title[index].isalpha())):
+        return title                                    # a longer number / a letter glued to it: not this number
+    if index < size and title[index] in _NUMBER_CLOSERS:
+        index += 1
+    return title[_skip_separators(title, index, _NUMBER_SEPARATORS):]
+
+
 def display_base(canonical_number: str, title: str | None, max_title_chars: int) -> str:
     """rc6: the ``<number> <title>`` base name used for the directory / media / NFO names when the policy opts in.
 
     Pure. The title is made Windows-safe (illegal characters and controls become spaces, whitespace collapsed, no
-    trailing space / dot) and cut to ``max_title_chars`` UTF-16 code units (never inside a surrogate pair), ending in
-    an ellipsis when it was cut. An empty title (or one that is empty after cleaning) gives the bare number."""
+    trailing space / dot), a leading repetition of the number itself is removed (rc9, ``strip_leading_number``) and it
+    is cut to ``max_title_chars`` UTF-16 code units (never inside a surrogate pair), ending in an ellipsis when it was
+    cut. An empty title (or one that is empty after cleaning) gives the bare number."""
     if type(title) is not str:
         return canonical_number
     # Also: C1 controls, format characters (bidi overrides such as U+202E, zero-width), line / paragraph separators and
@@ -106,6 +146,7 @@ def display_base(canonical_number: str, title: str | None, max_title_chars: int)
         for ch in title
     )
     cleaned = " ".join(cleaned.split()).strip(" .")
+    cleaned = strip_leading_number(cleaned, canonical_number).strip(" .")
     if not cleaned:
         return canonical_number
     if _utf16_len(cleaned) > max_title_chars:
