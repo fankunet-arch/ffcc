@@ -52,6 +52,9 @@ ALLOWED = (
     r"tests/app_rc6/.+", r"docs/review/RC6_.+", r"docs/acceptance/evidence/RC6_EVIDENCE/.+",
     *RC6_CORE_FILES,
     r"tests/app_rc7/.+", r"docs/review/RC7_.+", r"docs/acceptance/evidence/RC7_EVIDENCE/.+", *RC7_CORE_FILES,
+    # rc8（Owner 2026-12-02 第三批真实文件：fc3372316、无后缀 + -2、_sp）：应用层测试、rc8 报告与证据；识别文件仍是 rc7 授权的同一个；
+    # 以及与发布物无关的独立小工具 tools/image_pairing（老图片配对）
+    r"tests/app_rc8/.+", r"docs/review/RC8_.+", r"docs/acceptance/evidence/RC8_EVIDENCE/.+", r"tools/image_pairing/.+",
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
@@ -62,8 +65,8 @@ ZERO_DIFF = (
     r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|RC8_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/|RC8_EVIDENCE/).+",
 )
 
 
@@ -104,7 +107,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7|app_rc8)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -226,3 +229,20 @@ def test_r3d_06_an_authorised_commit_is_valid_only_for_its_own_file():
     assert unauthorised_commits("tests/amane_adapter/test_amane_missing_core.py", {"3dc3c11"}) == {"3dc3c11"}
     assert unauthorised_commits("tests/unit/execution/test_execution_seal.py", {"90f7392"}) == {"90f7392"}
     assert unauthorised_commits("tests/amane_compat/test_amane_compat_scope_gate.py", {"21a088a"}) == {"21a088a"}
+
+
+def test_rc8_adds_no_new_core_file_and_the_grammar_stays_frozen():
+    """rc8 红孪生：识别仍只改 rc7 授权的 orchestration/recognition.py（新增 fc3372316 的折叠）；Phase 1 语法与其它核心文件仍零 diff。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("src/fc2_organizer/orchestration/recognition.py", "tests/app_rc8/test_rc8_names.py",
+                 "docs/review/RC8_LIVE_PRODUCTION_TEST_REPORT.md", "docs/acceptance/evidence/RC8_EVIDENCE/x.json",
+                 "tools/image_pairing/ffcc_image_pairing.py"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_organizer/orchestration/preview.py",
+                 "src/fc2_organizer/discovery/scanner.py", "src/fc2_organizer/execution/transfer.py"):
+        assert zero(name) and not allowed(name), name

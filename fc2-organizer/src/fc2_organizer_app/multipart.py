@@ -105,6 +105,40 @@ def _identical_pairs(paths: list[str]) -> list[tuple[str, str]] | None:
     return pairs
 
 
+def _mixed_reason(paths: list[str], infos: list) -> tuple[str | None, list[str], bool]:
+    """rc8（Owner 2026-12-02 的真实文件）：同号文件里**有的**带分段后缀、有的没有。
+
+    * 恰好一个没有后缀，其余是 2、3 … N 且写法一致（``X.mp4`` + ``X-2.mp4``、``X.mp4`` + ``X_2.mp4``）：没有后缀的是第 1 段，
+      按完整分段组整理为 ``-cd1`` … ``-cdN``；
+    * 其它混合（``X_1`` / ``X_2`` / ``X_sp1`` / ``X_sp2``、完整版与分段并存 …）：不能确定哪个是哪段，按 rc6 的“同号不同文件”规则编号为
+      ``-1`` … ``-N``（有数字分段后缀的按序号在前，其余按文件名顺序）。
+    两种情况下都要求没有逐字节相同的文件（重复下载）；括号序号（``(1)``）、多个番号、分段序号重复、写法混用、超过上限仍然阻塞。"""
+    if len(paths) > MAX_PARTS:
+        return (f"文件超过 {MAX_PARTS} 个", [], False)
+    if any(i is not None and (i[0].startswith("(") or i[1] == 0) for i in infos):
+        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)
+    styled = [(i, p) for i, p in zip(infos, paths) if i is not None]
+    if len({i[0] for i, _p in styled}) > 1:
+        return ("分段后缀的写法不一致", [], False)
+    if len({i[1] for i, _p in styled}) != len(styled):
+        return ("分段序号重复", [], False)
+    pairs = _identical_pairs(paths)
+    if pairs is None:
+        return ("其中有文件无法读取，无法确认内容是否相同", [], False)
+    if pairs:
+        a, b = pairs[0]
+        return (f"其中 {os.path.basename(a)} 与 {os.path.basename(b)} 逐字节相同（重复下载），只需保留一个", [], False)
+    numbered = [p for _i, p in sorted(styled, key=lambda t: t[0][1])]
+    unsuffixed = sorted((p for i, p in zip(infos, paths) if i is None), key=lambda p: (os.path.basename(p).casefold(), os.path.normcase(p)))
+    one_unsuffixed = len(unsuffixed) == 1
+    consecutive = sorted(i[1] for i, _p in styled) == list(range(2, len(styled) + 2))
+    same_place = (len({os.path.normcase(os.path.dirname(p)) for p in paths}) == 1
+                  and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
+    if one_unsuffixed and consecutive and same_place:
+        return None, unsuffixed + numbered, False
+    return None, numbered + unsuffixed, True
+
+
 def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
     """完整分段组返回 ``(None, 按序号排列的路径, 是否为“无后缀、内容不同”的编号组)``；否则返回 ``(原因, [], False)``。"""
     if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
@@ -125,7 +159,7 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
         ordered = sorted(paths, key=lambda p: (os.path.basename(p).casefold(), os.path.normcase(p)))
         return None, ordered, True
     if plain:
-        return (f"其中 {plain} 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）", [], False)
+        return _mixed_reason(paths, infos)
     if any(style.startswith("(") for style, _k in infos):
         return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)   # R5-06
     if len({style for style, _k in infos}) > 1:
@@ -163,7 +197,8 @@ def analyse(items) -> MultipartAnalysis:
         paths = [m.source_path for m in members]
         reason, ordered, plain = _reason(paths)
         if reason is None:
-            style = "" if plain else segment_info(os.path.basename(ordered[0]))[0]
+            infos = [segment_info(os.path.basename(p)) for p in ordered]
+            style = "" if plain else next(i[0] for i in infos if i is not None)       # rc8：第 1 段可以是没有后缀的那个文件
             sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain)
             hidden.update(os.path.normcase(p) for p in ordered[1:])
             continue

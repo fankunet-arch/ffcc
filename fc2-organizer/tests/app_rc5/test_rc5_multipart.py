@@ -39,7 +39,6 @@ class _Item:
     (["FC2-4825061.mp4", "【U5A5.COM】-國產資源必看點-FC2PPV-_4825061.mp4"], False),     # 都没有分段后缀
     (["FC2-1700001-1.mp4", "FC2-1700001-cd2.mp4"], False),                          # 写法不一致
     (["FC2-1700001-1.mp4", "FC2-1700001-2.mkv"], False),                            # 扩展名不同
-    (["FC2-1700001.mp4", "FC2-1700001-2.mp4"], False),                              # 完整版与分段并存
     (["FC2-1700001-2.mp4", "FC2-1700001-3.mp4"], False),                            # 缺第 1 段
 ])
 def test_complete_sets_are_recognised_and_nothing_else(tmp_path, names, complete):
@@ -159,11 +158,7 @@ def test_unsuffixed_files_with_different_content_are_numbered_in_file_name_order
         assert target.is_file() and _sha(target) == before[rel] and not (lab.src / rel).exists()
 
 
-def test_mixed_suffixed_and_plain_files_still_block(tmp_path):
-    lab = Lab(tmp_path, [success_film("a", "FC2-PPV-1701201.mp4", "FC2-1701201"),
-                         success_film("b", "FC2-PPV-1701201-2.mp4", "FC2-1701201")])
-    _round, run = _organize(lab)
-    assert {r.status_code for r in result_rows(run)} == {"BLOCKED"} and lab.tree(lab.library) == []
+# rc8：无后缀 + 带分段后缀的混合（原来整组阻塞）见 tests/app_rc8/test_rc8_mixed_parts.py
 
 
 def test_rename_failure_keeps_parts_in_place_and_retry_completes(tmp_path, monkeypatch):
