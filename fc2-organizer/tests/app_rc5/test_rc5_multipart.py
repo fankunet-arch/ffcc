@@ -147,16 +147,20 @@ def test_owner_batch_complete_sets_are_organised_as_cd_parts(tmp_path):
     assert (lab.library / "FC2-4918854" / "FC2-4918854-cd1.zh.srt").is_file()
 
 
-def test_identical_unsuffixed_copies_are_a_duplicate_and_stay_blocked(tmp_path):
-    """rc6：同号、都没有分段后缀、逐字节相同 = 重复下载：不能整理成两段，整组阻塞、源文件保留，原因写明。"""
+def test_identical_unsuffixed_copies_keep_one_and_archive_the_duplicate(tmp_path):
+    """rc6：逐字节相同的同号文件是重复下载，不能整理成两段（rc6 整组阻塞）。rc11（审核报告 B2）：留一份整理入库，
+    另一份移进 ``<源目录>/_FFCC/重复/<番号>``（只移动，写入记录），原因写明。"""
     lab = Lab(tmp_path, [success_film("a", "dl/FC2-PPV-4825061.mp4", "FC2-4825061"),
                          success_film("b", "dl/【站点】FC2PPV-4825061.mp4", "FC2-4825061")])
     (lab.src / "dl" / "【站点】FC2PPV-4825061.mp4").write_bytes((lab.src / "dl" / "FC2-PPV-4825061.mp4").read_bytes())
     round_, run = _organize(lab)
-    assert executable_count(round_) == 0
+    assert executable_count(round_) == 1
     rows = result_rows(run)
-    assert {r.status_code for r in rows} == {"BLOCKED"} and all("逐字节相同" in r.reason for r in rows)
-    assert lab.tree(lab.library) == [] and len(lab.tree(lab.src)) == 2
+    assert [r.status_code for r in rows] == ["SUCCESS"]
+    archived = [r for r in lab.tree(lab.src) if r.endswith(".mp4")]
+    assert len(archived) == 1 and archived[0].startswith("_FFCC/重复/FC2-4825061/")
+    assert any(r.endswith("原因.txt") for r in lab.tree(lab.src)) and any("/记录-" in "/" + r for r in lab.tree(lab.src))
+    assert sum(1 for r in lab.tree(lab.library) if r.endswith(".mp4")) == 1
 
 
 def test_unsuffixed_files_with_different_content_are_numbered_in_file_name_order(tmp_path):

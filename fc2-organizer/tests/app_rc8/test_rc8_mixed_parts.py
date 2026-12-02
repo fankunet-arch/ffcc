@@ -175,13 +175,19 @@ def test_irregular_numbering_is_numbered_plainly(tmp_path, names):
     assert ranks == sorted(ranks)                                          # 有数字后缀的按序号排列
 
 
-def test_three_copies_of_the_same_two_parts_are_blocked_as_duplicates(tmp_path):
-    """Owner 的 FC2-4591393：``-1`` / ``-2`` 在三个文件夹里各一份（内容相同）→ 重复下载，不整理。"""
+def test_three_copies_of_the_same_two_parts_keep_one_set_and_the_copies_become_side_files(tmp_path):
+    """Owner FC2-4591393: -1 / -2 exist in folders a and b with identical content. rc8 blocked the whole group; rc11 (audit B2) keeps
+    one set of parts and the other set becomes duplicate side files (not given to P4; archived after success)."""
     names = ["a/FC2PPV-4591393-1.mp4", "a/FC2PPV-4591393-2.mp4", "b/FC2PPV-4591393-1.mp4", "b/FC2PPV-4591393-2.mp4"]
     contents = {"a/FC2PPV-4591393-1.mp4": b"one", "b/FC2PPV-4591393-1.mp4": b"one",
                 "a/FC2PPV-4591393-2.mp4": b"two", "b/FC2PPV-4591393-2.mp4": b"two"}
     analysis = _analyse(tmp_path, names, contents)
-    assert not analysis.sets and all("逐字节相同" in note for note in analysis.notes.values())
+    (part_set,) = analysis.sets.values()
+    assert not analysis.notes and len(part_set.members) == 2 and not part_set.plain
+    (copies,) = analysis.sides.values()
+    assert len(copies) == 2 and all(c.category == "duplicate" and "逐字节相同" in c.reason for c in copies)
+    assert {Path(c.path).name for c in copies} == {"FC2PPV-4591393-1.mp4", "FC2PPV-4591393-2.mp4"}
+    assert len({Path(c.path).parent for c in copies}) == 1            # the two copies come from the same folder (one whole set)
 
 
 def test_bare_digit_file_names_group_with_their_numbered_siblings(tmp_path):

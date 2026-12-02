@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fc2_metadata_core.normalize import normalize_fc2_number
 from fc2_organizer.orchestration.recognition import fc2_path_recognition_text, fc2_recognition_text
@@ -41,6 +41,7 @@ class PartSet:
     members: tuple[str, ...]       # 源文件路径，按分段序号 1..N 排列（plain 组按文件名顺序）
     style: str                     # "" = 纯数字；否则关键字（小写）
     plain: bool = False            # rc6：同号、都没有分段后缀、内容不同的文件 → 目标名 <名>-1、<名>-2（不是 -cdK）
+    warning: str = ""              # rc11：没有缩略图可核对“是不是同一部片的不同版本”时的提醒（显示在预览里）
 
     @property
     def count(self) -> int:
@@ -52,6 +53,8 @@ class MultipartAnalysis:
     items: tuple                   # 交给 P4 的条目（完整分段组只保留第 1 段）
     sets: dict                     # 第 1 段源路径（normcase）→ PartSet
     notes: dict                    # 源路径（normcase）→ 不整理的具体原因（同号但不是完整分段组）
+    sides: dict = field(default_factory=dict)   # rc11：留下的那个条目的源路径（normcase）→ [SideFile]（重复副本 / 待确认，不交给 P4）
+    held: dict = field(default_factory=dict)    # rc11：源路径（normcase）→ (类别, 原因)：这个条目本身不整理（疑似广告 / 样片）
 
 
 def number_of(path: str) -> str | None:
@@ -71,6 +74,40 @@ def segment_info(name: str) -> tuple[str, int] | None:
     # R5-06：括号中的序号（``X (1)``、``X [2]``）通常是浏览器 / 系统给重复下载加的编号，写法标记为 "(" 前缀
     bracket = "(" if suffix.group(2) else ""
     return bracket + (suffix.group(1) or "").lower(), int(suffix.group(3))
+
+
+_TRAILING_KEYWORD_RE = re.compile(r"(?:\A|[\s._-])(cd|dvd|disc|disk|part|pt|vol)[\s._-]*([0-9]{1,2})\Z", re.IGNORECASE)
+_TRAILING_BARE_RE = re.compile(r"[\s._-]([0-9]{1,2})\Z")
+
+
+def trailing_info(name: str, *, bare: bool = False) -> tuple[str, int] | None:
+    """rc11（审核报告 A2）：文件名**末尾**的分段后缀。已整理过的来源文件名是 ``<番号> <标题>-cd1.mp4``——番号后面紧跟的是标题，
+    ``segment_info`` 看不到末尾的 ``-cd1``，于是整组被当成“没有后缀”改编成 ``-1/-2``。
+
+    ``bare=False``：只认带关键字的写法（``-cd1`` / ``part2`` / ``disc1`` …），单个文件就可以确定。
+    ``bare=True``：另外认末尾的纯数字（``标题-1``）；标题本身可能以数字结尾，所以只在整组都有、序号恰好是 1..N 时才使用（见 ``_segment_infos``）。"""
+    stem = fc2_recognition_text(os.path.splitext(name)[0]).rstrip()
+    match = _TRAILING_KEYWORD_RE.search(stem)
+    if match is not None:
+        return match.group(1).lower(), int(match.group(2))
+    if bare:
+        match = _TRAILING_BARE_RE.search(stem)
+        if match is not None:
+            return "", int(match.group(1))
+    return None
+
+
+def _segment_infos(paths: list[str]) -> list[tuple[str, int] | None]:
+    """每个文件的分段信息：先看番号后紧跟的后缀（rc4 / rc5 规则），没有时看文件名末尾的关键字后缀（rc11），
+    整组都没有时，再看末尾的纯数字后缀（要求整组齐全且恰好是 1..N）。"""
+    names = [os.path.basename(p) for p in paths]
+    infos = [segment_info(n) or trailing_info(n) for n in names]
+    if all(i is None for i in infos) and len(names) >= 2:
+        bare = [trailing_info(n, bare=True) for n in names]
+        if (all(b is not None for b in bare) and sorted(b[1] for b in bare) == list(range(1, len(names) + 1))
+                and len({os.path.splitext(n)[1].lower() for n in names}) == 1):
+            return bare
+    return infos
 
 
 def _distinct_numbers(name: str) -> set[str]:
@@ -144,7 +181,7 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
         return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [], False)        # R5-03（rc3 F03 同一规则）
     if len(paths) > MAX_PARTS:
         return (f"文件超过 {MAX_PARTS} 个", [], False)
-    infos = [segment_info(os.path.basename(p)) for p in paths]
+    infos = _segment_infos(paths)
     # rc8（Owner 2026-12-02）：只有“大小相同且内容逐字节相同”才算重复，文件名不参与判断；括号序号 “(1)” 不再凭名字猜成重复——
     # 内容不同就按编号整理（不当作 -cd 分段，见下面 regular），内容相同由下面的重复检查阻塞。
     pairs = _identical_pairs(paths)
@@ -168,8 +205,32 @@ def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
         return None, unsuffixed + numbered, True
     return None, numbered + unsuffixed, True
 
-def analyse(items) -> MultipartAnalysis:
-    """把一批扫描条目中的完整分段组折叠为第 1 段，其余同号条目照旧交给 P4（P4 会按同号阻塞）并附上具体原因。"""
+def _explicit_parts(paths: list[str]) -> bool:
+    """这些文件是否已经是写明了分段序号、序号恰好 1..N 的完整分段组（此时不再做“同一部片”的画面比较）。"""
+    infos = _segment_infos(paths)
+    if any(i is None for i in infos) or len(paths) < 2:
+        return False
+    numbers = sorted(i[1] for i in infos)
+    return (len({i[0] for i in infos}) == 1 and not any(i[0].startswith("(") for i in infos)
+            and numbers == list(range(1, len(numbers) + 1))
+            and len({os.path.splitext(p)[1].lower() for p in paths}) == 1)
+
+
+def _name_has_number(path: str) -> bool:
+    return normalize_fc2_number(fc2_recognition_text(os.path.basename(path))).canonical is not None
+
+
+AD_TEXT = "疑似广告 / 样片：文件名里没有番号（借用了文件夹名里的），而且时长只有 {minutes:.1f} 分钟（短于 3 分钟）"
+
+
+def analyse(items, *, dedup: bool = True) -> MultipartAnalysis:
+    """把一批扫描条目中的完整分段组折叠为第 1 段，其余同号条目照旧交给 P4（P4 会按同号阻塞）并附上具体原因。
+
+    rc11：同号文件先去掉“重复副本 / 同一部片的另一个版本”（``dedup.resolve_group``）与“疑似广告 / 样片”——它们不交给 P4，
+    作为 ``sides`` 挂在留下的那个条目上（该条目整理成功之后由 ``archive`` 归档）。``dedup=False`` 回到 rc10 的行为。"""
+    from fc2_organizer_app.dedup import SideFile, is_suspected_ad, resolve_group
+    from fc2_organizer_app.mediainfo import read_media_info
+
     groups: dict[str, list] = {}
     for item in items:
         number = number_of(item.source_path)
@@ -178,16 +239,52 @@ def analyse(items) -> MultipartAnalysis:
     sets: dict[str, PartSet] = {}
     notes: dict[str, str] = {}
     hidden: set[str] = set()
+    sides: dict[str, list] = {}
+    held: dict[str, tuple[str, str]] = {}
+
+    def ad_reason(path: str) -> str | None:
+        if not dedup or not is_suspected_ad(path, _name_has_number(path)):
+            return None
+        info = read_media_info(path)
+        return AD_TEXT.format(minutes=(info.duration_seconds or 0) / 60.0)
+
     for number, members in groups.items():
-        if len(members) < 2:
-            continue
         paths = [m.source_path for m in members]
+        extra: list = []                       # 挂在留下的条目上的同号文件
+        warning = ""
+        ads = {p: r for p in paths if (r := ad_reason(p)) is not None}
+        if ads:
+            good = [p for p in paths if p not in ads]
+            if not good:                       # 全是疑似广告：留第一个作为（被拦下的）条目，其余挂在它上面
+                first = sorted(paths, key=_order_key)[0]
+                held[os.path.normcase(first)] = ("hold", ads[first])
+                for p in paths:
+                    if p != first:
+                        extra.append(SideFile(p, "hold", ads[p], None))
+                paths = [first]
+            else:
+                extra.extend(SideFile(p, "hold", r, None) for p, r in ads.items())
+                paths = good
+        if len(paths) >= 2 and dedup:
+            resolution = resolve_group(paths, _order_key, _explicit_parts)
+            if resolution is not None:
+                paths = resolution.remaining
+                extra.extend(resolution.sides)
+                warning = resolution.warning
+        for side in extra:
+            hidden.add(os.path.normcase(side.path))
+        if len(paths) < 2:
+            if extra:
+                sides.setdefault(os.path.normcase(paths[0]), []).extend(extra)
+            continue
         reason, ordered, plain = _reason(paths)
         if reason is None:
-            infos = [segment_info(os.path.basename(p)) for p in ordered]
+            infos = _segment_infos(ordered)
             style = "" if plain else next(i[0] for i in infos if i is not None)       # rc8：第 1 段可以是没有后缀的那个文件
-            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain)
+            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain, warning if plain else "")
             hidden.update(os.path.normcase(p) for p in ordered[1:])
+            if extra:
+                sides.setdefault(os.path.normcase(ordered[0]), []).extend(extra)
             continue
         names = "、".join(os.path.basename(p) for p in paths[:4]) + ("…" if len(paths) > 4 else "")
         text = (f"同一作品 {number} 在本批中有 {len(paths)} 个文件（{names}），{reason}：本条不会被整理，源文件保留。"
@@ -195,5 +292,12 @@ def analyse(items) -> MultipartAnalysis:
                 f"{number}-1、{number}-2 …（或 -cd1、-cd2 …）后重新预览即可整理；如果是重复文件，只保留一个")
         for path in paths:
             notes[os.path.normcase(path)] = text
+    # 单个文件的疑似广告（不在多文件组里）
+    for number, members in groups.items():
+        if len(members) == 1:
+            path = members[0].source_path
+            reason = ad_reason(path)
+            if reason is not None:
+                held[os.path.normcase(path)] = ("hold", reason)
     kept = tuple(item for item in items if os.path.normcase(item.source_path) not in hidden)
-    return MultipartAnalysis(kept, sets, notes)
+    return MultipartAnalysis(kept, sets, notes, sides, held)

@@ -63,10 +63,11 @@ class _Engine:
         return type("R", (), {"metadata": self.metadata})()
 
 
-def test_fallback_is_used_only_when_regular_sources_have_nothing():
-    main, rescue = _Engine(object()), _Engine(object())
+def test_fallback_is_used_only_when_regular_sources_have_nothing_or_no_japanese_title():
+    japanese = type("M", (), {"title": "日本語のタイトル"})()
+    main, rescue = _Engine(japanese), _Engine(object())
     asyncio.run(engines.FallbackEngine(main, rescue).aggregate("FC2-1700501"))
-    assert rescue.calls == 0
+    assert rescue.calls == 0                                    # 常规来源已有日文标题：从不访问兜底来源（rc11 起的条件）
     main, rescue = _Engine(None), _Engine("found")
     result = asyncio.run(engines.FallbackEngine(main, rescue).aggregate("FC2-1700501"))
     assert rescue.calls == 1 and result.metadata == "found"

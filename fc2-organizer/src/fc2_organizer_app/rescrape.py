@@ -131,6 +131,22 @@ def _artifact_paths(directory: str, number: str, policy: OutputPolicy) -> dict[s
             "extrafanart": os.path.join(directory, policy.extrafanart_dirname)}
 
 
+_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def _has_role_image(directory: str, role: str) -> bool:
+    """作品目录里有没有 ``<任何名>-<role>.<图片扩展名>``（例如 ``FC2-1234567 标题-poster.jpg``）。"""
+    try:
+        for entry in os.scandir(directory):
+            low = entry.name.casefold()
+            if entry.is_file(follow_symlinks=False) and low.endswith(_IMAGE_SUFFIXES) \
+                    and os.path.splitext(low)[0].endswith("-" + role):
+                return True
+    except OSError:
+        return False
+    return False
+
+
 def is_work_directory(dirname: str, number: str) -> bool:
     """rc6：作品目录名是 ``<番号>``（rc1–rc5 的布局）或 ``<番号> <标题>``（rc6 起的默认布局）。"""
     low, wanted = os.path.normcase(dirname), os.path.normcase(number)
@@ -219,6 +235,10 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
             # R3-02：P4 整理时即使没有 extrafanart 也会建立空的 extrafanart 目录；本功能从不往已有目录写入，
             # 因此“目录存在（即使为空）”视为已有，不算缺失（否则这类影片永远不算完整、每次都联网却写不了文件）
             existing["extrafanart"] = _exists(paths["extrafanart"])
+            # rc11（审核报告 C4）：整理时随影片搬来的图片叫 <名>-poster.jpg / <名>-fanart.jpg（rc7），也算已有——不再另写一份 poster.jpg
+            for role in ("poster", "fanart", "thumb"):
+                if not existing.get(role):
+                    existing[role] = _has_role_image(directory, role)
         entries.append(LibraryEntry(index, item.source_path, directory, number, state, existing, note))
     return LibraryScan(os.path.abspath(root), tuple(entries), len(discovery.issues))
 

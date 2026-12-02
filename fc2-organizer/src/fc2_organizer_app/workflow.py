@@ -42,6 +42,7 @@ from fc2_organizer_app.companions import (
     scan_companions,
 )
 from fc2_organizer_app.covers import poster_from_thumb
+from fc2_organizer_app.archiving import archive_after_run, filter_discovery
 from fc2_organizer_app.multipart import PartSet, analyse, part_target_name
 from fc2_organizer_app.sidecar_images import find_images, plan_images
 from fc2_organizer_app.sidecar_trickplay import KIND as TRICKPLAY_KIND, plan_trickplay
@@ -119,7 +120,8 @@ def settings_key(settings: AppSettings) -> tuple:
             tuple((s.source_id, s.enabled, s.base_url) for s in settings.sources), settings.name_with_title)
 
 
-_WORK_DIR_RE = re.compile(r"\A(FC2-[0-9]{5,8})(?:\s.*)?\Z", re.IGNORECASE | re.DOTALL)
+# rc11（审核报告 B7）：库里已有的作品目录除了 ``FC2-1234567 标题`` 还有 ``FC2-PPV-1234567 标题`` / ``FC2PPV-1234567 …`` / ``FC2 PPV 1234567 …``
+_WORK_DIR_RE = re.compile(r"\AFC2[\s_-]*(?:PPV)?[\s_-]*([0-9]{5,8})(?:\s.*)?\Z", re.IGNORECASE | re.DOTALL)
 
 
 def library_work_directories(library_root: str) -> dict[str, list[str]]:
@@ -130,7 +132,7 @@ def library_work_directories(library_root: str) -> dict[str, list[str]]:
             for entry in entries:
                 match = _WORK_DIR_RE.match(entry.name)
                 if match is not None and entry.is_dir(follow_symlinks=False):
-                    found.setdefault(match.group(1).upper(), []).append(entry.name)
+                    found.setdefault("FC2-" + match.group(1), []).append(entry.name)
     except OSError:
         return {}
     return found
@@ -230,6 +232,9 @@ class PreviewRound:
     multipart_targets: dict[int, tuple[str, str]] = field(default_factory=dict)    # (P4 发布路径 <番号>.ext, -cd1 路径)
     multipart_notes: dict[int, str] = field(default_factory=dict)    # 同号但不是完整分段组（P4 已阻塞）的具体原因
     multipart_blocked: dict[int, str] = field(default_factory=dict)  # 完整分段组但无法建立计划 → 不执行
+    # rc11：同号的重复副本 / 同一部片的另一个版本（整理成功后归档到 _FFCC\重复）与疑似广告 / 样片（本条不整理，归档到 _FFCC\待确认）
+    sides: dict[int, list] = field(default_factory=dict)                  # 留下的条目下标 → [dedup.SideFile]
+    held: dict[int, tuple[str, str]] = field(default_factory=dict)        # 条目下标 → (类别, 原因)；原因同时写在 multipart_blocked 里
 
 
 def excluded_indices(round_: "PreviewRound") -> set[int]:
@@ -241,7 +246,8 @@ def excluded_indices(round_: "PreviewRound") -> set[int]:
 
 def _multipart_fields(holder) -> dict:
     return {"part_sets": dict(holder.part_sets), "multipart_targets": dict(holder.multipart_targets),
-            "multipart_notes": dict(holder.multipart_notes), "multipart_blocked": dict(holder.multipart_blocked)}
+            "multipart_notes": dict(holder.multipart_notes), "multipart_blocked": dict(holder.multipart_blocked),
+            "sides": dict(holder.sides), "held": dict(holder.held)}
 
 
 @dataclass
@@ -258,6 +264,10 @@ class RunResult:
     multipart_targets: dict[int, tuple[str, str]] = field(default_factory=dict)
     multipart_notes: dict[int, str] = field(default_factory=dict)
     multipart_blocked: dict[int, str] = field(default_factory=dict)
+    sides: dict[int, list] = field(default_factory=dict)
+    held: dict[int, tuple[str, str]] = field(default_factory=dict)
+    archive_records: list = field(default_factory=list)      # rc11：本轮移进 _FFCC 的每一步（archive.ArchiveRecord）
+    archive_log: str | None = None                           # 记录-<时间>.csv 的路径
 
 
 PART_GAP_TEXT = "前一段未入库，为保持分段连续未移动（保留在原处，可重试）"
@@ -349,7 +359,7 @@ class OrganizerSession:
     # ---- steps
     @staticmethod
     def scan(source_dir: str, policy: DiscoveryPolicy | None = None) -> DiscoveryResult:
-        return discover_media(source_dir, policy)
+        return filter_discovery(discover_media(source_dir, policy))      # rc11：_FFCC 归档目录不再被整理
 
     async def preview(self, items, *, discovery: DiscoveryResult | None = None,
                       source_dir: str | None = None) -> PreviewRound:
@@ -362,15 +372,20 @@ class OrganizerSession:
             preview = await self._orchestrator.preview(analysis.items)
         except OrchestrationResourceLimitError:
             raise WorkflowError(RESOURCE_LIMIT_TEXT) from None
-        part_sets, notes = {}, {}
+        part_sets, notes, sides, held = {}, {}, {}, {}
         for item in preview.items:
             key = os.path.normcase(item.source_path)
             if key in analysis.sets:
                 part_sets[item.index] = analysis.sets[key]
             if key in analysis.notes:
                 notes[item.index] = analysis.notes[key]
+            if key in analysis.sides:
+                sides[item.index] = list(analysis.sides[key])
+            if key in analysis.held:
+                held[item.index] = analysis.held[key]
         round_ = self._attach_companions(preview, discovery, part_sets, notes,
-                                         source_root=source_dir if source_dir is not None else (discovery.root if discovery is not None else None))
+                                         source_root=source_dir if source_dir is not None else (discovery.root if discovery is not None else None),
+                                         sides=sides, held=held)
         round_.source_dir = source_dir if source_dir is not None else (
             discovery.root if discovery is not None else None)
         return round_
@@ -387,7 +402,9 @@ class OrganizerSession:
         round_ = self._attach_companions(preview, None,
                                          {i: s for i, s in run.part_sets.items() if i in indices},
                                          {i: n for i, n in run.multipart_notes.items() if i in indices},
-                                         source_root=run.source_dir)
+                                         source_root=run.source_dir,
+                                         sides={i: s for i, s in run.sides.items() if i in indices},
+                                         held={i: h for i, h in run.held.items() if i in indices})
         round_.source_dir = run.source_dir
         return round_
 
@@ -413,8 +430,11 @@ class OrganizerSession:
 
     def _attach_companions(self, preview: BatchPreview, discovery: DiscoveryResult | None,
                            part_sets: dict | None = None, multipart_notes: dict | None = None,
-                           source_root: str | None = None) -> PreviewRound:
+                           source_root: str | None = None, sides: dict | None = None,
+                           held: dict | None = None) -> PreviewRound:
         part_sets = part_sets or {}
+        sides = sides or {}
+        held = held or {}
         all_sources = [item.media_item.source_path for item in preview.items]
         # rc5：第 2..N 段也参加字幕归属（每段的字幕跟随该段）
         all_sources += [member for part_set in part_sets.values() for member in part_set.members[1:]]
@@ -432,6 +452,9 @@ class OrganizerSession:
         image_cache: dict = {}
         trick_notes: dict[int, list[str]] = {}      # rc10：没有移动的 .trickplay 文件夹及原因（按条目）
         for item in preview.items:
+            if item.index in held:
+                multipart_blocked[item.index] = held[item.index][1]        # rc11：疑似广告 / 样片：不整理，原因写在报告里
+                continue
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
             # rc6：媒体库里已经有这部作品的目录（旧版只用番号命名，或标题 / 命名方式不同）→ 不再建一个新目录
@@ -534,7 +557,7 @@ class OrganizerSession:
                             None, self.library_root, settings_key(self.settings), conflicts, notes,
                             segment_suffixes=segments, part_sets=dict(part_sets), part_plans=part_plans,
                             multipart_targets=multipart_targets, multipart_notes=dict(multipart_notes or {}),
-                            multipart_blocked=multipart_blocked)
+                            multipart_blocked=multipart_blocked, sides=dict(sides), held=dict(held))
 
     async def execute(self, round_: PreviewRound, *, selection=None, cancel: CancellationToken | None = None) -> RunResult:
         """执行（P4 同步执行器放在工作线程里）。调用方必须已经向用户展示预览并取得确认。"""
@@ -542,12 +565,15 @@ class OrganizerSession:
             raise WorkflowError(CONSUMED_TEXT)
         preview = round_.preview
         excluded = excluded_indices(round_)
+        requested = set(selection) if selection is not None else None
         if excluded:
             # EL-011：目标路径超过 Windows 限制的条目不交给执行器（否则 P4 会以不准确的原因失败），在报告中给出明确原因；
             # rc3 F03：文件名含多个不同番号的条目同样不执行（无法确定是哪部作品）；
             # rc4 §7：番号后带分段 / 序号后缀的条目不执行（无法确定是否完整作品），源文件保留
             allowed = set(selection) if selection is not None else {i.index for i in preview.items if i.executable}
             selection = tuple(sorted(allowed - excluded))
+            if not selection and any(i in round_.held and (requested is None or i in requested) for i in round_.held):
+                return await self._archive_only(round_, requested)      # rc11：只有“待确认”的条目：不整理，把它们移进 _FFCC\待确认
             if not selection:
                 raise WorkflowError("没有可以执行的条目：目标路径超过 Windows 260 字符限制、文件名中含多个不同番号，"
                                     "文件名在番号后带分段 / 序号后缀（不是完整的分段组），或分段文件无法读取。"
@@ -599,16 +625,29 @@ class OrganizerSession:
                     raise WorkflowError(_refusal_text(exc)) from None
                 # 字幕阶段同样受保护（G2D-03）：被中断时等字幕移动结束再交还调用方
                 outcomes = await _shielded(token, self._move_companions, result, round_)
+                # rc11：重复副本 / 待确认文件 / 已处理残留移进 <源目录>\_FFCC（只移动；记录写进 记录-<时间>.csv）
+                archived = await _shielded(token, archive_after_run, round_, result, outcomes, round_.source_dir,
+                                           requested=requested)
             finally:
                 self._cancel = None
                 self._stop_requested = False
             run = RunResult(result, outcomes, str(journal.path), dict(round_.path_too_long), round_.source_dir,
                             dict(round_.number_conflicts), dict(round_.companion_notes), dict(round_.segment_suffixes),
                             **_multipart_fields(round_))
+            run.archive_records = list(archived)
+            run.archive_log = os.path.join(round_.source_dir, "_FFCC") if archived and round_.source_dir else None
             journal.finish(_summary_dict(run), incomplete=_has_residue(run),
                            target_identities=_target_identities(run))
         finally:
             lock.__exit__(None, None, None)
+        return run
+
+    async def _archive_only(self, round_: PreviewRound, requested) -> RunResult:
+        """本轮没有任何可以整理的条目，但有“待确认”的条目（疑似广告 / 样片）：不执行 P4，只把它们移进 ``_FFCC`` 下的“待确认”。"""
+        run = await self.skip_execution(round_)
+        archived = await asyncio.to_thread(archive_after_run, round_, run.result, [], round_.source_dir, requested=requested)
+        run.archive_records = list(archived)
+        run.archive_log = os.path.join(round_.source_dir, "_FFCC") if archived and round_.source_dir else None
         return run
 
     _cancel: CancellationToken | None = None
@@ -719,7 +758,10 @@ class OrganizerSession:
                          part_sets={**previous.part_sets, **retry.part_sets},
                          multipart_targets={**previous.multipart_targets, **retry.multipart_targets},
                          multipart_notes={**previous.multipart_notes, **retry.multipart_notes},
-                         multipart_blocked={**previous.multipart_blocked, **retry.multipart_blocked})
+                         multipart_blocked={**previous.multipart_blocked, **retry.multipart_blocked},
+                         sides={**previous.sides, **retry.sides}, held={**previous.held, **retry.held},
+                         archive_records=previous.archive_records + retry.archive_records,
+                         archive_log=retry.archive_log or previous.archive_log)
 
 
 async def _shielded(token: CancellationToken, function, *args, **kwargs):

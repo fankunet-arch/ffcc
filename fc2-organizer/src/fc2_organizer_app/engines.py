@@ -63,8 +63,41 @@ class EngineBundle:
             await close()
 
 
+def _has_cjk(text: str | None) -> bool:
+    """标题里有没有日文假名或汉字（没有 = 英文 / 拉丁字母标题，例如 av123 给的英文标题）。"""
+    return bool(text) and any(0x3040 <= ord(ch) <= 0x30FF or 0x3400 <= ord(ch) <= 0x9FFF for ch in text)   # 假名 / 汉字
+
+
+def _with_japanese_title(result, rescue):
+    """rc11（审核报告 B3）：把兜底来源的日文标题换进常规结果。拼出的 ``AggregationResult`` 要通过核心的严格校验
+    （贡献来源必须恰好等于成功来源……）；任何校验失败都返回 ``None``，调用方保留原结果——标题升级绝不影响整理。"""
+    from dataclasses import replace
+    from fc2_metadata_core.models.source_result import SourceStatus
+    try:
+        metadata = rescue.metadata
+        if metadata is None or not _has_cjk(metadata.title):
+            return None
+        known = {r.source_id for r in result.source_results}
+        extra = tuple(r for r in rescue.source_results if r.source_id not in known)
+        sources = result.source_results + extra
+        added = {r.source_id for r in extra}
+        new_meta = replace(result.metadata, title=metadata.title,
+                           field_sources={**result.metadata.field_sources,
+                                          "title": tuple(metadata.field_sources.get("title") or (extra[0].source_id,))})
+        return replace(
+            result, metadata=new_meta, source_results=sources,
+            contributing_source_ids=tuple(r.source_id for r in sources if r.status is SourceStatus.SUCCESS),
+            disabled_source_ids=tuple(s for s in result.disabled_source_ids if s not in added),
+            elapsed_ms=result.elapsed_ms + rescue.elapsed_ms,
+            source_execution_traces=result.source_execution_traces + rescue.source_execution_traces)
+    except Exception:       # noqa: BLE001 - 核心的契约校验（AggregationContractError / ValueError / TypeError）都意味着“不升级”
+        return None
+
+
 class FallbackEngine:
-    """rc5：常规来源聚合没有取得元数据时，才查询“最后兜底”来源（JavArchive）；常规结果有元数据时从不访问兜底来源。"""
+    """rc5：常规来源聚合没有取得元数据时，才查询“最后兜底”来源（JavArchive）。
+    rc11（审核报告 B3）：常规来源取得了元数据、但标题不是日文（例如只有 av123 的英文标题）时，也查询兜底来源取日文标题并替换；
+    标题已经是日文时从不访问兜底来源。兜底来源失败 / 没有日文标题 → 保留常规结果。"""
 
     def __init__(self, main, fallback) -> None:
         self._main = main
@@ -72,10 +105,18 @@ class FallbackEngine:
 
     async def aggregate(self, number: str):
         result = await self._main.aggregate(number)
-        if result.metadata is not None or self._fallback is None:
+        if self._fallback is None:
             return result
-        rescue = await self._fallback.aggregate(number)
-        return rescue if rescue.metadata is not None else result
+        if result.metadata is None:
+            rescue = await self._fallback.aggregate(number)
+            return rescue if rescue.metadata is not None else result
+        if _has_cjk(result.metadata.title):
+            return result
+        try:
+            rescue = await self._fallback.aggregate(number)
+        except Exception:       # noqa: BLE001 - 兜底来源异常不能让已经取得的常规结果丢失
+            return result
+        return _with_japanese_title(result, rescue) or result
 
 
 def _config(settings: AppSettings, enabled_ids: set[str]) -> AggregationConfig:

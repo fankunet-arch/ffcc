@@ -53,6 +53,8 @@ def _print_rows(rows, *, limit: int | None = None) -> None:
     for row in rows[:limit] if limit else rows:
         code = f" {row.status_code}" if getattr(row, "status_code", "") else ""
         line = f"[{row.index:>4}] {row.status:<4}{code} {row.number or '-':<12} {Path(row.source_path).name}"
+        if getattr(row, "destination", ""):
+            line += f"\n        去向：{row.destination}"
         if row.target_media_path:
             line += f"\n        → {row.target_media_path}"
         if row.title:
@@ -461,6 +463,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ffcc", description="FC2 Organizer：批量识别、刮削并安全整理 FC2 媒体。")
     parser.add_argument("--version", action="version", version=f"FC2 Organizer {__version__}")
     parser.add_argument("--home", help="配置目录（默认 %%APPDATA%%\\FFCC 或环境变量 FFCC_HOME）")
+    parser.add_argument("--utf8-output", action="store_true",
+                        help="标准输出 / 错误输出一律用 UTF-8（输出被重定向到文件或管道、控制台代码页不是 UTF-8 时使用）")
+    parser.add_argument("--log-file", metavar="PATH",
+                        help="把全部输出同时写入这个文件（UTF-8，追加；中文 / 日文标题不会变成乱码或转义）")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("config", help="查看或修改配置")
@@ -495,6 +501,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="影片已入库而字幕仍在原处时，把字幕移动到影片旁（不覆盖）")
     p.add_argument("--clean-incomplete", action="store_true",
                    help="只建立了目标目录的条目：删除本软件留下的临时文件与空目录，以便重新整理")
+    p = sub.add_parser("undo-archive", help="按 _FFCC 里的 记录-<时间>.csv 把归档的文件还原到原位置（不覆盖已有文件）")
+    p.add_argument("csv", help="源目录 _FFCC 下的 记录-<时间>.csv")
     p = sub.add_parser("rescrape", help="已整理媒体库的批量重刮 / 资料补全（默认只补缺失；不移动视频、不覆盖）")
     p.add_argument("directory", help="媒体库或其中的目录")
     p.add_argument("--mode", choices=("missing", "nfo", "images", "refresh"), default="missing",
@@ -535,9 +543,64 @@ def _safe_console() -> None:
             pass
 
 
+class _Tee:
+    """rc11（审核报告 C5）：输出同时写到原来的流和一个 UTF-8 日志文件。"""
+
+    def __init__(self, stream, log) -> None:
+        self._stream, self._log = stream, log
+
+    def write(self, text):
+        try:
+            self._log.write(text)
+            self._log.flush()
+        except (OSError, ValueError):
+            pass
+        return self._stream.write(text)
+
+    def flush(self):
+        try:
+            self._log.flush()
+        except (OSError, ValueError):
+            pass
+        return self._stream.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+def _apply_output_options(args) -> object | None:
+    """``--utf8-output`` / ``--log-file``。返回需要在结束时关闭的日志文件（没有则 ``None``）。"""
+    if args.utf8_output:
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+            except (AttributeError, ValueError):
+                pass
+    if not args.log_file:
+        return None
+    try:
+        log = open(args.log_file, "a", encoding="utf-8", newline="")
+    except OSError as exc:
+        print(f"警告：无法写入日志文件 {args.log_file}（{exc.strerror or type(exc).__name__}），输出只显示在屏幕上", file=sys.stderr)
+        return None
+    sys.stdout, sys.stderr = _Tee(sys.stdout, log), _Tee(sys.stderr, log)
+    return log
+
+
 def main(argv: list[str] | None = None) -> int:
     _safe_console()
     args = build_parser().parse_args(argv)
+    log = _apply_output_options(args)
+    original = sys.stdout, sys.stderr
+    try:
+        return _main(args)
+    finally:
+        if log is not None:
+            sys.stdout, sys.stderr = original
+            log.close()
+
+
+def _main(args) -> int:
     home = Path(args.home) if args.home else app_home()
     if args.command == "selfcheck":     # 自检自己报告运行时问题，不因启动检查失败而提前退出
         return cmd_selfcheck(args, home)
@@ -566,6 +629,17 @@ def main(argv: list[str] | None = None) -> int:
             return asyncio.run(_preview_or_organize(args, home, execute=True))
         if args.command == "verify":
             return cmd_verify(args, home)
+        if args.command == "undo-archive":
+            from fc2_organizer_app.archive import undo_archive
+            try:
+                results = undo_archive(args.csv)
+            except (OSError, UnicodeDecodeError) as exc:
+                print(f"错误：无法读取记录文件（{type(exc).__name__}）", file=sys.stderr)
+                return 2
+            for original, outcome in results:
+                print(f"{outcome}：{original}")
+            print(f"共 {len(results)} 项，已还原 {sum(1 for _o, r in results if r == '已还原')} 项")
+            return 0
         if args.command == "rescrape":
             return asyncio.run(_rescrape(args, home))
         if args.command == "sources":

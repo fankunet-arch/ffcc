@@ -224,9 +224,9 @@ class OrganizerApp:
 
         table_frame = ttk.Frame(main, style="Card.TFrame", padding=4)
         table_frame.pack(fill="both", expand=True, pady=10)
-        columns = ("index", "status", "number", "source", "target", "reason", "gaps", "subs")
-        headings = ("#", "状态", "番号", "源文件", "目标", "原因", "资料缺口", "字幕")
-        widths = (44, 96, 118, 220, 250, 210, 170, 150)
+        columns = ("index", "status", "number", "source", "dest", "target", "reason", "gaps", "subs")
+        headings = ("#", "状态", "番号", "源文件", "去向", "目标", "原因", "资料缺口", "字幕")
+        widths = (44, 96, 118, 220, 230, 250, 210, 170, 150)
         self.table = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
         for column, heading, width in zip(columns, headings, widths):
             self.table.heading(column, text=heading)
@@ -759,7 +759,7 @@ class OrganizerApp:
         for row in rows:
             self.table.insert("", "end", iid=str(row.index), tags=(_status_tag(row.status),),
                               values=(row.index, row.status, row.number, Path(row.source_path).name,
-                                      row.target_media_path, row.reason, row.gaps, row.subtitles))
+                                      row.destination, row.target_media_path, row.reason, row.gaps, row.subtitles))
 
     def _on_select(self, _event) -> None:
         selected = self.table.selection()
@@ -769,7 +769,7 @@ class OrganizerApp:
         if row is None:
             return
         code = STATUS_CODE_TEXT.get(row.status_code, row.status_code)
-        text = (f"源文件：{row.source_path}\n目标：{row.target_media_path or '—'}\n标题：{row.title or '—'}\n"
+        text = (f"源文件：{row.source_path}\n去向：{row.destination or '—'}\n目标：{row.target_media_path or '—'}\n标题：{row.title or '—'}\n"
                 f"状态：{row.status}（{row.status_code} {code}）\n原因：{row.reason or '—'}\n"
                 f"资料缺口：{row.gaps or '—'}\n字段来源：{row.field_sources or '—'}\n字幕：{row.subtitles or '—'}"
                 + (f"\n可重试：{row.retryable}" if row.retryable else ""))

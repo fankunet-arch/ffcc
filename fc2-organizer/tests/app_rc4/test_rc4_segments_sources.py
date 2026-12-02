@@ -86,9 +86,10 @@ def test_a_lone_segment_is_blocked_kept_and_explained_while_normal_files_organiz
     assert not [n for n in lab.tree(lab.library) if n.startswith("FC2-1713543")]
 
 
-def test_two_byte_identical_segments_of_one_work_are_both_kept(tmp_path):
+def test_two_byte_identical_segments_of_one_work_stay_blocked_with_the_copy_hidden(tmp_path):
     # rc4 原用例是 -1 / -3（缺第 2 段，当时全部阻塞）；rc8（Owner 2026-12-02 的真实文件）起缺号的分段按顺序编号整理（tests/app_rc8）。
-    # 这里改为仍必须阻塞的情况：逐字节相同的两个文件（重复下载）。
+    # 这里改为逐字节相同的两个文件（重复下载）：rc4–rc10 两个都阻塞；rc11（审核报告 B2）起重复的那份不再单独出现（挂在留下的条目上），
+    # 留下的 -1 仍是“单个分段”，照旧阻塞、什么都不移动（主影片没整理成功，重复副本也不归档）。
     films = [success_film("a", "x@FC2PPV-4699133-1.mp4", "FC2-4699133"),
              success_film("b", "x@FC2PPV-4699133-3.mp4", "FC2-4699133")]
     lab = Lab(tmp_path, films)
@@ -100,14 +101,16 @@ def test_two_byte_identical_segments_of_one_work_are_both_kept(tmp_path):
         async with lab.session() as session:
             discovery = session.scan(str(lab.src))
             round_ = await session.preview(discovery.items, discovery=discovery)
-            assert executable_count(round_) == 0          # 重复下载：P4 按“同号”阻塞（不是 READY）
-            return round_, await session.execute(round_)
+            assert executable_count(round_) == 0          # 留下的 -1 是单个分段：阻塞
+            try:
+                return round_, await session.execute(round_)
+            except WorkflowError:                         # 没有可执行的条目（与其它被排除的单个分段同一行为）
+                return round_, None
     round_, run = lab.run(scenario())
-    assert {r.status_code for r in preview_rows(round_)} == {"BLOCKED"}
-    assert all("逐字节相同" in r.reason for r in preview_rows(round_))
-    assert {r.status_code for r in result_rows(run)} == {"BLOCKED"}
-    assert {p: _digest(p) for p in sources} == before
-    assert lab.tree(lab.library) == []
+    assert {r.status_code for r in preview_rows(round_)} == {"BLOCKED"} and len(preview_rows(round_)) == 1
+    assert run is None
+    assert {p: _digest(p) for p in sources} == before and lab.tree(lab.library) == []
+    assert not (lab.src / "_FFCC").exists()                         # 主影片没整理成功：重复副本留在原处
 
 
 # ---------------------------------------------------------------- 来源裁决

@@ -79,6 +79,7 @@ class ReportRow:
     retryable: str
     status_code: str = ""   # rc3 B04：SUCCESS / PARTIAL / FAILED / CANCELLED / BLOCKED / NOT_STARTED（预览：READY / BLOCKED / FAILED）
     gaps: str = ""          # rc3 B04：资料缺口（来源未提供 / 下载失败 / 字幕未完成 ...），用户可读
+    destination: str = ""   # rc11：去向——这个文件（以及同号的重复副本 / 待确认文件）最终会去哪里
 
 
 def _field_sources(metadata_item) -> tuple[str, str]:
@@ -158,6 +159,38 @@ def _excluded_reason(index: int, holder) -> str | None:
     return None
 
 
+_CATEGORY_DIR = {"duplicate": "重复", "hold": "待确认", "failed": "失败", "unrecognized": "未识别",
+                 "incomplete": "未下完", "residue": "已处理残留"}
+
+
+def _archive_label(category: str, number: str) -> str:
+    parts = ["_FFCC", _CATEGORY_DIR[category]] + ([number] if number else [])
+    return "\\".join(parts)
+
+
+def _side_destinations(sides, number: str, *, done: bool | None = None) -> list[str]:
+    """同号的重复副本 / 待确认文件的去向文字。``done=None``：预览（将要）；``True``：已归档；``False``：主影片没整理成功，留在原处。"""
+    texts = []
+    for side in sides or []:
+        name = Path(side.path).name
+        if done is False:
+            texts.append(f"{name}：留在原处（主影片未整理成功，暂不归档）")
+        else:
+            texts.append(f"{name} → {_archive_label(side.category, number)}（{'已归档' if done else '整理后归档'}）")
+    return texts
+
+
+def _folder_number_warning(source_path: str) -> str:
+    """文件名里的番号与所在文件夹名里的番号不一致时的提醒（按文件名整理，请人工确认放对了地方）。"""
+    from fc2_organizer_app.multipart import _distinct_numbers
+    in_name = _distinct_numbers(Path(source_path).name)
+    in_folder = _distinct_numbers(Path(source_path).parent.name)
+    if in_name and in_folder and in_name.isdisjoint(in_folder):
+        return (f"文件名里的番号（{'、'.join(sorted(in_name))}）与所在文件夹名里的番号（{'、'.join(sorted(in_folder))}）不一致："
+                "按文件名里的番号整理，请确认文件放对了文件夹")
+    return ""
+
+
 def _note_text(note: str) -> str:
     """同目录“未处理”的说明：字幕未归属（rc3）与缩略图文件夹未移动（rc10，条目文字本身已写明原因）。"""
     return note if note.startswith("缩略图文件夹") else f"同目录字幕未归属：{note}"
@@ -195,6 +228,22 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … {last}")
         elif part_set is not None:
             gaps.insert(0, _set_not_processed(part_set))        # R5-05：第 1 段未就绪 / 阻塞时也说明这是 N 段作品
+        mismatch = _folder_number_warning(item.source_path)           # rc11（审核报告 B6）
+        if mismatch and not excluded:
+            gaps.append(mismatch)
+        held = round_.held.get(item.index)
+        number_text = item.canonical_number or ""
+        if held is not None:
+            destination = f"本条不整理 → {_archive_label(held[0], number_text)}（执行时移入，可拖回原处重新预览）"
+        elif excluded or item.state is not PreviewState.READY:
+            destination = "留在原处（未整理）"
+        else:
+            destination = f"媒体库：{Path(target).parent.name}" if target else ""
+        sides_text = _side_destinations(round_.sides.get(item.index), number_text)
+        if sides_text:
+            destination = "；".join([destination] + sides_text) if destination else "；".join(sides_text)
+        if part_set is not None and part_set.warning and not excluded:
+            gaps.append(part_set.warning)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status="阻塞" if excluded else state_text[item.state],
@@ -206,7 +255,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
                                 + [f"缩略图文件夹 {Path(trickplay_root(group[0].source_path) or '').name} → {Path(root).name}（{len(group)} 个文件）"
                                    for root, group in _trickplay_folders(s for s in subs if s.kind == TRICKPLAY_KIND).items()]),
             warnings=",".join(w.value for w in item.warnings), retryable="",
-            status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
+            status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps), destination=destination))
     return rows
 
 
@@ -342,6 +391,20 @@ def result_rows(run: RunResult) -> list[ReportRow]:
                            + ("" if moved + first_in_library == len(parts) + 1 else "（未入库的分段保留在原处）"))
         elif item.index in run.part_sets:
             gaps.insert(0, _set_not_processed(run.part_sets[item.index]))
+        number_text = item.canonical_number or ""
+        moved_from = {os.path.normcase(r.original): r for r in run.archive_records if r.status == "moved"}
+        if item.index in run.held:
+            record = moved_from.get(os.path.normcase(item.source_path))
+            destination = (f"已移入 {_archive_label(run.held[item.index][0], number_text)}" if record is not None
+                           else "留在原处（未整理）")
+        elif item.disposition is ExecutionDisposition.EXECUTED and target:
+            destination = f"媒体库：{Path(target).parent.name}"
+        else:
+            destination = "留在原处（未整理）"
+        side_done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
+        side_text = _side_destinations(run.sides.get(item.index), number_text, done=side_done)
+        if side_text:
+            destination = "；".join([destination] + side_text)
         rows.append(ReportRow(
             index=item.index, source_path=item.source_path, number=item.canonical_number or "",
             status=status,
@@ -351,7 +414,7 @@ def result_rows(run: RunResult) -> list[ReportRow]:
                                  for c in companions if c.plan.kind not in ("part", TRICKPLAY_KIND)]
                                 + _trickplay_result_texts([c for c in companions if c.plan.kind == TRICKPLAY_KIND])),
             warnings=",".join(w.value for w in item.warnings),
-            retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
+            retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps), destination=destination))
     return rows
 
 
@@ -406,12 +469,12 @@ def export_report(rows: list[ReportRow], directory: Path, *, label: str, summary
             continue
         with open(csv_path, "x", encoding="utf-8-sig", newline="") as handle:
             writer = csv.writer(handle)
-            headers = ["序号", "源文件", "番号", "状态码", "状态", "原因", "资料缺口", "目标媒体", "标题", "字段来源", "字幕",
+            headers = ["序号", "源文件", "番号", "状态码", "状态", "原因", "资料缺口", "去向", "目标媒体", "标题", "字段来源", "字幕",
                        "警告", "可重试"]
             writer.writerow(headers)
             for r in rows:
                 writer.writerow([csv_safe(v) for v in (r.index, r.source_path, r.number, r.status_code, r.status,
-                                                       r.reason, r.gaps, r.target_media_path, r.title, r.field_sources,
+                                                       r.reason, r.gaps, r.destination, r.target_media_path, r.title, r.field_sources,
                                                        r.subtitles, r.warnings, r.retryable)])
         return json_path, csv_path
     raise FileExistsError("无法为报告取得未被占用的文件名")

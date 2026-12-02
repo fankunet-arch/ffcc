@@ -67,16 +67,18 @@ def test_b04_statuses_are_consistent_across_rows_csv_json_and_journal(tmp_path):
              with_outcomes(success_film("bad", "FC2-PPV-1600012.mp4", "FC2-1600012"),
                            {sid: (fail_outcome("NOT_FOUND"),) for sid in ("fc2db_net", "javdb", "av123")}),
              success_film("dup1", "FC2-PPV-1600013.mp4", "FC2-1600013", directory="a"),
-             success_film("dup2", "FC2-PPV-1600013.mkv", "FC2-1600013", directory="b")]
+             success_film("dup2", "FC2-PPV-1600013.mkv", "FC2-1600013", directory="b"),
+             success_film("seg", "FC2-PPV-1600014-2.mp4", "FC2-1600014")]          # 单个分段：被排除 → BLOCKED
     lab = Lab(tmp_path, films)
     lab.write("misc/holiday.mp4", b"v")
-    # rc6：同号、都没有分段后缀的文件内容不同时会编号整理（-1 / -2）；这里要保留“同号冲突 → 阻塞”的覆盖，所以让它们逐字节相同（重复下载）
+    # rc6：同号、都没有分段后缀的文件内容不同时会编号整理（-1 / -2）；让它们逐字节相同（重复下载）：rc6–rc10 整组阻塞，
+    # rc11（审核报告 B2）起留一份整理、另一份归档到 _FFCC\重复（不再有行）。BLOCKED 的覆盖由 holiday.mp4（未识别番号）保留
     (lab.src / "b" / "FC2-PPV-1600013.mkv").write_bytes((lab.src / "a" / "FC2-PPV-1600013.mp4").read_bytes())
     round_, run = _organize(lab)
     rows = result_rows(run)
     codes = {Path(r.source_path).name: r.status_code for r in rows}
     assert codes == {"FC2-PPV-1600011.mp4": "SUCCESS", "FC2-PPV-1600012.mp4": "FAILED",
-                     "FC2-PPV-1600013.mp4": "BLOCKED", "FC2-PPV-1600013.mkv": "BLOCKED", "holiday.mp4": "BLOCKED"}
+                     "FC2-PPV-1600013.mkv": "SUCCESS", "FC2-PPV-1600014-2.mp4": "BLOCKED", "holiday.mp4": "BLOCKED"}
     counts = status_counts(rows)
     json_path, csv_path = export_report(rows, tmp_path / "out", label="r")
     assert json.loads(json_path.read_text(encoding="utf-8"))["summary"]["status_counts"] == counts
@@ -85,7 +87,7 @@ def test_b04_statuses_are_consistent_across_rows_csv_json_and_journal(tmp_path):
     assert sorted(csv_codes) == sorted(r.status_code for r in rows)
     journal = json.loads(Path(run.journal_path).read_text(encoding="utf-8"))
     assert journal["summary"]["status_counts"] == counts
-    assert {r.status_code for r in preview_rows(round_)} == {"READY", "FAILED", "BLOCKED"}
+    assert {r.status_code for r in preview_rows(round_)} >= {"READY", "FAILED", "BLOCKED"}
 
 
 def test_b04_cancelled_items_are_cancelled_not_failed(tmp_path):
