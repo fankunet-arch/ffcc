@@ -30,8 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ffcc_sheet_detect import (PillowMissing, analyze_sheet, have_pillow, is_sheet_file_name,  # noqa: E402
-                               is_trickplay_dir_name)
+from ffcc_sheet_detect import (TRICKPLAY_SUFFIX, PillowMissing, analyze_sheet, assign_groups, have_pillow,  # noqa: E402
+                               is_sheet_file_name, is_trickplay_dir_name, list_videos, video_order_problem)
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 VIDEO_EXTENSIONS = frozenset({".mp4", ".mkv", ".avi", ".wmv", ".mov", ".m4v", ".ts", ".flv", ".mpg", ".mpeg", ".rmvb", ".webm", ".iso"})
@@ -263,25 +263,45 @@ def _thumbnail_note(path: str, name: str, parent_name: str) -> str:
     return "快速缩略图拼图（不在“320 - 10x10”文件夹里），不移动" if info else ""
 
 
+def _natural_key(text: str) -> list:
+    return [int(part) if part.isdigit() else part for part in re.split(r"([0-9]+)", text.casefold())]
+
+
 def _plan_sheets(entries: list[Entry]) -> None:
-    """快速缩略图拼图：目标 = ``<作品目录>\\<原文件夹名>\\<原文件名>``（原样，不改名）。一个作品只接受一个来源文件夹；目标文件夹已存在就不动（不混进别的拼图）。"""
-    groups: dict[str, list[Entry]] = {}
+    """快速缩略图拼图：每部影片有自己的缩略图文件夹 ``<影片主名>.trickplay\\320 - 10x10\\0.jpg`` …，搬到作品目录里**对应那部影片**的
+    ``<新影片主名>.trickplay\\320 - 10x10\\``（原样，不改名）。来源按 ``….trickplay`` 文件夹分组；作品目录有几部影片，就按 -cd 先后、
+    并核对拼图张数与影片时长来对应（对不上 / 分不出就不动）；目标文件夹已存在也不动（不混进别的拼图）。"""
+    by_work: dict[str, dict[str, list[Entry]]] = {}
     for entry in entries:
         if entry.kind == "sheet" and entry.work_dir:
-            groups.setdefault(entry.work_dir, []).append(entry)
-    for work_dir, group in groups.items():
-        source_dirs = {_norm(os.path.dirname(e.image)) for e in group}
-        folder = os.path.basename(os.path.dirname(group[0].image))
+            video_level = os.path.dirname(os.path.dirname(entry.image))            # <影片旧主名>.trickplay（或更上一层）
+            by_work.setdefault(entry.work_dir, {}).setdefault(_norm(video_level), []).append(entry)
+    for work_dir, groups in by_work.items():
+        ordered = sorted(groups.items(), key=lambda item: _natural_key(os.path.basename(item[0])))
         problem = ""
-        if len(source_dirs) > 1:
-            problem = f"同一作品有 {len(source_dirs)} 个缩略图文件夹，不自动移动"
-        elif os.path.lexists(os.path.join(work_dir, folder)):
-            problem = f"作品目录里已经有“{folder}”，不覆盖、不混合"
-        for entry in group:
-            if problem:
-                entry.status, entry.note = "缩略图冲突", problem
-            else:
-                entry.target = os.path.join(work_dir, folder, os.path.basename(entry.image))
+        folders = [{os.path.basename(os.path.dirname(e.image)) for e in group} for _key, group in ordered]
+        if any(len(names) > 1 for names in folders):
+            problem = "同一部影片有多个缩略图文件夹，不自动移动"
+        videos = list_videos(work_dir)
+        assigned: list[int] | None = None
+        if not problem:
+            problem = (video_order_problem(videos) if videos else "作品目录里没有影片，不知道缩略图属于哪一部")
+        if not problem:
+            assigned, problem = assign_groups([len(group) for _key, group in ordered], videos)
+        for position, (_key, group) in enumerate(ordered):
+            folder = os.path.basename(os.path.dirname(group[0].image))
+            target_dir = ""
+            group_problem = problem
+            if not group_problem and assigned is not None:
+                video = videos[assigned[position]]
+                target_dir = os.path.join(work_dir, video.stem + TRICKPLAY_SUFFIX, folder)
+                if os.path.lexists(target_dir):
+                    group_problem = f"作品目录里已经有“{video.stem}{TRICKPLAY_SUFFIX}\\{folder}”，不覆盖、不混合"
+            for entry in group:
+                if group_problem:
+                    entry.status, entry.note = "缩略图冲突", group_problem
+                else:
+                    entry.target = os.path.join(target_dir, os.path.basename(entry.image))
 
 
 def scan(source: str, library: str, use_folder_names: bool = True, progress=None) -> list[Entry]:
@@ -377,11 +397,13 @@ def move_one(source: str, target: str, make_dir: bool = False) -> tuple[bool, st
     if os.path.lexists(target):
         return False, "目标已存在，未覆盖"
     target_dir = os.path.dirname(target)
-    if make_dir and not os.path.lexists(target_dir) and os.path.isdir(os.path.dirname(target_dir)):
-        try:
-            os.mkdir(target_dir)
-        except OSError as error:
-            return False, f"无法创建缩略图文件夹，源保留：{error}"
+    if make_dir:
+        for directory in (os.path.dirname(target_dir), target_dir):          # <影片主名>.trickplay 与 <宽> - 10x10 两层
+            if not os.path.lexists(directory) and os.path.isdir(os.path.dirname(directory)):
+                try:
+                    os.mkdir(directory)
+                except OSError as error:
+                    return False, f"无法创建缩略图文件夹，源保留：{error}"
     if not os.path.isdir(target_dir):
         return False, "作品目录已不存在"
     try:

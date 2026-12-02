@@ -247,37 +247,98 @@ def _sheet(path, shade=0):
     image.save(path, "JPEG", quality=95)
 
 
-def test_sheets_move_into_the_same_named_folder_unrenamed_and_do_not_use_image_numbers(tmp_path):
+def _mp4(path, seconds):
+    """只有 ftyp + moov/mvhd 的最小 mp4（够读出时长）。"""
+    import struct
+    mvhd_body = struct.pack(">BBBBIIII", 0, 0, 0, 0, 0, 0, 1000, int(seconds * 1000)) + b"\x00" * 80
+    mvhd = struct.pack(">I4s", 8 + len(mvhd_body), b"mvhd") + mvhd_body
+    moov = struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd
+    ftyp = struct.pack(">I4s", 16, b"ftyp") + b"isom\x00\x00\x00\x00"
+    Path(path).write_bytes(ftyp + moov)
+
+
+def _trickplay(source, stem, count, folder="100 - 10x10"):
+    directory = source / f"{stem}.trickplay" / folder
+    directory.mkdir(parents=True)
+    for index in range(count):
+        _sheet(directory / f"{index}.jpg", index)
+    return directory
+
+
+def test_sheets_move_into_the_trickplay_folder_of_their_video_unrenamed(tmp_path):
+    """Owner 样本：``fc2-ppv-3177923_1-nyap2p.com.mp4`` 的缩略图在 ``…_1-nyap2p.com.trickplay\\320 - 10x10``；影片改名后跟着改名。"""
     old, lib = make(tmp_path)
     folder = work(lib, "FC2-4565638 标题")
     source = old / "FC2-PPV-4565638 标题"
-    (source / "100 - 10x10").mkdir(parents=True)
-    for index in range(3):
-        _sheet(source / "100 - 10x10" / f"{index}.jpg", index)
+    _trickplay(source, "FC2-PPV-4565638", 3)
     (source / "cover.jpg").write_bytes(JPEG)
     entries = by_name(ip.scan(str(old), str(lib)))
     sheets = [e for e in entries.values() if e.kind == "sheet"]
     assert len(sheets) == 3 and all(e.movable and e.basis == "目录名" for e in sheets)
-    assert sorted(os.path.relpath(e.target, folder) for e in sheets) == [f"100 - 10x10\\{i}.jpg" for i in range(3)]
+    assert sorted(os.path.relpath(e.target, folder) for e in sheets) == [
+        f"FC2-4565638 标题.trickplay\\100 - 10x10\\{i}.jpg" for i in range(3)]
     assert os.path.basename(entries["FC2-PPV-4565638 标题/cover.jpg"].target) == "FC2-4565638 标题-poster.jpg"
     outcome = ip.execute([e for e in entries.values() if e.movable], str(tmp_path / "logs"), remove_empty_dirs=True, source_root=str(old))
     assert outcome["failed"] == 0
-    assert sorted(os.listdir(folder / "100 - 10x10")) == ["0.jpg", "1.jpg", "2.jpg"]
-    assert not (source / "100 - 10x10").exists()                           # 搬空的拼图文件夹随“删空目录”一起清掉
-    assert not any("-image" in n for n in os.listdir(folder))
+    assert sorted(os.listdir(folder / "FC2-4565638 标题.trickplay" / "100 - 10x10")) == ["0.jpg", "1.jpg", "2.jpg"]
+    assert not (source / "FC2-PPV-4565638.trickplay").exists()            # 搬空的缩略图文件夹随“删空目录”一起清掉
+    assert not any("-image" in n for n in os.listdir(folder)) and not (folder / "100 - 10x10").exists()
 
 
-def test_existing_or_multiple_sheet_folders_block_the_group(tmp_path):
+def test_two_videos_each_get_their_own_trickplay_folder(tmp_path):
+    """两部影片（-cd1 / -cd2）：``_1`` 的缩略图给 cd1、``_2`` 的给 cd2，用影片时长核对张数。"""
     old, lib = make(tmp_path)
-    folder = work(lib, "FC2-4565638 标题")
-    (old / "FC2-PPV-4565638 a" / "100 - 10x10").mkdir(parents=True)
-    _sheet(old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg")
-    (folder / "100 - 10x10").mkdir()
+    folder = lib / "FC2-3177923 标题"
+    folder.mkdir()
+    _mp4(folder / "FC2-3177923 标题-cd1.mp4", 2365)                       # 237 格 → 3 张
+    _mp4(folder / "FC2-3177923 标题-cd2.mp4", 1332)                       # 134 格 → 2 张
+    source = old / "FC2-PPV-3177923 标题"
+    _trickplay(source, "fc2-ppv-3177923_1-nyap2p.com", 3)
+    _trickplay(source, "fc2-ppv-3177923_2-nyap2p.com", 2)
+    entries = ip.scan(str(old), str(lib))
+    sheets = [e for e in entries if e.kind == "sheet"]
+    assert len(sheets) == 5 and all(e.movable for e in sheets)
+    targets = sorted(os.path.relpath(e.target, folder) for e in sheets)
+    assert targets == sorted([f"FC2-3177923 标题-cd1.trickplay\\100 - 10x10\\{i}.jpg" for i in range(3)]
+                             + [f"FC2-3177923 标题-cd2.trickplay\\100 - 10x10\\{i}.jpg" for i in range(2)])
+    assert ip.execute(sheets, str(tmp_path / "logs"))["failed"] == 0
+    assert len(os.listdir(folder / "FC2-3177923 标题-cd1.trickplay" / "100 - 10x10")) == 3
+    assert len(os.listdir(folder / "FC2-3177923 标题-cd2.trickplay" / "100 - 10x10")) == 2
+
+
+def test_duration_corrects_the_order_only_when_the_swap_is_unique(tmp_path):
+    old, lib = make(tmp_path)
+    folder = lib / "FC2-3177923 标题"
+    folder.mkdir()
+    _mp4(folder / "FC2-3177923 标题-cd1.mp4", 2365)                       # 应有 3 张
+    _mp4(folder / "FC2-3177923 标题-cd2.mp4", 1332)                       # 应有 2 张
+    source = old / "FC2-PPV-3177923 标题"
+    _trickplay(source, "a_1", 2)                                          # 次序上排第一，却只有 2 张
+    _trickplay(source, "a_2", 3)
+    sheets = [e for e in ip.scan(str(old), str(lib)) if e.kind == "sheet"]
+    assert all(e.movable for e in sheets)
+    by_count = {len([x for x in sheets if os.path.dirname(x.target) == d]): d for d in {os.path.dirname(e.target) for e in sheets}}
+    assert by_count[3].endswith("-cd1.trickplay\\100 - 10x10") and by_count[2].endswith("-cd2.trickplay\\100 - 10x10")
+
+
+def test_ambiguous_or_conflicting_trickplay_groups_are_not_moved(tmp_path):
+    old, lib = make(tmp_path)
+    folder = work(lib, "FC2-4565638 标题")                                # 只有一部影片
+    source = old / "FC2-PPV-4565638 a"
+    _trickplay(source, "x_1", 1)
+    _trickplay(source, "x_2", 1)                                          # 来源有两组，影片只有一部
     assert {e.status for e in ip.scan(str(old), str(lib))} == {"缩略图冲突"}
-    (folder / "100 - 10x10").rmdir()
-    (old / "FC2-PPV-4565638 b" / "100 - 10x10").mkdir(parents=True)
-    _sheet(old / "FC2-PPV-4565638 b" / "100 - 10x10" / "0.jpg")
+    (folder / "FC2-4565638 标题.trickplay" / "100 - 10x10").mkdir(parents=True)   # 目标已存在
+    import shutil
+    shutil.rmtree(source / "x_2.trickplay")
     assert {e.status for e in ip.scan(str(old), str(lib))} == {"缩略图冲突"}
+    # 两部影片、没有时长信息、只有一组缩略图：分不出属于谁
+    shutil.rmtree(folder / "FC2-4565638 标题.trickplay")
+    (folder / "FC2-4565638 标题-cd1.mp4").write_bytes(b"v")
+    (folder / "FC2-4565638 标题-cd2.mp4").write_bytes(b"v")
+    (folder / "FC2-4565638 标题.mp4").unlink()
+    entries = [e for e in ip.scan(str(old), str(lib)) if e.kind == "sheet"]
+    assert entries and all(e.status == "缩略图冲突" and "分不出" in e.note for e in entries)
 
 
 def test_loose_numbered_images_are_judged_by_content(tmp_path, monkeypatch):
@@ -301,14 +362,14 @@ def test_loose_numbered_images_are_judged_by_content(tmp_path, monkeypatch):
 def test_sheet_never_overwrites(tmp_path):
     old, lib = make(tmp_path)
     folder = work(lib, "FC2-4565638 标题")
-    (old / "FC2-PPV-4565638 a" / "100 - 10x10").mkdir(parents=True)
-    _sheet(old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg")
+    _trickplay(old / "FC2-PPV-4565638 a", "FC2-PPV-4565638", 1)
     entries = ip.scan(str(old), str(lib))
-    (folder / "100 - 10x10").mkdir()
-    (folder / "100 - 10x10" / "0.jpg").write_bytes(b"appeared after the scan")
+    target_dir = folder / "FC2-4565638 标题.trickplay" / "100 - 10x10"
+    target_dir.mkdir(parents=True)
+    (target_dir / "0.jpg").write_bytes(b"appeared after the scan")
     outcome = ip.execute(entries, str(tmp_path / "logs"))
-    assert outcome["failed"] == 1 and (folder / "100 - 10x10" / "0.jpg").read_bytes() == b"appeared after the scan"
-    assert (old / "FC2-PPV-4565638 a" / "100 - 10x10" / "0.jpg").exists()
+    assert outcome["failed"] == 1 and (target_dir / "0.jpg").read_bytes() == b"appeared after the scan"
+    assert (old / "FC2-PPV-4565638 a" / "FC2-PPV-4565638.trickplay" / "100 - 10x10" / "0.jpg").exists()
 
 
 def test_links_are_not_entered_and_a_bad_digest_does_not_abort_the_run(tmp_path, monkeypatch):

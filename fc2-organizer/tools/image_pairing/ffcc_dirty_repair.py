@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
-"""FFCC 脏数据修复工具（rc9；独立、只用标准库 + 可选 Pillow）。修复媒体库里 rc7 / rc8 及更早版本留下的两类问题：
+"""FFCC 脏数据修复工具（rc10 工具修正；独立、只用标准库 + 可选 Pillow）。修复媒体库里 rc7 / rc8 / rc9 留下的几类问题：
 
-  ① 快速缩略图被当成普通图片：播放器的 ``320 - 10x10\\0.jpg`` 、``1.jpg`` … 被配对工具改名成 ``<作品名>-image<K>.jpg`` 放进了作品目录。
-     本工具按图片**内容**识别（尺寸能整除 10、小图之间有拼接缝、最后一张之前格子都是满的），把它们恢复成
-     ``<作品目录>\\320 - 10x10\\0.jpg``、``1.jpg`` …。拼图超过 10 张时，旧工具是按文件名的字符串顺序编号的（0,1,10,11,…,2），
-     本工具按同样的顺序还原原来的编号，并核对“最后一张之前不应有空格”。没有 Pillow 就不识别图片（只做②）。
-  ② 目录名里重复了番号：``FC2-2213597 Fc2-Ppv 2213597 Weekend Limited …`` → ``FC2-2213597 Weekend Limited …``。
-     作品目录里以旧目录名开头的文件（影片、NFO、-poster / -fanart / -thumb / -image<K>、-cd<N>、字幕）一起改名；NFO 里的标题文字不动。
+  播放器（Jellyfin）给**每部影片**生成一个缩略图文件夹：``<影片主名>.trickplay\\320 - 10x10\\0.jpg``、``1.jpg`` …（每张 10 × 10 个小截图拼成）。
+  它们不是封面 / 截图；正确位置就是上面这个，影片改名时文件夹也要跟着改名。
+
+  ① 形态 A：被旧配对工具当成普通图片，改名成 ``<作品名>-image<K>.jpg`` 放进了作品目录。本工具按图片**内容**识别（尺寸能整除 10、
+     小图之间有拼接缝、每部影片最后一张之前格子都是满的），有多部影片（-cd1 / -cd2 …）时先按“最后一张有空格”和影片时长把拼图分给各部影片
+     （旧工具把各部的拼图首尾相接编号），再还原到 ``<影片主名>.trickplay\\320 - 10x10\\``；超过 10 张时旧工具按字符串顺序编号
+     （0,1,10,11,…,2），本工具按同样的顺序还原原来的编号。没有 Pillow 就不识别图片。
+  ② 形态 B：rc9 的修复 / 配对工具把拼图放在 ``<作品目录>\\320 - 10x10\\``（位置不对）。整个文件夹搬到 ``<影片主名>.trickplay\\320 - 10x10``；
+     作品目录里有多部影片时，按拼图张数和影片时长判断属于哪一部，判断不了就不动。
+  ③ 目录名里重复了番号：``FC2-2213597 Fc2-Ppv 2213597 Weekend Limited …`` → ``FC2-2213597 Weekend Limited …``。
+     作品目录里以旧目录名开头的文件（影片、NFO、-poster / -fanart / -thumb / -image<K>、-cd<N>、字幕）和 ``….trickplay`` 文件夹一起改名；NFO 里的标题文字不动。
 
 安全：先预览、逐项勾选、确认后才改；全部是“改名 / 同盘移动”，不覆盖任何已存在的文件；每一步写入日志 CSV，可用“撤销”按日志还原。
 
@@ -25,17 +30,20 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ffcc_sheet_detect import PillowMissing, SheetInfo, analyze_sheet, have_pillow, strip_leading_number  # noqa: E402
+from ffcc_sheet_detect import (TRICKPLAY_SUFFIX, PillowMissing, SheetInfo, VideoInfo, analyze_sheet, assign_groups,  # noqa: E402
+                               have_pillow, is_sheet_file_name, is_trickplay_dir_name, list_videos, split_sheets,
+                               string_order, strip_leading_number, video_order_problem)
 
 OK = "可修复"
 _WORK_RE = re.compile(r"^FC2-([0-9]{5,8})(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 _SHEET_NAME_RE = re.compile(r"^(?P<stem>.+)-image(?P<k>[0-9]+)(?P<ext>\.(?:jpg|jpeg|png|webp))$", re.IGNORECASE)
 MAX_SHEETS = 200
+IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 
 
 @dataclass
 class Row:
-    kind: str                       # "sheet" 缩略图拼图 / "rename" 目录名重复番号
+    kind: str                       # "sheet" 缩略图拼图 / "trickdir" 缩略图文件夹整体搬位置 / "rename" 目录名重复番号
     work_dir: str                   # 扫描时的作品目录
     old: str                        # 源路径（拼图文件 / 作品目录）
     new: str                        # 目标路径
@@ -70,7 +78,22 @@ def _work_dirs(library: str, max_depth: int = 3) -> list[str]:
     return found
 
 
-def _sheet_rows(work_dir: str, names: list[str], warnings: list[str]) -> list[Row]:
+def _image_names(directory: str) -> list[str]:
+    try:
+        return sorted(n for n in os.listdir(directory)
+                      if os.path.splitext(n)[1].lower() in IMAGE_EXTENSIONS and os.path.isfile(os.path.join(directory, n)))
+    except OSError:
+        return []
+
+
+def _target_for(work_dir: str, video: VideoInfo, folder: str) -> str:
+    """Jellyfin 的位置：``<作品目录>\\<影片主名>.trickplay\\<宽> - 10x10``（每部影片各有一个）。"""
+    return os.path.join(work_dir, video.stem + TRICKPLAY_SUFFIX, folder)
+
+
+def _image_k_rows(work_dir: str, names: list[str], warnings: list[str]) -> list[Row]:
+    """形态 A：被旧配对工具当成普通图片的拼图 ``<作品名>-image<K>.jpg``。多部影片（-cd1 / -cd2 …）时，各部的拼图是首尾相接编号的，
+    要先按“最后一张有空格”和影片时长把它们分给各部影片，再各自还原到 ``<影片主名>.trickplay\\320 - 10x10\\``。"""
     candidates = []
     for name in names:
         match = _SHEET_NAME_RE.match(name)
@@ -91,36 +114,123 @@ def _sheet_rows(work_dir: str, names: list[str], warnings: list[str]) -> list[Ro
             sheets.append((k, name, ext, info))
     if not sheets or len(sheets) > MAX_SHEETS:
         return []
-    count = len(sheets)
+    videos = list_videos(work_dir, names)
     extensions = {ext for _k, _n, ext, _i in sheets}
     sizes = {(i.width, i.height) for _k, _n, _e, i in sheets}
-    ext = sorted(extensions)[0]
-    # 旧工具按 ``相对路径.casefold()`` 的字符串顺序给拼图编号 -image<K>：0,1,10,11,…,2,…；按同样的顺序还原原来的编号
-    originals = sorted((f"{index}{ext}" for index in range(count)), key=str.casefold)
-    restored = {name: originals[position] for position, (_k, name, _e, _i) in enumerate(sheets)}
-    problem = ""
+    problem, caution = "", ""
+    segments: list[int] = []
     if len(extensions) > 1 or len(sizes) > 1:
         problem = "这些拼图的扩展名或尺寸不一致，不自动恢复"
+    elif not videos:
+        problem = "作品目录里没有影片，不知道这些拼图属于哪一部"
     else:
-        by_index = sorted(sheets, key=lambda item: int(os.path.splitext(restored[item[1]])[0]))
-        for _k, name, _e, info in by_index[:-1]:
-            if info.trailing_empty > 2 or info.empty_tiles > 10:
-                problem = "拼图的先后顺序对不上（前面的拼图里有大片空格），不自动恢复"
-                break
+        problem = video_order_problem(videos)
+    if not problem:
+        partial = [info.trailing_empty > 2 or info.empty_tiles > 10 for _k, _n, _e, info in sheets]
+        found, note = split_sheets(partial, [v.expected for v in videos])
+        if found is None:
+            problem = note
+        else:
+            segments, caution = found, note
     folder = sheets[0][3].folder_name
-    target_dir = os.path.join(work_dir, folder)
-    if not problem and os.path.lexists(target_dir):
-        problem = f"作品目录里已经有“{folder}”，不覆盖、不混合"
-    rows = []
-    for _k, name, _e, info in sheets:
-        target = os.path.join(target_dir, restored[name])
-        row = Row("sheet", work_dir, os.path.join(work_dir, name), target, detail=f"{name}  →  {folder}\\{restored[name]}")
+    ext = sorted(extensions)[0]
+    rows: list[Row] = []
+    start = 0
+    for index, video in enumerate(videos if not problem else []):
+        size = segments[index]
+        target_dir = _target_for(work_dir, video, folder)
+        originals = string_order(size)                  # 这一段里第 p 张原来的编号 = originals[p]
+        blocked = f"“{video.stem}{TRICKPLAY_SUFFIX}\\{folder}”已经存在，不覆盖、不混合" if os.path.lexists(target_dir) else ""
+        for position in range(size):
+            _k, name, _e, info = sheets[start + position]
+            row = Row("sheet", work_dir, os.path.join(work_dir, name), os.path.join(target_dir, f"{originals[position]}{ext}"),
+                      detail=f"{name}  →  {video.stem}{TRICKPLAY_SUFFIX}\\{folder}\\{originals[position]}{ext}")
+            if blocked:
+                row.status, row.note = "不处理", blocked
+            else:
+                row.note = f"属于 {video.name}；拼图 {info.width}×{info.height}" + (f"；{caution}" if caution else "")
+            rows.append(row)
+        start += size
+    if problem:
+        for _k, name, _e, _info in sheets:
+            rows.append(Row("sheet", work_dir, os.path.join(work_dir, name), "", status="不处理", note=problem,
+                            detail=f"{name}  →  （{folder} 里的拼图）"))
+    return rows
+
+
+def _folder_rows(work_dir: str, names: list[str], warnings: list[str], blocked_by_images: bool) -> list[Row]:
+    """形态 B：``<作品目录>\\320 - 10x10\\0.jpg …`` 直接放在作品目录里（rc9 的修复 / 配对工具这样放的）。
+    正确位置是 ``<影片主名>.trickplay\\320 - 10x10``；整个文件夹搬过去（一次改名，里面的拼图原样不动）。"""
+    rows: list[Row] = []
+    for name in names:
+        folder_path = os.path.join(work_dir, name)
+        if not is_trickplay_dir_name(name) or not os.path.isdir(folder_path) or os.path.islink(folder_path):
+            continue
+        try:
+            inside = sorted(os.listdir(folder_path))
+        except OSError:
+            continue
+        sheet_files = [n for n in inside if is_sheet_file_name(n) and os.path.splitext(n)[1].lower() in IMAGE_EXTENSIONS]
+        row = Row("trickdir", work_dir, folder_path, "", detail=f"{name}\\  →  （<影片主名>{TRICKPLAY_SUFFIX}\\{name}\\）")
+        problem = ""
+        if not sheet_files:
+            continue
+        if len(sheet_files) != len(inside) or any(os.path.isdir(os.path.join(folder_path, n)) for n in inside):
+            problem = "文件夹里还有别的文件，不整体搬动"
+        elif blocked_by_images:
+            problem = "作品目录里还有 -image<K> 拼图，先处理那些再扫描"
+        elif not have_pillow():
+            warnings.append("没有 Pillow：无法核对“320 - 10x10”文件夹里的图片内容，这个文件夹不处理。请用 FFCC 安装目录自带的 Python 运行。")
+            continue
+        else:
+            numbers = sorted(int(os.path.splitext(n)[0]) for n in sheet_files)
+            if numbers != list(range(len(numbers))) or len({os.path.splitext(n)[1].lower() for n in sheet_files}) != 1:
+                problem = "拼图编号不连续或扩展名不一致，不自动搬动"
+            else:
+                for n in sheet_files:
+                    try:
+                        info, _why = analyze_sheet(os.path.join(folder_path, n))
+                    except PillowMissing:
+                        info = None
+                    if info is None:
+                        problem = f"{n} 不像快速缩略图的拼图，不整体搬动"
+                        break
+        if not problem:
+            videos = list_videos(work_dir, names)
+            problem = "作品目录里没有影片，不知道这个文件夹属于哪一部" if not videos else video_order_problem(videos)
+            if not problem:
+                chosen, why = assign_groups([len(sheet_files)], videos)
+                if chosen is None:
+                    problem = why
+                else:
+                    target = _target_for(work_dir, videos[chosen[0]], name)
+                    row.new = target
+                    row.detail = f"{name}\\  →  {videos[chosen[0]].stem}{TRICKPLAY_SUFFIX}\\{name}\\"
+                    if os.path.lexists(target):
+                        problem = f"“{videos[chosen[0]].stem}{TRICKPLAY_SUFFIX}\\{name}”已经存在，不覆盖、不混合"
+                    else:
+                        row.note = f"{len(sheet_files)} 张拼图，属于 {videos[chosen[0]].name}"
         if problem:
             row.status, row.note = "不处理", problem
-        else:
-            row.note = f"拼图 {info.width}×{info.height}（缝比值 {info.seam_v:.0f}/{info.seam_h:.0f}）"
         rows.append(row)
     return rows
+
+
+def _sheet_rows(work_dir: str, names: list[str], warnings: list[str]) -> list[Row]:
+    image_rows = _image_k_rows(work_dir, names, warnings)
+    return image_rows + _folder_rows(work_dir, names, warnings, blocked_by_images=bool(image_rows))
+
+
+def _companion_names(work_dir: str, old_name: str, names: list[str]) -> list[str]:
+    """作品目录里以旧目录名开头的文件，和同样以它开头的 ``….trickplay`` 文件夹（影片改名，缩略图文件夹要跟着改名）。"""
+    result = []
+    for name in names:
+        if not name.startswith(old_name) or not (len(name) == len(old_name) or name[len(old_name)] in ".-"):
+            continue
+        path = os.path.join(work_dir, name)
+        if os.path.isfile(path) or (os.path.isdir(path) and not os.path.islink(path) and name.lower().endswith(TRICKPLAY_SUFFIX)):
+            result.append(name)
+    return result
 
 
 def _rename_row(work_dir: str, names: list[str]) -> Row | None:
@@ -136,13 +246,12 @@ def _rename_row(work_dir: str, names: list[str]) -> Row | None:
     new_name = f"{number} {new_title}" if new_title else number
     parent = os.path.dirname(work_dir)
     new_path = os.path.join(parent, new_name)
-    files = [n for n in names if n.startswith(old_name) and (len(n) == len(old_name) or n[len(old_name)] in ".-")
-             and os.path.isfile(os.path.join(work_dir, n))]
+    files = _companion_names(work_dir, old_name, names)
     row = Row("rename", work_dir, work_dir, new_path, detail=f"{old_name}  →  {new_name}")
     if os.path.lexists(new_path):
         row.status, row.note = "不处理", "改名后的目录已经存在，不合并、不覆盖"
     else:
-        row.note = f"同时改名 {len(files)} 个文件"
+        row.note = f"同时改名 {len(files)} 个文件 / 缩略图文件夹"
     return row
 
 
@@ -182,8 +291,25 @@ def _rename_no_overwrite(old: str, new: str) -> tuple[bool, str]:
     return True, "已完成"
 
 
+def _ensure_dirs(work_dir: str, target_dir: str, record) -> bool:
+    """逐层建好 ``<影片主名>.trickplay`` / ``320 - 10x10``（每建一层记一条日志，撤销时按相反顺序删空目录）。"""
+    chain: list[str] = []
+    current = target_dir
+    while os.path.normcase(current) != os.path.normcase(work_dir) and not os.path.lexists(current):
+        chain.append(current)
+        current = os.path.dirname(current)
+    for directory in reversed(chain):
+        try:
+            os.mkdir(directory)
+            record("mkdir", True, "创建缩略图文件夹", "", directory)
+        except OSError as error:
+            record("mkdir", False, str(error), "", directory)
+            return False
+    return os.path.isdir(target_dir)
+
+
 def execute(rows: list[Row], log_dir: str) -> dict:
-    """先处理拼图（目录还是旧名），再处理目录改名（先改里面的文件，最后改目录；中途失败就不改目录）。"""
+    """先处理拼图（目录还是旧名），再处理目录改名（先改里面的文件和 .trickplay 文件夹，最后改目录；中途失败就不改目录）。"""
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, time.strftime("dirty_repair_%Y%m%d_%H%M%S.csv"))
     done = failed = 0
@@ -196,16 +322,16 @@ def execute(rows: list[Row], log_dir: str) -> dict:
             writer.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), op, "ok" if ok else "failed", note, old, new])
             handle.flush()
 
-        for row in (r for r in rows if r.kind == "sheet"):
+        for row in (r for r in rows if r.kind == "sheet" and r.new):
             target_dir = os.path.dirname(row.new)
-            if not os.path.lexists(target_dir) and os.path.isdir(os.path.dirname(target_dir)):
-                try:
-                    os.mkdir(target_dir)
-                    record("mkdir", True, "创建缩略图文件夹", "", target_dir)
-                except OSError as error:
-                    record("mkdir", False, str(error), "", target_dir)
-            ok, note = _rename_no_overwrite(row.old, row.new) if os.path.isdir(target_dir) else (False, "缩略图文件夹无法创建")
+            ready = _ensure_dirs(row.work_dir, target_dir, record)
+            ok, note = _rename_no_overwrite(row.old, row.new) if ready else (False, "缩略图文件夹无法创建")
             record("move", ok, note, row.old, row.new)
+            results.append((row, ok, note))
+        for row in (r for r in rows if r.kind == "trickdir" and r.new):
+            ready = _ensure_dirs(row.work_dir, os.path.dirname(row.new), record)
+            ok, note = _rename_no_overwrite(row.old, row.new) if ready else (False, "影片的缩略图文件夹无法创建")
+            record("move_dir", ok, note, row.old, row.new)
             results.append((row, ok, note))
         for row in (r for r in rows if r.kind == "rename"):
             old_name, new_name = os.path.basename(row.old), os.path.basename(row.new)
@@ -214,14 +340,13 @@ def execute(rows: list[Row], log_dir: str) -> dict:
                 names = sorted(os.listdir(row.old))
             except OSError as error:
                 names, ok, note = [], False, f"无法读取目录：{error}"
-            for name in names:
-                if ok and name.startswith(old_name) and (len(name) == len(old_name) or name[len(old_name)] in ".-") \
-                        and os.path.isfile(os.path.join(row.old, name)):
-                    new_file = new_name + name[len(old_name):]
-                    file_ok, file_note = _rename_no_overwrite(os.path.join(row.old, name), os.path.join(row.old, new_file))
-                    record("rename_file", file_ok, file_note, os.path.join(row.old, name), os.path.join(row.old, new_file))
-                    if not file_ok:
-                        ok, note = False, f"文件 {name}：{file_note}；目录名未改"
+            for name in _companion_names(row.old, old_name, names) if ok else []:
+                new_file = new_name + name[len(old_name):]
+                file_ok, file_note = _rename_no_overwrite(os.path.join(row.old, name), os.path.join(row.old, new_file))
+                record("rename_file", file_ok, file_note, os.path.join(row.old, name), os.path.join(row.old, new_file))
+                if not file_ok:
+                    ok, note = False, f"文件 {name}：{file_note}；目录名未改"
+                    break
             if ok:
                 ok, note = _rename_no_overwrite(row.old, row.new)
                 record("rename_dir", ok, note, row.old, row.new)
@@ -257,7 +382,7 @@ def undo(log_path: str) -> dict:
 
 SETTINGS = Path(__file__).with_name("dirty_repair_settings.json")
 LOG_DIR = Path(__file__).with_name("logs")
-KIND_LABEL = {"sheet": "缩略图拼图", "rename": "目录重名"}
+KIND_LABEL = {"sheet": "缩略图拼图", "trickdir": "缩略图文件夹", "rename": "目录重名"}
 
 
 def run_gui() -> None:
