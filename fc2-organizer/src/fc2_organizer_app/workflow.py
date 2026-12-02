@@ -29,6 +29,7 @@ from fc2_organizer.orchestration import (
 )
 from fc2_metadata_core.batch import BatchConfig
 from fc2_organizer.execution import ExecutionStatus
+from fc2_organizer.planning import OutputPolicy
 
 from fc2_organizer_app.companions import (
     CompanionOutcome,
@@ -39,6 +40,7 @@ from fc2_organizer_app.companions import (
     plan_transfer,
     scan_companions,
 )
+from fc2_organizer_app.covers import poster_from_thumb
 from fc2_organizer_app.multipart import PartSet, analyse, part_target_name
 from fc2_organizer_app.engines import EngineBundle, build_engine
 from fc2_organizer_app.imaging import ensure_converting
@@ -111,7 +113,43 @@ def same_path(a: str | None, b: str | None) -> bool:
 def settings_key(settings: AppSettings) -> tuple:
     """影响预览结果的配置（rc3 B01）：元数据模式、来源及其地址、Amane 地址。配置变化 ⇒ 旧预览失效。"""
     return (settings.metadata_mode, settings.amane_base_url,
-            tuple((s.source_id, s.enabled, s.base_url) for s in settings.sources))
+            tuple((s.source_id, s.enabled, s.base_url) for s in settings.sources), settings.name_with_title)
+
+
+_WORK_DIR_RE = re.compile(r"\A(FC2-[0-9]{5,8})(?:\s.*)?\Z", re.IGNORECASE | re.DOTALL)
+
+
+def library_work_directories(library_root: str) -> dict[str, list[str]]:
+    """rc6：媒体库根目录下已有的作品目录（名字是 ``<番号>`` 或 ``<番号> <标题>``）：``{规范番号: [目录名]}``。只列目录，不读文件。"""
+    found: dict[str, list[str]] = {}
+    try:
+        with os.scandir(library_root) as entries:
+            for entry in entries:
+                match = _WORK_DIR_RE.match(entry.name)
+                if match is not None and entry.is_dir(follow_symlinks=False):
+                    found.setdefault(match.group(1).upper(), []).append(entry.name)
+    except OSError:
+        return {}
+    return found
+
+
+# rc6：目录名 / 影片名 / NFO 带标题后路径更长。Windows 260 字符限制下，按媒体库路径长度给标题留出预算：
+# 最长路径 ≈ 库根 + \<名>\<名>-cd10<字幕后缀>（名 = 番号 + 空格 + 标题），再留 27 字符给后缀 / 分隔符
+_TITLE_MIN, _TITLE_MAX = 8, 60
+_NUMBER_NAME_LEN = len("FC2-12345678") + 1
+
+
+def title_budget(library_root: str) -> int:
+    """标题部分最多多少个 UTF-16 码元（小于最小值时返回 0 = 不带标题，只用番号）。"""
+    base = (259 - _wlen(os.path.abspath(library_root)) - 27) // 2
+    chars = base - _NUMBER_NAME_LEN
+    return 0 if chars < _TITLE_MIN else min(chars, _TITLE_MAX)
+
+
+def output_policy_for(settings: AppSettings, library_root: str) -> OutputPolicy:
+    """应用层的整理布局：默认 ``<番号> <标题>``；``name_with_title`` 关闭或媒体库路径太长时回到只用番号。"""
+    budget = title_budget(library_root) if settings.name_with_title else 0
+    return OutputPolicy(title_in_names=True, title_max_chars=budget) if budget else OutputPolicy()
 
 
 def distinct_numbers(name: str) -> list[str]:
@@ -280,7 +318,8 @@ class OrganizerSession:
             self._image_client = ensure_converting(HttpxImageClient())
         config = OrchestrationConfig(metadata=BatchConfig(max_in_flight_items=self.settings.max_in_flight_items))
         self._orchestrator = BatchOrchestrator(self._bundle.engine, self._image_client, self.library_root,
-                                               config=config)
+                                               config=config,
+                                               output_policy=output_policy_for(self.settings, self.library_root))
 
     async def aclose(self) -> None:
         try:
@@ -379,21 +418,31 @@ class OrganizerSession:
         refused: list[str] = []
         too_long: dict[int, int] = {}
         check_length = not long_paths_enabled()
+        library_dirs = library_work_directories(self.library_root)
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
+            # rc6：媒体库里已经有这部作品的目录（旧版只用番号命名，或标题 / 命名方式不同）→ 不再建一个新目录
+            planned_dir = os.path.basename(item.target_directory)
+            others = [d for d in library_dirs.get(item.canonical_number or "", ()) if d.casefold() != planned_dir.casefold()]
+            if others:
+                multipart_blocked[item.index] = (
+                    f"媒体库中已有这部作品的目录“{others[0]}”，与这次计划的目录“{planned_dir}”不同（标题或命名方式不同）："
+                    "为避免同一作品出现两个目录，本条未整理。请先处理已有目录（例如把新文件放进去，或改名 / 删除后重新预览）")
             media_target = item.final_media_path
             part_set = part_sets.get(item.index)
             parts: list[CompanionPlan] = []
             extra_plans: list[CompanionPlan] = []
             if part_set is not None:
                 directory = os.path.dirname(item.final_media_path)
+                stem = os.path.splitext(os.path.basename(item.final_media_path))[0]   # <番号> 或 <番号> <标题>（rc6）
                 media_target = os.path.join(directory, part_target_name(
-                    part_set.number, 1, os.path.splitext(item.final_media_path)[1]))
+                    stem, 1, os.path.splitext(item.final_media_path)[1], plain=part_set.plain))
                 if item.canonical_number != part_set.number:
                     multipart_blocked[item.index] = "多分段作品的番号与识别结果不一致，未整理"
                 for k, member in enumerate(part_set.members[1:], start=2):
-                    target = os.path.join(directory, part_target_name(part_set.number, k, os.path.splitext(member)[1]))
+                    target = os.path.join(directory, part_target_name(
+                        stem, k, os.path.splitext(member)[1], plain=part_set.plain))
                     plan = plan_transfer(item.index, member, target)
                     if plan is None:
                         multipart_blocked[item.index] = (f"第 {k} 段（{os.path.basename(member)}）不是常规文件或无法读取，"
@@ -547,11 +596,13 @@ class OrganizerSession:
         outcomes: list[CompanionOutcome] = []
         for item in result.items:
             plans = round_.part_plans.get(item.index, []) + round_.companions.get(item.index, [])
-            if not plans and item.index not in round_.multipart_targets:
-                continue
             # G2D-02：只在影片完全成功之后移动字幕。PARTIAL 的目标目录由 P4 的续传检查点管理，往其中放入字幕会使续传以
             # UNEXPECTED_ENTRY 被拒绝；字幕留在原处，续传成功的那一轮会把它们移到影片旁。
             done = item.disposition is ExecutionDisposition.EXECUTED and item.execution_status is ExecutionStatus.SUCCESS
+            if done and item.final_media_path:
+                poster_from_thumb(os.path.dirname(item.final_media_path))   # rc6：有缩略图而没有封面文件时复制为 poster.jpg
+            if not plans and item.index not in round_.multipart_targets:
+                continue
             # rc5：多分段作品先把 P4 发布的 <番号>.<ext> 改名为 -cd1；改名失败则其余分段与字幕都不移动（保留在原处）
             rename_error = rename_part_one(*round_.multipart_targets[item.index]) \
                 if done and item.index in round_.multipart_targets else None

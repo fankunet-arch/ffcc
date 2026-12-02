@@ -22,7 +22,7 @@ def _wire(monkeypatch, lab: Lab):
         def __init__(self, settings, library_root, *, home=None):
             bundle = EngineBundle(engine=ProgressEngine(lab.sources.engine()), mode="builtin", _closers=())
             client = HttpxImageClient(transport=httpx.MockTransport(lab.routes.handler))
-            super().__init__(AppSettings(), library_root, home=home, engine_bundle=bundle, image_client=client)
+            super().__init__(AppSettings(name_with_title=False), library_root, home=home, engine_bundle=bundle, image_client=client)
 
     monkeypatch.setattr(cli, "OrganizerSession", LabSession)
     import fc2_organizer_app.engines as engines

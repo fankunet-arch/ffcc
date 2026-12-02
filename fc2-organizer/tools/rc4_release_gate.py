@@ -30,12 +30,14 @@ import sys
 import time
 from pathlib import Path
 
-SAMPLES = {   # 合成视频文件名 → (预期番号, 分段序号)。rc3 真实联网测试的有效样本 + rc5 Owner 真实批次的三段作品
-    "FC2-PPV-1097500.mp4": ("FC2-1097500", None),
-    "【高画質】FC2-PPV-5012681 测试.mp4": ("FC2-5012681", None),
-    "489155.com@FC2PPV-4918854-1.mp4": ("FC2-4918854", 1),
-    "489155.com@FC2PPV-4918854-2.mp4": ("FC2-4918854", 2),
-    "489155.com@FC2PPV-4918854-3.mp4": ("FC2-4918854", 3),
+SAMPLES = {   # 合成视频文件名 → (预期番号, 类型, 序号)。类型：None 单文件 / "cd" 有分段后缀的完整分段组 / "plain" 无后缀、内容不同的同号文件
+    "FC2-PPV-1097500.mp4": ("FC2-1097500", None, None),                    # rc3 真实联网测试的有效样本
+    "【高画質】FC2-PPV-5012681 测试.mp4": ("FC2-5012681", None, None),
+    "489155.com@FC2PPV-4918854-1.mp4": ("FC2-4918854", "cd", 1),           # rc5：Owner 真实批次的三段作品
+    "489155.com@FC2PPV-4918854-2.mp4": ("FC2-4918854", "cd", 2),
+    "489155.com@FC2PPV-4918854-3.mp4": ("FC2-4918854", "cd", 3),
+    "a-FC2-PPV-5011531.mp4": ("FC2-5011531", "plain", 1),                  # rc6：同号、无后缀、内容不同 → -1 / -2
+    "b-FC2PPV-5011531.mp4": ("FC2-5011531", "plain", 2),
 }
 
 
@@ -179,16 +181,21 @@ def main() -> int:
                              timeout=1800)
     (work / "G6_organize_console.txt").write_text(out, encoding="utf-8")
     products, ok, downloaded = {}, code == 0, []
-    for name, (number, part) in SAMPLES.items():
-        folder = library / number
-        # rc5：多分段作品整理为 <番号>-cd<K>.mp4，且不能残留 <番号>.mp4
-        media = folder / (f"{number}-cd{part}.mp4" if part else f"{number}.mp4")
-        nfo = folder / f"{number}.nfo"
-        if part is not None:
-            products[f"{number}-cd{part}"] = {
+    for name, (number, kind, part) in SAMPLES.items():
+        # rc6：作品目录是 “<番号> <标题>”（标题可能被省略）；影片 / NFO 与目录同名
+        folders = [p for p in library.iterdir() if p.is_dir() and p.name.startswith(number + " ")] if library.is_dir() else []
+        folder = folders[0] if len(folders) == 1 else library / number
+        base = folder.name
+        titled = len(folders) == 1
+        # 多分段作品：有分段后缀 → <名>-cd<K>.mp4；rc6 无后缀、内容不同 → <名>-<K>.mp4；都不能残留 <名>.mp4
+        suffix = "" if kind is None else (f"-cd{part}" if kind == "cd" else f"-{part}")
+        media = folder / f"{base}{suffix}.mp4"
+        nfo = folder / f"{base}.nfo"
+        if kind is not None:
+            products[f"{number}{suffix}"] = {
                 "media_moved_intact": media.is_file() and sha256(media) == before[name] and not (source / name).exists(),
-                "no_plain_media": not (folder / f"{number}.mp4").exists()}
-            ok = ok and all(products[f"{number}-cd{part}"].values())
+                "no_plain_media": not (folder / f"{base}.mp4").exists(), "titled_directory": titled}
+            ok = ok and all(products[f"{number}{suffix}"].values())
             if part != 1:
                 continue
         images = sorted(p.name for p in folder.glob("*.jpg")) if folder.is_dir() else []
@@ -206,9 +213,13 @@ def main() -> int:
         nfo_text = nfo.read_text(encoding="utf-8") if nfo.is_file() else ""
         entry = {"media_moved_intact": media.is_file() and sha256(media) == before[name] and not (source / name).exists(),
                  "nfo": nfo.is_file() and number in nfo_text and "<title>" in nfo_text, "images": decoded,
-                 "images_all_jpeg": all(v.startswith("JPEG ") for v in decoded.values())}
+                 "images_all_jpeg": all(v.startswith("JPEG ") for v in decoded.values()),
+                 "titled_directory": titled,
+                 # rc6：有缩略图（thumb.jpg）就必须有封面文件（poster.jpg）
+                 "poster_when_thumb": "thumb.jpg" not in images or "poster.jpg" in images}
         products[number] = entry
-        ok = ok and entry["media_moved_intact"] and entry["nfo"] and entry["images_all_jpeg"]
+        ok = ok and entry["media_moved_intact"] and entry["nfo"] and entry["images_all_jpeg"] \
+            and entry["titled_directory"] and entry["poster_when_thumb"]
     # 来源是否提供某种图片取决于外部来源；门禁要求：写出的每张图片都是可解码的 JPEG，且本步骤至少写出一张图片
     gaps = [line.strip() for line in out.splitlines() if "资料缺口" in line]
     gate.record("G6", "安装版命令行：真实联网取元数据并整理合成文件，核对最终产物", ok and bool(downloaded), exit=code,

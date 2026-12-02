@@ -16,6 +16,7 @@ from pathlib import Path
 from fc2_organizer.planning.errors import UnsafeTargetComponentError
 
 __all__ = [
+    "display_base",
     "validate_path_component",
     "basenames_collide",
     "is_contained_within",
@@ -79,6 +80,37 @@ def validate_path_component(value: str, *, label: str) -> str:
         )
 
     return value
+
+
+_ELLIPSIS = "…"
+
+
+def _utf16_len(text: str) -> int:
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def display_base(canonical_number: str, title: str | None, max_title_chars: int) -> str:
+    """rc6: the ``<number> <title>`` base name used for the directory / media / NFO names when the policy opts in.
+
+    Pure. The title is made Windows-safe (illegal characters and controls become spaces, whitespace collapsed, no
+    trailing space / dot) and cut to ``max_title_chars`` UTF-16 code units (never inside a surrogate pair), ending in
+    an ellipsis when it was cut. An empty title (or one that is empty after cleaning) gives the bare number."""
+    if type(title) is not str:
+        return canonical_number
+    cleaned = "".join(" " if (ch in _ILLEGAL_CHARS or ord(ch) < 0x20 or ord(ch) == 0x7F) else ch for ch in title)
+    cleaned = " ".join(cleaned.split()).strip(" .")
+    if not cleaned:
+        return canonical_number
+    if _utf16_len(cleaned) > max_title_chars:
+        kept, used = [], _utf16_len(_ELLIPSIS)
+        for ch in cleaned:
+            width = _utf16_len(ch)
+            if used + width > max_title_chars:
+                break
+            kept.append(ch)
+            used += width
+        cleaned = ("".join(kept).rstrip(" .") + _ELLIPSIS) if kept else cleaned[:1]
+    return f"{canonical_number} {cleaned}"
 
 
 def basenames_collide(a: str, b: str) -> bool:

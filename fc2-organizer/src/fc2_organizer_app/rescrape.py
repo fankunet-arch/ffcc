@@ -40,6 +40,7 @@ from fc2_organizer.orchestration.stages import (
 )
 from fc2_organizer.planning import OutputPolicy
 
+from fc2_organizer_app.covers import poster_from_thumb
 from fc2_organizer_app.imaging import ensure_converting, role_failure_text
 from fc2_organizer_app.locks import BusyError, directory_lock
 
@@ -121,38 +122,49 @@ def _nonempty_dir(path: str) -> bool:
 
 
 def _artifact_paths(directory: str, number: str, policy: OutputPolicy) -> dict[str, str]:
-    return {"nfo": os.path.join(directory, number + policy.nfo_extension),
+    # rc6：NFO 与作品目录同名（目录是 ``<番号>`` 或 ``<番号> <标题>``；旧布局中二者相同，行为不变）
+    return {"nfo": os.path.join(directory, os.path.basename(directory) + policy.nfo_extension),
             "poster": os.path.join(directory, policy.poster_filename),
             "fanart": os.path.join(directory, policy.fanart_filename),
             "thumb": os.path.join(directory, policy.thumb_filename),
             "extrafanart": os.path.join(directory, policy.extrafanart_dirname)}
 
 
-_CD_STEM = re.compile(r"(FC2-[0-9]{5,8})-cd([0-9]{1,2})", re.IGNORECASE)
+def is_work_directory(dirname: str, number: str) -> bool:
+    """rc6：作品目录名是 ``<番号>``（rc1–rc5 的布局）或 ``<番号> <标题>``（rc6 起的默认布局）。"""
+    low, wanted = os.path.normcase(dirname), os.path.normcase(number)
+    return low == wanted or (low.startswith(wanted + " ") and len(low) > len(wanted) + 1)
+
+
+_PART_STEM = re.compile(r"\A(?P<base>.+?)-(?:cd)?(?P<k>[0-9]{1,2})\Z", re.IGNORECASE | re.DOTALL)
 
 
 def _multipart_layout(items) -> dict[str, int]:
-    """rc5：识别本软件整理出的多分段布局——目录名为 ``<番号>``，其中恰好是 ``<番号>-cd1 .. -cdN``（N ≥ 2，同一扩展名），
-    且没有 ``<番号>.<ext>``。返回 {源路径（normcase）: 分段序号}；其它情况不在此列（照旧按单文件规则判断）。"""
-    groups: dict[tuple[str, str], list[tuple[int, str, str]]] = {}
-    plain: set[tuple[str, str]] = set()
+    """识别本软件整理出的多分段布局——作品目录里恰好是 ``<目录名>-cd1 .. -cdN``（rc5 的有分段后缀作品）或 ``<目录名>-1 .. -N``
+    （rc6 的无后缀、内容不同的同号文件），N ≥ 2，序号连续，且没有 ``<目录名>.<ext>``。返回 {源路径（normcase）: 分段序号}；
+    其它情况不在此列（照旧按单文件规则判断）。"""
+    groups: dict[tuple[str, str], list[tuple[int, str]]] = {}
+    single: set[tuple[str, str]] = set()
     for item in items:
         directory = os.path.dirname(item.source_path)
-        stem, ext = os.path.splitext(os.path.basename(item.source_path))
-        match = _CD_STEM.fullmatch(stem)
-        key_dir = os.path.normcase(directory)
-        if match is not None and os.path.normcase(os.path.basename(directory)) == os.path.normcase(match.group(1)):
-            groups.setdefault((key_dir, match.group(1).upper()), []).append(
-                (int(match.group(2)), ext.lower(), item.source_path))
-        elif normalize_fc2_number(stem).canonical is not None:
-            plain.add((key_dir, normalize_fc2_number(stem).canonical.upper()))
+        dirname = os.path.basename(directory)
+        stem = os.path.splitext(os.path.basename(item.source_path))[0]
+        number = normalize_fc2_number(dirname).canonical
+        if number is None or not is_work_directory(dirname, number):
+            continue
+        key = (os.path.normcase(directory), os.path.normcase(dirname))
+        if os.path.normcase(stem) == os.path.normcase(dirname):
+            single.add(key)
+            continue
+        match = _PART_STEM.match(stem)
+        if match is not None and os.path.normcase(match.group("base")) == os.path.normcase(dirname):
+            groups.setdefault(key, []).append((int(match.group("k")), item.source_path))
     roles: dict[str, int] = {}
     for key, members in groups.items():
-        numbers = sorted(k for k, _e, _p in members)
-        if key in plain or len(members) < 2 or numbers != list(range(1, len(members) + 1)) \
-                or len({e for _k, e, _p in members}) != 1:
+        numbers = sorted(k for k, _p in members)
+        if key in single or len(members) < 2 or numbers != list(range(1, len(members) + 1)):
             continue
-        for k, _e, path in members:
+        for k, path in members:
             roles[os.path.normcase(path)] = k
     return roles
 
@@ -181,10 +193,11 @@ def scan_library(root: str, *, policy: OutputPolicy | None = None,
                 raw.append([item, directory, number, "organized", ""])
             continue
         stem = os.path.splitext(name)[0]
-        if os.path.normcase(stem) != os.path.normcase(number) \
-                or os.path.normcase(os.path.basename(directory)) != os.path.normcase(number):
+        dirname = os.path.basename(directory)
+        if os.path.normcase(stem) != os.path.normcase(dirname) or not is_work_directory(dirname, number):
             raw.append([item, directory, number, "not_organized",
-                        f"不在整理布局中（应为 {number}\\{number}{os.path.splitext(name)[1]}），重刮不处理"])
+                        f"不在整理布局中（应为 {number}\\{number}{os.path.splitext(name)[1]} 或 "
+                        f"{number} <标题>\\{number} <标题>{os.path.splitext(name)[1]}），重刮不处理"])
             continue
         raw.append([item, directory, number, "organized", ""])
     by_number: dict[str, list] = {}
@@ -265,6 +278,20 @@ def _media_item(entry: LibraryEntry) -> DiscoveredMediaItem:
                                extension=os.path.splitext(name)[1].lower(), size=size)
 
 
+def _retarget(requests, plan_directory: str, directory: str, number: str, policy: OutputPolicy):
+    """rc6：把规划（只含番号的布局）产出的各产物路径改到现有作品目录下；NFO 与该目录同名。目录相同（旧布局）时原样返回。"""
+    if os.path.normcase(plan_directory) == os.path.normcase(directory):
+        return requests
+    bare_nfo = number + policy.nfo_extension
+    out = []
+    for request in requests:
+        relative = os.path.relpath(request.target_path, plan_directory)
+        if relative == bare_nfo:
+            relative = os.path.basename(directory) + policy.nfo_extension
+        out.append(ArtifactWriteRequest(request.kind, os.path.join(directory, relative), request.content, request.ordinal))
+    return tuple(out)
+
+
 def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisitionResult | None,
            policy: OutputPolicy, image_error: bool = False) -> RescrapeOutcome:
     """规划 → 发布 → NFO → 产物清单 → 只写缺失文件（同步，工作线程中执行）。"""
@@ -274,7 +301,10 @@ def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisition
     if type(plan) is ItemIssue:
         outcome.status_code, outcome.reason = "FAILED", "无法生成计划（元数据不满足要求）"
         return outcome
-    if os.path.normcase(plan.target_directory.absolute_path) != os.path.normcase(entry.directory):
+    # rc6：重刮按**现有目录名**写入（``<番号>`` 或 ``<番号> <标题>``）。规划仍用只含番号的布局，只是把目标目录与 NFO 名换成现有的
+    plan_directory = plan.target_directory.absolute_path
+    if os.path.normcase(os.path.dirname(plan_directory)) != os.path.normcase(os.path.dirname(entry.directory)) \
+            or not is_work_directory(os.path.basename(entry.directory), entry.number):
         outcome.status_code, outcome.reason = "BLOCKED", "计划目录与现有目录不一致，未写入"
         return outcome
     record = publication_stage(plan, aggregation)
@@ -289,6 +319,7 @@ def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisition
     if type(requests) is ItemIssue:
         outcome.status_code, outcome.reason = "FAILED", "产物清单校验失败"
         return outcome
+    requests = _retarget(requests, plan_directory, entry.directory, entry.number, policy)
     wanted = set(entry.missing) & _MODE_ROLES[mode]
     offered = {_KIND_ROLE[r.kind] for r in requests}
     nfo_request = next(r for r in requests if r.kind is ArtifactKind.NFO)
@@ -300,7 +331,7 @@ def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisition
             outcome.written.append(outcome.candidate)
             return outcome
         wanted = {"nfo"}
-    extrafanart_dir = plan.extrafanart_directory.absolute_path
+    extrafanart_dir = os.path.join(entry.directory, policy.extrafanart_dirname)
     if "extrafanart" in wanted and "extrafanart" in offered and not _exists(extrafanart_dir):
         try:
             os.mkdir(extrafanart_dir)
@@ -326,6 +357,11 @@ def _apply(entry: LibraryEntry, aggregation, mode: str, images: ImageAcquisition
         except Exception as exc:  # noqa: BLE001 - 单个文件失败不影响其它文件 / 条目
             failures += 1
             outcome.gaps.append(f"{os.path.basename(request.target_path)} 写入失败（{type(exc).__name__}）")
+    if "poster" in wanted and "poster" not in offered:       # rc6：有缩略图而没有封面文件时复制为 poster.jpg（不下载）
+        copied = poster_from_thumb(entry.directory, thumb_name=policy.thumb_filename, poster_name=policy.poster_filename)
+        if copied is not None:
+            outcome.written.append(copied)
+            offered.add("poster")
     failed_roles = {f.role.value for f in (images.failures if images is not None else ())}
     not_offered = wanted - offered
     download_failed = {role for role in not_offered if role in failed_roles or (image_error and role != "nfo")}

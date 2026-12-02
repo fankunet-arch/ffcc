@@ -19,6 +19,7 @@ from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, ItemW
 
 from fc2_organizer_app.companions import CompanionStatus
 from fc2_organizer_app.imaging import role_failure_text
+from fc2_organizer_app.multipart import part_target_name
 from fc2_organizer_app.workflow import PreviewRound, RunResult, film_in_library
 
 __all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT",
@@ -172,8 +173,10 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         part_set = round_.part_sets.get(item.index)
         if part_set is not None and item.index in round_.multipart_targets and not excluded:
             target = round_.multipart_targets[item.index][1]
-            gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … "
-                           f"{part_set.number}-cd{part_set.count}{Path(target).suffix}")
+            first_stem = Path(target).stem
+            base = first_stem[: -len("-1")] if part_set.plain else first_stem[: -len("-cd1")]
+            last = part_target_name(base, part_set.count, Path(target).suffix, plain=part_set.plain)
+            gaps.insert(0, f"多分段作品：共 {part_set.count} 段，整理为 {Path(target).name} … {last}")
         elif part_set is not None:
             gaps.insert(0, _set_not_processed(part_set))        # R5-05：第 1 段未就绪 / 阻塞时也说明这是 N 段作品
         rows.append(ReportRow(

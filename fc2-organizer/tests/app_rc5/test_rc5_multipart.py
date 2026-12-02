@@ -102,11 +102,20 @@ def test_owner_batch_complete_sets_are_organised_as_cd_parts(tmp_path):
     lab = _owner_lab(tmp_path)
     before = {rel: _sha(lab.src / rel) for _k, rel, _n in OWNER_BATCH}
     round_, run = _organize(lab)
-    assert executable_count(round_) == 3
+    assert executable_count(round_) == 4          # 三部分段作品 + rc6：FC2-4825061 的两个内容不同的文件编号整理
     preview = {Path(r.source_path).name: r for r in preview_rows(round_)}
     assert preview["489155.com@FC2PPV-4918854-1.mp4"].target_media_path.endswith("FC2-4918854-cd1.mp4")
     assert "共 3 段" in preview["489155.com@FC2PPV-4918854-1.mp4"].gaps
     rows = {r.number: r for r in result_rows(run)}
+    # rc6（Owner 2026-12-02）：FC2-4825061 的两个文件内容不同 → 按文件名顺序整理为 -1 / -2（FC2-… 排在【U5A5.COM】… 之前）
+    pair = rows["FC2-4825061"]
+    assert pair.status_code == "SUCCESS" and "2 / 2 段已入库" in pair.gaps
+    pair_dir = lab.library / "FC2-4825061"
+    assert _sha(pair_dir / "FC2-4825061-1.mp4") == before[OWNER_BATCH[0][1]]
+    assert _sha(pair_dir / "FC2-4825061-2.mp4") == before[OWNER_BATCH[1][1]]
+    assert not (pair_dir / "FC2-4825061.mp4").exists() and (pair_dir / "FC2-4825061.nfo").is_file()
+    for _k, rel, _n in OWNER_BATCH[:2]:
+        assert not (lab.src / rel).exists()
     for number, count in (("FC2-4916111", 2), ("FC2-4917715", 2), ("FC2-4918854", 3)):
         row = rows[number]
         assert row.status_code == "SUCCESS", (number, row.gaps)
@@ -123,11 +132,38 @@ def test_owner_batch_complete_sets_are_organised_as_cd_parts(tmp_path):
         assert not (lab.src / rel).exists()
     assert (lab.library / "FC2-4918854" / "FC2-4918854-cd2.srt").is_file()
     assert (lab.library / "FC2-4918854" / "FC2-4918854-cd1.zh.srt").is_file()
-    # 不完整（两份同号、都没有分段后缀）：阻塞、原样保留、写明原因
-    dup = rows["FC2-4825061"]
-    assert dup.status_code == "BLOCKED" and "没有分段后缀" in dup.reason
-    for _k, rel, _n in OWNER_BATCH[:2]:
-        assert _sha(lab.src / rel) == before[rel]
+
+
+def test_identical_unsuffixed_copies_are_a_duplicate_and_stay_blocked(tmp_path):
+    """rc6：同号、都没有分段后缀、逐字节相同 = 重复下载：不能整理成两段，整组阻塞、源文件保留，原因写明。"""
+    lab = Lab(tmp_path, [success_film("a", "dl/FC2-PPV-4825061.mp4", "FC2-4825061"),
+                         success_film("b", "dl/【站点】FC2PPV-4825061.mp4", "FC2-4825061")])
+    (lab.src / "dl" / "【站点】FC2PPV-4825061.mp4").write_bytes((lab.src / "dl" / "FC2-PPV-4825061.mp4").read_bytes())
+    round_, run = _organize(lab)
+    assert executable_count(round_) == 0
+    rows = result_rows(run)
+    assert {r.status_code for r in rows} == {"BLOCKED"} and all("逐字节相同" in r.reason for r in rows)
+    assert lab.tree(lab.library) == [] and len(lab.tree(lab.src)) == 2
+
+
+def test_unsuffixed_files_with_different_content_are_numbered_in_file_name_order(tmp_path):
+    lab = Lab(tmp_path, [success_film("a", "dl/b-FC2-PPV-1701101.mp4", "FC2-1701101"),
+                         success_film("b", "dl/a-FC2-PPV-1701101.mp4", "FC2-1701101"),
+                         success_film("c", "dl/c-FC2-PPV-1701101.mkv", "FC2-1701101")])
+    names = {"dl/a-FC2-PPV-1701101.mp4": "-1.mp4", "dl/b-FC2-PPV-1701101.mp4": "-2.mp4", "dl/c-FC2-PPV-1701101.mkv": "-3.mkv"}
+    before = {rel: _sha(lab.src / rel) for rel in names}
+    _round, run = _organize(lab)
+    assert [r.status_code for r in result_rows(run)] == ["SUCCESS"]
+    for rel, suffix in names.items():
+        target = lab.library / "FC2-1701101" / f"FC2-1701101{suffix}"
+        assert target.is_file() and _sha(target) == before[rel] and not (lab.src / rel).exists()
+
+
+def test_mixed_suffixed_and_plain_files_still_block(tmp_path):
+    lab = Lab(tmp_path, [success_film("a", "FC2-PPV-1701201.mp4", "FC2-1701201"),
+                         success_film("b", "FC2-PPV-1701201-2.mp4", "FC2-1701201")])
+    _round, run = _organize(lab)
+    assert {r.status_code for r in result_rows(run)} == {"BLOCKED"} and lab.tree(lab.library) == []
 
 
 def test_rename_failure_keeps_parts_in_place_and_retry_completes(tmp_path, monkeypatch):

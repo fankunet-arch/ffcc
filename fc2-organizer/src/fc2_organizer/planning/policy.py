@@ -60,6 +60,11 @@ class OutputPolicy:
     fanart_filename: str = DEFAULT_FANART_FILENAME
     thumb_filename: str = DEFAULT_THUMB_FILENAME
     extrafanart_dirname: str = DEFAULT_EXTRAFANART_DIRNAME
+    # rc6 (Owner request 2026-12-02): optional ``<number> <title>`` directory / media / NFO names. Off by default, so the
+    # frozen bare-number layout (and every closed test) is unchanged unless a caller opts in. ``title_max_chars`` bounds
+    # the title part (UTF-16 code units, an ellipsis is appended when it is cut).
+    title_in_names: bool = False
+    title_max_chars: int = 40
 
     def __post_init__(self) -> None:
         for name in _STR_FIELDS:
@@ -68,6 +73,12 @@ class OutputPolicy:
                 raise InvalidOutputPolicyError(
                     f"OutputPolicy.{name} must be a non-empty str, got {value!r}"
                 )
+        if type(self.title_in_names) is not bool:
+            raise InvalidOutputPolicyError(f"OutputPolicy.title_in_names must be a bool, got {self.title_in_names!r}")
+        if type(self.title_max_chars) is not int or not 1 <= self.title_max_chars <= 120:
+            raise InvalidOutputPolicyError(
+                f"OutputPolicy.title_max_chars must be an int in 1..120, got {self.title_max_chars!r}"
+            )
 
         if not self.nfo_extension.startswith("."):
             raise InvalidOutputPolicyError(

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gc
 import time
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -41,7 +42,7 @@ def install_lab_session(monkeypatch, gui, lab, *, fail_preflight: dict | None = 
             bundle = EngineBundle(engine=ProgressEngine(lab.sources.engine()), mode="builtin", _closers=(),
                                   preflight=preflight)
             client = HttpxImageClient(transport=httpx.MockTransport(lab.routes.handler))
-            super().__init__(AppSettings(), library_root, home=home, engine_bundle=bundle, image_client=client)
+            super().__init__(AppSettings(name_with_title=False), library_root, home=home, engine_bundle=bundle, image_client=client)
 
     monkeypatch.setattr(gui, "OrganizerSession", LabSession)
     return flags
@@ -62,6 +63,7 @@ def make_app(monkeypatch, lab):
     dialogs.install(monkeypatch, gui)
     monkeypatch.setattr(gui.OrganizerApp, "_check_pending", lambda self: None)
     app = gui.OrganizerApp(root, lab.home)
+    app.settings = replace(app.settings, name_with_title=False)   # rc6：这些用例验证旧的 <番号> 布局（带标题布局见 tests/app_rc6）
     app.source_var.set(str(lab.src))
     app.library_var.set(str(lab.library))
     return gui, root, app, dialogs

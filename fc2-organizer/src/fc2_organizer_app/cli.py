@@ -112,6 +112,8 @@ def cmd_config(args, home: Path) -> int:
         changes["max_in_flight_items"] = args.concurrency
     if getattr(args, "batch_size", None) is not None:
         changes["preview_batch_size"] = args.batch_size
+    if getattr(args, "name_with_title", None) is not None:
+        changes["name_with_title"] = args.name_with_title == "yes"
     if args.source_deadline is not None:
         changes["source_deadline_seconds"] = args.source_deadline
     sources = {s.source_id: s for s in settings.sources}
@@ -144,6 +146,7 @@ def cmd_config(args, home: Path) -> int:
           f"已同意写入 Amane 元数据库：{'是' if settings.amane_acknowledge_metadata_writes else '否'}")
     print(f"并发条目数：{settings.max_in_flight_items}；单来源超时：{settings.source_deadline_seconds} 秒；"
           f"每轮预览条目数：{settings.preview_batch_size}")
+    print("目录 / 文件名：" + ("<番号> <标题>（标题过长会省略）" if settings.name_with_title else "只用番号"))
     for s in settings.sources:
         print(f"  来源 {s.source_id:<10} {'启用' if s.enabled else '停用'}  {s.base_url or '（默认地址）'}")
     return 0
@@ -468,6 +471,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--clear-token", action="store_true")
     p.add_argument("--concurrency", type=int)
     p.add_argument("--batch-size", type=int, help="每轮预览 / 整理的最多条目数（1..2000；大目录分批处理）")
+    p.add_argument("--name-with-title", choices=("yes", "no"),
+                   help="目录 / 影片 / NFO 名是否带标题（yes = “<番号> <标题>”，默认；no = 只用番号）")
     p.add_argument("--source-deadline", type=float)
     p.add_argument("--enable", action="append", metavar="SOURCE")
     p.add_argument("--disable", action="append", metavar="SOURCE")

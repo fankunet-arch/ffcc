@@ -209,15 +209,22 @@ def _child_name(directory: str, path: str) -> str | None:
 def _check_layout(plan: OrganizePlan) -> None:
     number = plan.canonical_number
     target_directory = plan.target_directory.absolute_path
+    # rc6: the work directory is ``<number>`` (the frozen layout) or, when the planner opted in to titled names,
+    # ``<number> <title>`` -- exactly one component directly under the library root that starts with the number followed
+    # by a space. The media / NFO names derive from that same base. Every other check below is unchanged.
+    base = number
     if target_directory != os.path.join(plan.library_root, number):
-        raise _plan_error(PlanGraphRejectionReason.TARGET_DIRECTORY_LAYOUT)
-    media_name = number + plan.source_extension.lower()
+        titled = _child_name(plan.library_root, target_directory)
+        if titled is None or not titled.startswith(number + " ") or len(titled) <= len(number) + 1:
+            raise _plan_error(PlanGraphRejectionReason.TARGET_DIRECTORY_LAYOUT)
+        base = titled
+    media_name = base + plan.source_extension.lower()
     if plan.target_media_path.absolute_path != os.path.join(target_directory, media_name):
         raise _plan_error(PlanGraphRejectionReason.MEDIA_NAME_MISMATCH)
     nfo_name = _child_name(target_directory, plan.nfo_path.absolute_path)
-    if nfo_name is None or not nfo_name.startswith(number):
+    if nfo_name is None or not nfo_name.startswith(base):
         raise _plan_error(PlanGraphRejectionReason.NFO_NAME_INVALID)
-    nfo_extension = nfo_name[len(number):]
+    nfo_extension = nfo_name[len(base):]
     if not nfo_extension.startswith(".") or len(nfo_extension) < 2:
         raise _plan_error(PlanGraphRejectionReason.NFO_NAME_INVALID)
     names = [media_name, nfo_name]
@@ -226,7 +233,7 @@ def _check_layout(plan: OrganizePlan) -> None:
         if child is None:
             raise _plan_error(PlanGraphRejectionReason.ARTIFACT_LAYOUT)
         names.append(child)
-    for component in (number, *names):
+    for component in (base, *names):
         if validate_created_component(component) is not None:
             raise _plan_error(PlanGraphRejectionReason.UNSAFE_COMPONENT)
     for i in range(len(names)):

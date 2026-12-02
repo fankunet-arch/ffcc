@@ -26,6 +26,9 @@ AUTHORIZED_TEST_CHANGES = {
     ("tests/amane_adapter/test_amane_missing_core.py", "90f7392"),
 }
 AUTHORIZED_TEST_FILES = {name for name, _commit in AUTHORIZED_TEST_CHANGES}
+# rc6：CLOSED 包 fc2_organizer 中被 Owner 授权修改的 4 个文件（逐个列出，不用通配）
+RC6_CORE_FILES = (r"src/fc2_organizer/planning/policy\.py", r"src/fc2_organizer/planning/planner\.py",
+                  r"src/fc2_organizer/planning/paths\.py", r"src/fc2_organizer/execution/validation\.py")
 ALLOWED = (
     r"src/fc2_amane_batch/.+", r"src/fc2_organizer_app/.+", r"tests/amane_batch/.+", r"tests/app_v1/.+",
     r"tools/(run_amane_batch_gate|run_p6_fatal_gate|diag_image_coverage|build_v1_release|verify_v1_install)\.py",
@@ -41,16 +44,21 @@ ALLOWED = (
     r"docs/review/RC4_.+", r"docs/acceptance/evidence/RC4_EVIDENCE/.+",
     # rc5（Owner 2026-12-01 真实批次反馈：多分段整理、验证页识别、新增来源）：应用层测试、rc5 报告与证据
     r"tests/app_rc5/.+", r"docs/review/RC5_.+", r"docs/acceptance/evidence/RC5_EVIDENCE/.+",
+    # rc6（Owner 2026-12-02：目录 / 文件名带标题、同号无后缀文件编号整理、封面）：应用层测试、rc6 报告与证据；
+    # 以及 CLOSED 的 fc2_organizer 中**按文件名逐个**授权的 4 个文件（可选的“带标题名称”策略，默认关闭，旧布局与全部既有测试不变）
+    r"tests/app_rc6/.+", r"docs/review/RC6_.+", r"docs/acceptance/evidence/RC6_EVIDENCE/.+",
+    *RC6_CORE_FILES,
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
 )
 ZERO_DIFF = (
-    r"src/fc2_metadata_core/.+", r"src/fc2_organizer/.+", r"adapters/amane/.+", r"pyproject\.toml",
+    r"src/fc2_metadata_core/.+", r"src/fc2_organizer/(?!planning/(?:policy|planner|paths)\.py$|execution/validation\.py$).+",
+    r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/).+",
 )
 
 
@@ -91,7 +99,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -168,6 +176,26 @@ def test_rc4_extension_does_not_open_closed_scopes():
     for name in ("tools/rc4_anything_else.py", "tests/unit/images/test_images_jpeg.py",
                  "docs/acceptance/evidence/RC4_OTHER.json"):
         assert not allowed(name), name
+
+
+def test_rc6_core_authorisation_is_exactly_four_files_and_nothing_else():
+    """rc6 红孪生：只有逐个列出的 4 个文件可以改；同一包里的其它文件（执行器、图片、材料化……）与元数据核心仍必须零 diff。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("src/fc2_organizer/planning/policy.py", "src/fc2_organizer/planning/planner.py",
+                 "src/fc2_organizer/planning/paths.py", "src/fc2_organizer/execution/validation.py",
+                 "tests/app_rc6/test_rc6_titles.py", "docs/review/RC6_LIVE_PRODUCTION_TEST_REPORT.md",
+                 "docs/acceptance/evidence/RC6_EVIDENCE/x.json"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_organizer/execution/transfer.py", "src/fc2_organizer/execution/seal.py",
+                 "src/fc2_organizer/planning/models.py", "src/fc2_organizer/planning/__init__.py",
+                 "src/fc2_organizer/materialization/atomic.py", "src/fc2_organizer/images/jpeg.py",
+                 "src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_metadata_core/aggregation/merge.py"):
+        assert zero(name) and not allowed(name), name
 
 
 def test_r3d_06_an_authorised_commit_is_valid_only_for_its_own_file():

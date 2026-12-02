@@ -96,10 +96,14 @@ class AppSettings:
     library_root: str = ""
     last_source_dir: str = ""
     preview_batch_size: int = DEFAULT_PREVIEW_BATCH   # rc3 G02：每轮预览 / 整理的最多条目数（大目录分轮处理）
+    # rc6（Owner 2026-12-02）：目录名 / 影片名 / NFO 名用 “<番号> <标题>”（标题过长会省略）；False = 只用番号（rc1–rc5 的布局）
+    name_with_title: bool = True
 
     def validated(self) -> "AppSettings":
         if self.metadata_mode not in METADATA_MODES:
             raise SettingsError("metadata_mode 必须是 builtin 或 amane")
+        if type(self.name_with_title) is not bool:
+            raise SettingsError("name_with_title 必须是布尔值")
         if type(self.amane_base_url) is not str or not self.amane_base_url:
             raise SettingsError("amane_base_url 必须是非空字符串")
         if type(self.amane_acknowledge_metadata_writes) is not bool:

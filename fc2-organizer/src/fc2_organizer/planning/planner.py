@@ -45,6 +45,7 @@ from fc2_organizer.planning.models import (
 )
 from fc2_organizer.planning.paths import (
     basenames_collide,
+    display_base,
     is_fully_qualified_absolute_root,
     validate_path_component,
 )
@@ -160,7 +161,14 @@ def build_organize_plan(
             "drive)"
         )
 
-    directory_name = validate_path_component(canonical_number, label="target directory name")
+    # rc6: with ``policy.title_in_names`` the directory / media / NFO base is ``<number> <title>`` (title cleaned and
+    # shortened by ``display_base``); otherwise it is the bare canonical number, exactly as frozen.
+    base_name = (
+        display_base(canonical_number, metadata.title, policy.title_max_chars)
+        if policy.title_in_names
+        else canonical_number
+    )
+    directory_name = validate_path_component(base_name, label="target directory name")
     # Extension normalization (contract section 7): the container itself is
     # never changed, only its casing -- defensive even though the P4-C1
     # scanner already lowercases every discovered extension, because
@@ -169,10 +177,10 @@ def build_organize_plan(
     # able to bypass normalization here.
     normalized_extension = media_item.extension.lower()
     media_basename = validate_path_component(
-        f"{canonical_number}{normalized_extension}", label="target media filename"
+        f"{base_name}{normalized_extension}", label="target media filename"
     )
     nfo_basename = validate_path_component(
-        f"{canonical_number}{policy.nfo_extension}", label="NFO filename"
+        f"{base_name}{policy.nfo_extension}", label="NFO filename"
     )
     poster_basename = validate_path_component(policy.poster_filename, label="poster filename")
     fanart_basename = validate_path_component(policy.fanart_filename, label="fanart filename")

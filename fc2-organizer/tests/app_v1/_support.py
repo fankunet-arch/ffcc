@@ -22,6 +22,8 @@ __all__ = ["Lab", "Film", "success_film", "fail_outcome", "with_outcomes"]
 class Lab:
     """一个合成整理现场：``src/``（脏目录）、``library/``（目标库）、``home/``（应用配置 / 日志）。"""
 
+    name_with_title = False     # rc6：默认用旧的 <番号> 布局（既有用例）；带标题布局的用例设为 True
+
     def __init__(self, tmp_path: Path, films: list[Film], *, library: Path | None = None) -> None:
         self.root = tmp_path
         self.src = tmp_path / "src"
@@ -46,8 +48,8 @@ class Lab:
     def session(self) -> OrganizerSession:
         bundle = EngineBundle(engine=ProgressEngine(self.sources.engine()), mode="builtin", _closers=())
         client = HttpxImageClient(transport=httpx.MockTransport(self.routes.handler))
-        return OrganizerSession(AppSettings(), str(self.library), home=self.home, engine_bundle=bundle,
-                                image_client=client)
+        return OrganizerSession(AppSettings(name_with_title=self.name_with_title), str(self.library), home=self.home,
+                                engine_bundle=bundle, image_client=client)
 
     def run(self, coroutine):
         return asyncio.run(coroutine)

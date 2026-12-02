@@ -70,6 +70,8 @@ def test_b04_statuses_are_consistent_across_rows_csv_json_and_journal(tmp_path):
              success_film("dup2", "FC2-PPV-1600013.mkv", "FC2-1600013", directory="b")]
     lab = Lab(tmp_path, films)
     lab.write("misc/holiday.mp4", b"v")
+    # rc6：同号、都没有分段后缀的文件内容不同时会编号整理（-1 / -2）；这里要保留“同号冲突 → 阻塞”的覆盖，所以让它们逐字节相同（重复下载）
+    (lab.src / "b" / "FC2-PPV-1600013.mkv").write_bytes((lab.src / "a" / "FC2-PPV-1600013.mp4").read_bytes())
     round_, run = _organize(lab)
     rows = result_rows(run)
     codes = {Path(r.source_path).name: r.status_code for r in rows}

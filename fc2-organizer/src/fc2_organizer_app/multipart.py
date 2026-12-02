@@ -12,7 +12,9 @@ P4（CLOSED）只整理“一个番号 = 一个媒体文件 = ``<番号>.<ext>``
 * 序号恰好是 1、2 … N（N ≥ 2，最多 ``MAX_PARTS``），没有缺号、没有重复；
 * 位于同一目录、扩展名相同（不区分大小写）。
 
-只有一个文件、或者有不带后缀的同号文件（可能是重复下载或完整版与分段并存）时都不整理。本模块只读：不打开、不移动文件。
+rc6（Owner 2026-12-02）：同一番号的几个文件**都没有**分段后缀、且内容两两不同（Owner 确认是目录中不同的文件）时，按文件名顺序
+整理为 ``<名>-1.<ext>``、``<名>-2.<ext>`` …；其中有逐字节相同的文件（重复下载）、或有的带后缀有的不带（完整版与分段并存）时仍整组阻塞。
+本模块只读（只在比较同号文件内容时读取文件）：不移动文件。
 """
 
 from __future__ import annotations
@@ -35,8 +37,9 @@ _INFO_RE = re.compile(
 @dataclass(frozen=True)
 class PartSet:
     number: str                    # 规范番号 FC2-xxxxxxx
-    members: tuple[str, ...]       # 源文件路径，按分段序号 1..N 排列
+    members: tuple[str, ...]       # 源文件路径，按分段序号 1..N 排列（plain 组按文件名顺序）
     style: str                     # "" = 纯数字；否则关键字（小写）
+    plain: bool = False            # rc6：同号、都没有分段后缀、内容不同的文件 → 目标名 <名>-1、<名>-2（不是 -cdK）
 
     @property
     def count(self) -> int:
@@ -74,37 +77,73 @@ def _distinct_numbers(name: str) -> set[str]:
     return {m.group(1) for m in _FC2_TOKEN_RE.finditer(name)}
 
 
-def part_target_name(number: str, index: int, extension: str) -> str:
-    return f"{number}-cd{index}{extension.lower()}"
+def part_target_name(stem: str, index: int, extension: str, *, plain: bool = False) -> str:
+    """多分段作品第 ``index`` 段的目标文件名：``<stem>-cd<K>.<ext>``（有分段后缀的完整分段组），
+    或 ``<stem>-<K>.<ext>``（rc6：同号、都没有分段后缀、内容不同的文件）。``stem`` 是作品目录 / 第 1 段在 P4 中的主名。"""
+    return f"{stem}-{index}{extension.lower()}" if plain else f"{stem}-cd{index}{extension.lower()}"
 
 
-def _reason(paths: list[str]) -> tuple[str | None, list[str]]:
-    """完整分段组返回 ``(None, 按序号排列的路径)``；否则返回 ``(原因, [])``。"""
+def _identical_pairs(paths: list[str]) -> list[tuple[str, str]] | None:
+    """逐字节相同的文件对（先比大小，大小相同才比内容）；任一文件无法读取 → ``None``。"""
+    import filecmp
+    sizes: dict[int, list[str]] = {}
+    for path in paths:
+        try:
+            sizes.setdefault(os.path.getsize(path), []).append(path)
+        except OSError:
+            return None
+    pairs: list[tuple[str, str]] = []
+    for same in sizes.values():
+        for i in range(len(same)):
+            for j in range(i + 1, len(same)):
+                try:
+                    if filecmp.cmp(same[i], same[j], shallow=False):
+                        pairs.append((same[i], same[j]))
+                except OSError:
+                    return None
+    return pairs
+
+
+def _reason(paths: list[str]) -> tuple[str | None, list[str], bool]:
+    """完整分段组返回 ``(None, 按序号排列的路径, 是否为“无后缀、内容不同”的编号组)``；否则返回 ``(原因, [], False)``。"""
     if any(len(_distinct_numbers(os.path.basename(p))) > 1 for p in paths):
-        return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [])        # R5-03（rc3 F03 同一规则）
+        return ("其中有文件名含多个不同的 FC2 番号（无法确定是哪部作品）", [], False)        # R5-03（rc3 F03 同一规则）
     infos = [segment_info(os.path.basename(p)) for p in paths]
     plain = sum(1 for i in infos if i is None)
+    if plain == len(paths):
+        # rc6（Owner 2026-12-02）：同号、都没有分段后缀的文件。Owner 确认它们是目录中两个不同的文件——内容不同就按文件名顺序
+        # 编号为 -1、-2 …整理；逐字节相同的是重复下载，不能整理成两段（只保留一个）
+        if len(paths) > MAX_PARTS:
+            return (f"文件超过 {MAX_PARTS} 个", [], False)
+        pairs = _identical_pairs(paths)
+        if pairs is None:
+            return ("其中有文件无法读取，无法确认内容是否相同", [], False)
+        if pairs:
+            a, b = pairs[0]
+            return (f"其中 {os.path.basename(a)} 与 {os.path.basename(b)} 逐字节相同（重复下载），只需保留一个", [], False)
+        ordered = sorted(paths, key=lambda p: (os.path.basename(p).casefold(), os.path.normcase(p)))
+        return None, ordered, True
     if plain:
-        return (f"其中 {plain} 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）", [])
+        return (f"其中 {plain} 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）", [], False)
     if any(style.startswith("(") for style, _k in infos):
-        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [])   # R5-06
+        return ("括号中的序号（如 “(1)”“(2)”）通常是重复下载时自动加的编号，不当作分段", [], False)   # R5-06
     if len({style for style, _k in infos}) > 1:
-        return ("分段后缀的写法不一致", [])
+        return ("分段后缀的写法不一致", [], False)
     if len({os.path.normcase(os.path.dirname(p)) for p in paths}) > 1:
-        return ("这些分段不在同一个目录中", [])
+        return ("这些分段不在同一个目录中", [], False)
     if len({os.path.splitext(p)[1].lower() for p in paths}) > 1:
-        return ("这些分段的文件类型（扩展名）不同", [])
+        return ("这些分段的文件类型（扩展名）不同", [], False)
     numbers = [k for _s, k in infos]
     if len(set(numbers)) != len(numbers):
-        return ("分段序号重复", [])
+        return ("分段序号重复", [], False)
     if len(paths) > MAX_PARTS:
-        return (f"分段超过 {MAX_PARTS} 个", [])
+        return (f"分段超过 {MAX_PARTS} 个", [], False)
     missing = sorted(set(range(1, max(numbers) + 1)) - set(numbers))
     if 0 in numbers or missing:
         text = "、".join(str(k) for k in missing) if missing else "0"
-        return (f"分段不完整（缺第 {text} 段）" if missing else "分段序号从 0 开始，无法确定顺序", [])
+        return (f"分段不完整（缺第 {text} 段）" if missing else "分段序号从 0 开始，无法确定顺序", [], False)
     ordered = [p for _k, p in sorted(zip(numbers, paths))]
-    return None, ordered
+    return None, ordered, False
 
 
 def analyse(items) -> MultipartAnalysis:
@@ -121,15 +160,15 @@ def analyse(items) -> MultipartAnalysis:
         if len(members) < 2:
             continue
         paths = [m.source_path for m in members]
-        reason, ordered = _reason(paths)
+        reason, ordered, plain = _reason(paths)
         if reason is None:
-            style = segment_info(os.path.basename(ordered[0]))[0]
-            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style)
+            style = "" if plain else segment_info(os.path.basename(ordered[0]))[0]
+            sets[os.path.normcase(ordered[0])] = PartSet(number, tuple(ordered), style, plain)
             hidden.update(os.path.normcase(p) for p in ordered[1:])
             continue
         names = "、".join(os.path.basename(p) for p in paths[:4]) + ("…" if len(paths) > 4 else "")
-        text = (f"同一作品 {number} 在本批中有 {len(paths)} 个文件（{names}），{reason}：不是完整的分段组，"
-                "本条不会被整理，源文件保留。处理方法：如果它们是同一作品的几段，把文件名改为 "
+        text = (f"同一作品 {number} 在本批中有 {len(paths)} 个文件（{names}），{reason}：本条不会被整理，源文件保留。"
+                "处理方法：如果它们是同一作品的几段，把文件名改为 "
                 f"{number}-1、{number}-2 …（或 -cd1、-cd2 …）后重新预览即可整理；如果是重复文件，只保留一个")
         for path in paths:
             notes[os.path.normcase(path)] = text

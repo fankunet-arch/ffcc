@@ -229,7 +229,7 @@ def _routes(lab: Lab, payloads: dict[str, tuple[str, bytes]]):
 def _session(lab: Lab, handler) -> OrganizerSession:
     bundle = EngineBundle(engine=ProgressEngine(lab.sources.engine()), mode="builtin", _closers=())
     client = HttpxImageClient(transport=httpx.MockTransport(handler))
-    return OrganizerSession(AppSettings(), str(lab.library), home=lab.home, engine_bundle=bundle, image_client=client)
+    return OrganizerSession(AppSettings(name_with_title=False), str(lab.library), home=lab.home, engine_bundle=bundle, image_client=client)
 
 
 def _organize(lab: Lab, handler):
@@ -306,6 +306,8 @@ def test_rescrape_fills_a_missing_webp_thumb_as_jpeg(tmp_path):
     # 来源从不提供 poster / fanart（EL-061 既有行为），所以整体为 PARTIAL；关键是 thumb 已补写为真实 JPEG、没有 thumb 缺口
     assert [o.status_code for o in outcomes] in (["SUCCESS"], ["PARTIAL"])
     assert img.decode_size(thumb.read_bytes()) == ("JPEG", (64, 64))
+    # rc6：整理时已经由缩略图复制出 poster.jpg，所以只缺被删除的缩略图；来源仍不提供 fanart
+    assert (thumb.parent / "poster.jpg").is_file()
     assert [os.path.basename(p) for p in outcomes[0].written] == [thumb.name]
     assert not [g for g in outcomes[0].gaps if g.startswith("thumb")]
-    assert set(outcomes[0].gaps) == {"来源未提供 fanart", "来源未提供 poster"}
+    assert set(outcomes[0].gaps) == {"来源未提供 fanart"}
