@@ -1,0 +1,751 @@
+{
+ "as_delivered": {
+  "items": [
+   {
+    "id": "V01",
+    "expected_number": "FC2-1097500",
+    "expected_outcome": "organize",
+    "recognized": "FC2-1097500",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "field_sources": "number←av123; release←av123; runtime←av123; source_urls←av123; tags←av123; title←av123",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": null,
+    "ref_available": false,
+    "nfo": {
+     "uniqueid": "FC2-1097500",
+     "premiered": "2019-05-31",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": null,
+    "subtitles": [
+     {
+      "subtitle": "FC2-PPV-1097500.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "V02",
+    "expected_number": "FC2-1713543",
+    "expected_outcome": "organize",
+    "recognized": "FC2-1713543",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.831,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-1713543",
+     "premiered": "2021-03-07",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2021-04-07",
+    "subtitles": []
+   },
+   {
+    "id": "V03",
+    "expected_number": "FC2-1858921",
+    "expected_outcome": "organize",
+    "recognized": "FC2-1858921",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net,av123; source_urls←fc2db_net,av123; tags←fc2db_net; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.75,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-1858921",
+     "premiered": "2021-06-08",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2021-06-10",
+    "subtitles": [
+     {
+      "subtitle": "Fc2-Ppv-1858921.zh.ass",
+      "in_library": true,
+      "still_in_source": false
+     },
+     {
+      "subtitle": "Fc2-Ppv-1858921.en.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "V04",
+    "expected_number": "FC2-2086710",
+    "expected_outcome": "organize",
+    "recognized": "FC2-2086710",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net,av123; source_urls←fc2db_net,av123; tags←fc2db_net; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.863,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-2086710",
+     "premiered": "2021-08-27",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2021-08-29",
+    "subtitles": []
+   },
+   {
+    "id": "V05",
+    "expected_number": "FC2-2733270",
+    "expected_outcome": "organize",
+    "recognized": "FC2-2733270",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.797,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-2733270",
+     "premiered": "2022-03-18",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2022-03-19",
+    "subtitles": []
+   },
+   {
+    "id": "V06",
+    "expected_number": "FC2-3078940",
+    "expected_outcome": "organize",
+    "recognized": "FC2-3078940",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "number←ppvdatabank,av123; publisher←ppvdatabank; release←av123; runtime←ppvdatabank; source_urls←ppvdatabank,av123; tags←av123; thumb_urls←ppvdatabank; title←ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.849,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-3078940",
+     "premiered": "2022-08-25",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2022-09-29",
+    "subtitles": []
+   },
+   {
+    "id": "V07",
+    "expected_number": "FC2-4134556",
+    "expected_outcome": "organize",
+    "recognized": "FC2-4134556",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net,ppvdatabank,av123; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.17,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-4134556",
+     "premiered": "2023-12-18",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2023-12-21",
+    "subtitles": []
+   },
+   {
+    "id": "V08",
+    "expected_number": "FC2-4493606",
+    "expected_outcome": "organize",
+    "recognized": "FC2-4493606",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "来源未提供 poster；来源未提供 fanart；来源未提供 thumb；来源未提供 extrafanart",
+    "field_sources": "number←javarchive; source_urls←javarchive; title←javarchive",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.809,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-4493606",
+     "premiered": null,
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2024-07-11",
+    "subtitles": []
+   },
+   {
+    "id": "V09",
+    "expected_number": "FC2-4699133",
+    "expected_outcome": "organize",
+    "recognized": "FC2-4699133",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net,ppvdatabank; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.196,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-4699133",
+     "premiered": "2025-06-02",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2025-06-02",
+    "subtitles": [
+     {
+      "subtitle": "【高画質】FC2-PPV-4699133 作品テスト.chs.forced.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "V10",
+    "expected_number": "FC2-4972767",
+    "expected_outcome": "organize",
+    "recognized": "FC2-4972767",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank; runtime←fc2db_net,ppvdatabank; source_urls←fc2db_net,ppvdatabank; tags←fc2db_net; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": null,
+    "ref_available": false,
+    "nfo": {
+     "uniqueid": "FC2-4972767",
+     "premiered": "2026-09-06",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": null,
+    "subtitles": []
+   },
+   {
+    "id": "V11",
+    "expected_number": "FC2-5000434",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5000434",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.29,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5000434",
+     "premiered": "2026-11-18",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-22",
+    "subtitles": [
+     {
+      "subtitle": "中文名称 FC2-PPV-5000434 测试.简体.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "V12",
+    "expected_number": "FC2-5004730",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5004730",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net,ppvdatabank; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.361,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5004730",
+     "premiered": "2026-11-09",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-13",
+    "subtitles": []
+   },
+   {
+    "id": "V13",
+    "expected_number": "FC2-5006406",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5006406",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.297,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5006406",
+     "premiered": "2026-11-10",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-13",
+    "subtitles": []
+   },
+   {
+    "id": "V14",
+    "expected_number": "FC2-5007068",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5007068",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net,av123; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.066,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5007068",
+     "premiered": "2026-11-11",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-13",
+    "subtitles": []
+   },
+   {
+    "id": "V15",
+    "expected_number": "FC2-5007686",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5007686",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.192,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5007686",
+     "premiered": "2026-11-17",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-19",
+    "subtitles": []
+   },
+   {
+    "id": "V16",
+    "expected_number": "FC2-5008160",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5008160",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net,ppvdatabank; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.246,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5008160",
+     "premiered": "2026-11-13",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-15",
+    "subtitles": [
+     {
+      "subtitle": "FC2-PPV-5008160-C.ja.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "V17",
+    "expected_number": "FC2-5009482",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5009482",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net,ppvdatabank; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.25,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5009482",
+     "premiered": "2026-11-16",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-23",
+    "subtitles": []
+   },
+   {
+    "id": "V18",
+    "expected_number": "FC2-5010420",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5010420",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net,ppvdatabank",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.092,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5010420",
+     "premiered": "2026-11-19",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-20",
+    "subtitles": []
+   },
+   {
+    "id": "V19",
+    "expected_number": "FC2-5011531",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5011531",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,ppvdatabank,av123; publisher←fc2db_net,ppvdatabank; release←fc2db_net,ppvdatabank,av123; runtime←fc2db_net; source_urls←fc2db_net,ppvdatabank,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net,ppvdatabank; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.292,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5011531",
+     "premiered": "2026-11-20",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-22",
+    "subtitles": []
+   },
+   {
+    "id": "V20",
+    "expected_number": "FC2-5012681",
+    "expected_outcome": "organize",
+    "recognized": "FC2-5012681",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true,
+    "title_sim_ref": 0.205,
+    "ref_available": true,
+    "nfo": {
+     "uniqueid": "FC2-5012681",
+     "premiered": "2026-11-22",
+     "title_equals_row": true,
+     "uniqueid_ok": true
+    },
+    "ref_date": "2026-11-23",
+    "subtitles": [
+     {
+      "subtitle": "subs_dir\\FC2-PPV-5012681.zh-CN.srt",
+      "in_library": true,
+      "still_in_source": false
+     },
+     {
+      "subtitle": "subs_dir\\FC2-PPV-5012681.en.srt",
+      "in_library": true,
+      "still_in_source": false
+     }
+    ]
+   },
+   {
+    "id": "D01",
+    "expected_number": "FC2-1261799",
+    "expected_outcome": "blocked_number_conflict",
+    "recognized": "FC2-1261799",
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "同一作品 FC2-1261799 在本批中有 2 个文件（FC2-PPV-1261799.mp4、fc2_1261799 (1).mp4），其中 1 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）：本条不会被整理，源文件保留。处理方法：如果它们是同一作品的几段，把文件名改为 FC2-1261799-1、FC2-1261799-2 …（或 -cd1、-cd2 …）后重新预览即可整理；如果是重复文件，只保留一个",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": true
+   },
+   {
+    "id": "D02",
+    "expected_number": "FC2-1261799",
+    "expected_outcome": "blocked_number_conflict",
+    "recognized": "FC2-1261799",
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "同一作品 FC2-1261799 在本批中有 2 个文件（FC2-PPV-1261799.mp4、fc2_1261799 (1).mp4），其中 1 个文件没有分段后缀（可能是重复下载，或完整版与分段并存）：本条不会被整理，源文件保留。处理方法：如果它们是同一作品的几段，把文件名改为 FC2-1261799-1、FC2-1261799-2 …（或 -cd1、-cd2 …）后重新预览即可整理；如果是重复文件，只保留一个",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": true
+   },
+   {
+    "id": "D03",
+    "expected_number": "FC2-1528279",
+    "expected_outcome": "blocked_number_conflict",
+    "recognized": "FC2-1528279",
+    "recognized_ok": true,
+    "status_code": "SUCCESS",
+    "reason": "",
+    "gaps": "多分段作品：2 / 2 段已入库；poster 由缩略图复制；来源未提供 fanart；来源未提供 extrafanart",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true
+   },
+   {
+    "id": "D04",
+    "expected_number": "FC2-1528279",
+    "expected_outcome": "blocked_number_conflict",
+    "recognized": "FC2-1528279",
+    "recognized_ok": true,
+    "status_code": null,
+    "reason": null,
+    "gaps": null,
+    "field_sources": null,
+    "title_present": false,
+    "number_ok": false
+   },
+   {
+    "id": "D05",
+    "expected_number": "FC2-4174411",
+    "expected_outcome": "blocked_target_exists",
+    "recognized": "FC2-4174411",
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "媒体库中已有这部作品的目录“FC2-4174411”，与这次计划的目录“FC2-4174411 超有名アイドルグループオーディション通過のスレンダー美尻ボディ！ゆきちゃんを過去最長の挿入時間に挑戦させた末、濃厚精子…”不同（标题或命名方式不同）：为避免同一作品出现两个目录，本条未整理。请先处理已有目录（例如把新文件放进去，或改名 / 删除后重新预览）",
+    "gaps": "",
+    "field_sources": "actors←fc2db_net; number←fc2db_net,av123; publisher←fc2db_net; release←fc2db_net,av123; runtime←fc2db_net; source_urls←fc2db_net,av123; tags←fc2db_net,av123; thumb_urls←fc2db_net; title←fc2db_net",
+    "title_present": true,
+    "number_ok": true
+   },
+   {
+    "id": "I01",
+    "expected_number": "FC2-9999991",
+    "expected_outcome": "failed_no_metadata",
+    "recognized": "FC2-9999991",
+    "recognized_ok": true,
+    "status_code": "FAILED",
+    "reason": "所有来源都未取得元数据（metadata）",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": true
+   },
+   {
+    "id": "I02",
+    "expected_number": "FC2-87654321",
+    "expected_outcome": "failed_no_metadata",
+    "recognized": "FC2-87654321",
+    "recognized_ok": true,
+    "status_code": "FAILED",
+    "reason": "所有来源都未取得元数据（metadata）",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": true
+   },
+   {
+    "id": "I03",
+    "expected_number": null,
+    "expected_outcome": "unrecognized",
+    "recognized": null,
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "文件名中未识别到 FC2 番号（number_recognition）",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": false
+   },
+   {
+    "id": "I04",
+    "expected_number": null,
+    "expected_outcome": "unrecognized",
+    "recognized": null,
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "文件名中未识别到 FC2 番号（number_recognition）",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": false
+   },
+   {
+    "id": "I05",
+    "expected_number": null,
+    "expected_outcome": "unrecognized",
+    "recognized": null,
+    "recognized_ok": true,
+    "status_code": "BLOCKED",
+    "reason": "文件名中未识别到 FC2 番号（number_recognition）",
+    "gaps": "",
+    "field_sources": "",
+    "title_present": false,
+    "number_ok": false
+   }
+  ],
+  "metrics": {
+   "recognition_all_30_correct": 30,
+   "recognition_valid_20_correct": 20,
+   "metadata_obtained_valid": 20,
+   "metadata_obtained_rate": 1.0,
+   "accuracy_number_ok_of_obtained": 20,
+   "title_checked_against_ref": 18,
+   "title_match_ref_ge_0_6": 6,
+   "title_low_similarity": [
+    [
+     "V07",
+     "FC2-4134556",
+     0.17
+    ],
+    [
+     "V09",
+     "FC2-4699133",
+     0.196
+    ],
+    [
+     "V11",
+     "FC2-5000434",
+     0.29
+    ],
+    [
+     "V12",
+     "FC2-5004730",
+     0.361
+    ],
+    [
+     "V13",
+     "FC2-5006406",
+     0.297
+    ],
+    [
+     "V14",
+     "FC2-5007068",
+     0.066
+    ],
+    [
+     "V15",
+     "FC2-5007686",
+     0.192
+    ],
+    [
+     "V16",
+     "FC2-5008160",
+     0.246
+    ],
+    [
+     "V17",
+     "FC2-5009482",
+     0.25
+    ],
+    [
+     "V18",
+     "FC2-5010420",
+     0.092
+    ],
+    [
+     "V19",
+     "FC2-5011531",
+     0.292
+    ],
+    [
+     "V20",
+     "FC2-5012681",
+     0.205
+    ]
+   ],
+   "complete_success_valid": 20,
+   "partial_valid": 0,
+   "failed_valid": [],
+   "contract_90pct_reference_number_and_title": "20/20 = 100%"
+  },
+  "safety": {
+   "source_files_lost": [],
+   "user_files_unchanged": {
+    "FC2-4174411/FC2-4174411.mp4": true,
+    "FC2-4174411/my_notes.txt": true
+   },
+   "source_files_changed_in_place": [],
+   "readme_srt_still_in_source": true,
+   "files_now_in_library": 91,
+   "files_left_in_source": 9
+  },
+  "gui_csv_json": {
+   "report": "result-20261202-020103.json",
+   "gui_rows": 29,
+   "json_rows": 29,
+   "csv_rows": 29,
+   "json_equals_gui": true,
+   "csv_equals_gui": true,
+   "csv_columns": [
+    "序号",
+    "源文件",
+    "番号",
+    "状态码",
+    "状态",
+    "原因",
+    "资料缺口",
+    "目标媒体",
+    "标题",
+    "字段来源",
+    "字幕",
+    "警告",
+    "可重试"
+   ]
+  }
+ }
+}
