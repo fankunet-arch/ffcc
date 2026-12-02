@@ -20,6 +20,7 @@ from fc2_organizer.orchestration import ExecutionDisposition, IssueReason, ItemW
 from fc2_organizer_app.companions import CompanionStatus
 from fc2_organizer_app.imaging import role_failure_text
 from fc2_organizer_app.multipart import part_target_name
+from fc2_organizer_app.sidecar_trickplay import KIND as TRICKPLAY_KIND, trickplay_root
 from fc2_organizer_app.workflow import PreviewRound, RunResult, film_in_library
 
 __all__ = ["ReportRow", "preview_rows", "result_rows", "export_report", "REASON_TEXT", "COMPANION_TEXT",
@@ -157,6 +158,16 @@ def _excluded_reason(index: int, holder) -> str | None:
     return None
 
 
+def _trickplay_folders(plans) -> dict[str, list]:
+    """rc10：把一部影片的 ``.trickplay`` 文件逐个计划 / 结果按目标文件夹合并成一项（报告里不逐文件列出几十行）。"""
+    folders: dict[str, list] = {}
+    for plan in plans:
+        root = trickplay_root(plan.target_path)
+        if root is not None:
+            folders.setdefault(root, []).append(plan)
+    return folders
+
+
 def preview_rows(round_: PreviewRound) -> list[ReportRow]:
     rows = []
     state_text = {PreviewState.READY: "可整理", PreviewState.BLOCKED: "阻塞", PreviewState.UNPREPARED: "未就绪"}
@@ -185,8 +196,10 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
             reason=reason,
             target_media_path=target, title=title, field_sources=sources,
             # rc7：影片旁边的图片也列在这一栏（前缀“图片”），预览时就能看到它们会被改成什么名字
-            subtitles="; ".join(("图片 " if s.kind == "image" else "") + f"{Path(s.source_path).name} → {Path(s.target_path).name}"
-                                for s in subs),
+            subtitles="; ".join([("图片 " if s.kind == "image" else "") + f"{Path(s.source_path).name} → {Path(s.target_path).name}"
+                                 for s in subs if s.kind != TRICKPLAY_KIND]
+                                + [f"缩略图文件夹 {Path(trickplay_root(group[0].source_path) or '').name} → {Path(root).name}（{len(group)} 个文件）"
+                                   for root, group in _trickplay_folders(s for s in subs if s.kind == TRICKPLAY_KIND).items()]),
             warnings=",".join(w.value for w in item.warnings), retryable="",
             status_code="BLOCKED" if excluded else state_code[item.state], gaps="；".join(gaps)))
     return rows
@@ -210,9 +223,13 @@ def _result_code(item, companions, too_long: bool) -> tuple[str, list[str]]:
             gaps.extend(f"分段 {Path(c.plan.target_path).name} 未入库（{c.detail or COMPANION_TEXT[c.status]}）"
                         for c in bad_parts)
         bad_images = [c for c in bad if c.plan.kind == "image"]
-        bad_subs = [c for c in bad if c.plan.kind not in ("part", "image")]
+        bad_tricks = [c for c in bad if c.plan.kind == TRICKPLAY_KIND]
+        bad_subs = [c for c in bad if c.plan.kind not in ("part", "image", TRICKPLAY_KIND)]
         if bad_subs:
             gaps.append(f"{len(bad_subs)} 个字幕未完成")
+        if bad_tricks:      # rc10：缩略图文件夹里的文件没有移动完（源文件保留在原处）
+            gaps.append(f"缩略图文件夹有 {len(bad_tricks)} 个文件未移动"
+                        f"（{bad_tricks[0].detail or COMPANION_TEXT[bad_tricks[0].status]}）")
         if bad_images:      # rc7：影片旁边的图片没有移动（源文件保留在原处）
             gaps.append(f"{len(bad_images)} 张图片未移动（{bad_images[0].detail or COMPANION_TEXT[bad_images[0].status]}）")
         if status is ExecutionStatus.SUCCESS:
@@ -240,6 +257,8 @@ def _result_status(item, companions) -> str:
                 return "部分成功（多分段作品未全部入库，未入库的分段保留在原处，可重试）"
             if bad and all(c.plan.kind == "image" for c in bad):
                 return "部分成功（图片未移动，源图片保留在原处，可重试）"
+            if bad and all(c.plan.kind in ("image", TRICKPLAY_KIND) for c in bad):
+                return "部分成功（图片 / 缩略图文件未移动完，源文件保留在原处，可重试）"
             return "部分成功（字幕未完成，可重试字幕）" if bad else "成功"
         if status is ExecutionStatus.PARTIAL:
             # G2-04：区分“影片已入库、附属文件未完成”与“影片尚未入库（源仍在，可续传）”
@@ -261,10 +280,33 @@ def _source_aware(text: str, item) -> str:
 
 def _companion_text(outcome) -> str:
     image = outcome.plan.kind == "image"
+    trick = outcome.plan.kind == TRICKPLAY_KIND
     if outcome.status is CompanionStatus.FAILED and not os.path.exists(outcome.plan.source_path):
-        return "移动后校验未通过，源已不在原处，请核对目标图片" if image else "移动后校验未通过，源已不在原处，请核对目标字幕"
+        return ("移动后校验未通过，源已不在原处，请核对目标图片" if image
+                else "移动后校验未通过，源已不在原处，请核对目标缩略图文件" if trick
+                else "移动后校验未通过，源已不在原处，请核对目标字幕")
     text = COMPANION_TEXT[outcome.status]
-    return text.replace("字幕", "图片") if image else text
+    return text.replace("字幕", "图片") if image else text.replace("字幕", "缩略图文件") if trick else text
+
+
+def _trickplay_result_texts(outcomes) -> list[str]:
+    """rc10：每个 ``.trickplay`` 文件夹一句话：全部移动 / 其中几个没有移动。"""
+    texts = []
+    for root, group in _trickplay_folders_of(outcomes).items():
+        moved = sum(1 for c in group if c.status is CompanionStatus.MOVED)
+        source = Path(trickplay_root(group[0].plan.source_path) or "").name
+        texts.append(f"缩略图文件夹 {source} → {Path(root).name}：已移动 {moved} / {len(group)} 个文件"
+                     + ("" if moved == len(group) else f"（{_companion_text(next(c for c in group if c.status is not CompanionStatus.MOVED))}）"))
+    return texts
+
+
+def _trickplay_folders_of(outcomes) -> dict[str, list]:
+    folders: dict[str, list] = {}
+    for outcome in outcomes:
+        root = trickplay_root(outcome.plan.target_path)
+        if root is not None:
+            folders.setdefault(root, []).append(outcome)
+    return folders
 
 
 def result_rows(run: RunResult) -> list[ReportRow]:
@@ -300,8 +342,9 @@ def result_rows(run: RunResult) -> list[ReportRow]:
             status=status,
             reason=excluded or run.multipart_notes.get(item.index) or _source_aware(_reason(item.issue), item),
             target_media_path=target, title=title, field_sources=sources,
-            subtitles="; ".join(("图片 " if c.plan.kind == "image" else "") + f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
-                                for c in companions if c.plan.kind != "part"),
+            subtitles="; ".join([("图片 " if c.plan.kind == "image" else "") + f"{Path(c.plan.source_path).name}: {_companion_text(c)}"
+                                 for c in companions if c.plan.kind not in ("part", TRICKPLAY_KIND)]
+                                + _trickplay_result_texts([c for c in companions if c.plan.kind == TRICKPLAY_KIND])),
             warnings=",".join(w.value for w in item.warnings),
             retryable="" if kind == "none" else kind, status_code=code, gaps="；".join(gaps)))
     return rows

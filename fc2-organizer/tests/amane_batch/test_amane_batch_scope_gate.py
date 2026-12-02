@@ -60,6 +60,8 @@ ALLOWED = (
     r"tests/app_rc8/.+", r"docs/review/RC8_.+", r"docs/acceptance/evidence/RC8_EVIDENCE/.+", r"tools/image_pairing/.+",
     # rc9（Owner 2026-12-02：快速缩略图不当普通图片、目录名重复番号）：应用层测试、rc9 报告与证据；核心包只改 rc6 已授权的 planning/paths.py
     r"tests/app_rc9/.+", r"docs/review/RC9_.+", r"docs/acceptance/evidence/RC9_EVIDENCE/.+",
+    # rc10（Owner 2026-12-02：.trickplay 文件夹跟着影片走）：应用层测试、rc10 报告与证据；核心包零改动
+    r"tests/app_rc10/.+", r"docs/review/RC10_.+", r"docs/acceptance/evidence/RC10_EVIDENCE/.+",
     # FFCC-RC3-LIVE-20261201（提交 b1e80b5，只含文档）：来源可用性专项评估报告（EL-071：该提交当时未跑本门禁）
     r"docs/review/METADATA_SOURCE_ASSESSMENT_20261201\.md",
     *[re.escape(name) for name in AUTHORIZED_TEST_FILES],
@@ -70,8 +72,8 @@ ZERO_DIFF = (
     r"adapters/amane/.+", r"pyproject\.toml",
     r"docs/PROJECT_GOVERNANCE_ACCELERATION\.md", r"CLAUDE\.md",
     r"docs/specifications/(?!PHASE6_C1_).+",
-    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|RC8_|RC9_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
-    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/|RC8_EVIDENCE/|RC9_EVIDENCE/).+",
+    r"docs/review/(?!V1_|G\d_|g\d_|RC3_|RC4_|RC5_|RC6_|RC7_|RC8_|RC9_|RC10_|METADATA_SOURCE_ASSESSMENT_20261201\.md$).+",
+    r"docs/acceptance/evidence/(?!P6_C1_|PHASE7_|PHASE8_|RC3_EVIDENCE/|RC4_EVIDENCE/|RC5_EVIDENCE/|RC6_EVIDENCE/|RC7_EVIDENCE/|RC8_EVIDENCE/|RC9_EVIDENCE/|RC10_EVIDENCE/).+",
 )
 
 
@@ -112,7 +114,7 @@ def test_closed_tests_changed_only_in_the_authorised_commits():
         commits = {line[:7] for line in git("log", "--format=%H", f"{FROZEN_BASE}..HEAD", "--", f"{PREFIX}{name}").splitlines()}
         assert unauthorised_commits(name, commits) == set(), (name, commits)
     other_tests = [n for n in changed()
-                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7|app_rc8|app_rc9)/", n)]
+                   if n.startswith("tests/") and not re.match(r"tests/(amane_batch|app_v1|app_rc3|app_rc4|app_rc5|app_rc6|app_rc7|app_rc8|app_rc9|app_rc10)/", n)]
     assert set(other_tests) <= AUTHORIZED_TEST_FILES
 
 
@@ -250,6 +252,23 @@ def test_rc9_changes_only_the_rc6_authorised_paths_file_in_the_core():
         assert allowed(name) and not zero(name), name
     for name in ("src/fc2_metadata_core/normalize/fc2_number.py", "src/fc2_organizer/planning/models.py",
                  "src/fc2_organizer/execution/transfer.py", "src/fc2_organizer/discovery/scanner.py"):
+        assert zero(name) and not allowed(name), name
+
+
+def test_rc10_changes_only_the_application_layer():
+    """rc10 红孪生：``.trickplay`` 文件夹跟着影片走只改应用层（``fc2_organizer_app``）；核心包（含传输原语 ``execution/transfer.py``）零 diff，
+    没有新增任何核心文件授权。"""
+    def allowed(name):
+        return any(re.fullmatch(p, name) for p in ALLOWED)
+
+    def zero(name):
+        return any(re.fullmatch(p, name) for p in ZERO_DIFF)
+
+    for name in ("src/fc2_organizer_app/sidecar_trickplay.py", "tests/app_rc10/test_rc10_trickplay.py",
+                 "docs/review/RC10_REVIEW.md", "docs/acceptance/evidence/RC10_EVIDENCE/x.json"):
+        assert allowed(name) and not zero(name), name
+    for name in ("src/fc2_organizer/execution/transfer.py", "src/fc2_organizer/execution/_fs.py",
+                 "src/fc2_metadata_core/normalize/fc2_number.py"):
         assert zero(name) and not allowed(name), name
 
 

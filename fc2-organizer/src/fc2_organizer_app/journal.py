@@ -488,7 +488,7 @@ def _finish_companions(path: Path) -> list[tuple[str, str]]:
                 results.append((companion["source"], "跳过：文件与整理时记录的不一致"))
                 part_failed = part_failed or companion.get("kind") == "part"
                 continue
-            if (type(published) is str and published) or companion.get("kind") == "image":
+            if (type(published) is str and published) or companion.get("kind") in ("image", "trickplay"):
                 # rc7：图片的目标名是 <影片主名>-poster / -imageK 等，同样按记录的目标路径搬运。
                 # rc5（R5-01）：多分段作品的每个关联文件都按**记录的目标路径**搬运——第 K 段的字幕目标是 -cdK，
                 # 不能按第 1 段（-cd1）的主名重新推算；分段按序号依次补，前一段未入库则后面的段不补（R5-07）

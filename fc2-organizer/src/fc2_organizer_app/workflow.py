@@ -44,6 +44,7 @@ from fc2_organizer_app.companions import (
 from fc2_organizer_app.covers import poster_from_thumb
 from fc2_organizer_app.multipart import PartSet, analyse, part_target_name
 from fc2_organizer_app.sidecar_images import find_images, plan_images
+from fc2_organizer_app.sidecar_trickplay import KIND as TRICKPLAY_KIND, plan_trickplay
 from fc2_organizer_app.engines import EngineBundle, build_engine
 from fc2_organizer_app.imaging import ensure_converting
 from fc2_organizer_app.journal import RunJournal, file_identity, release_active
@@ -462,10 +463,19 @@ class OrganizerSession:
                     subs, rejected = plan_companions(item.index, target, found.get(member, []))
                     extra_plans.extend(subs)
                     refused.extend(rejected)
+                    # rc10：每一段影片各带各自的 <影片主名>.trickplay，改成该段的新主名（<番号>-cdK.trickplay）
+                    tricks, tricks_refused = plan_trickplay(item.index, member, target)
+                    extra_plans.extend(tricks)
+                    refused.extend(tricks_refused)
                 multipart_targets[item.index] = (item.final_media_path, media_target)
                 part_plans[item.index] = parts
             plans, rejected = plan_companions(item.index, media_target, found.get(item.source_path, []))
             plans = plans + extra_plans
+            if item.index not in multipart_blocked:
+                # rc10（Owner 2026-12-02）：影片旁边的 <影片主名>.trickplay 文件夹跟着影片走，名字换成影片的新主名
+                tricks, tricks_refused = plan_trickplay(item.index, item.source_path, media_target)
+                plans = plans + tricks
+                refused.extend(tricks_refused)
             if item.canonical_number and item.index not in multipart_blocked:
                 # rc7：影片旁边的图片（封面 / 截图）随影片移动并改名到作品目录（归属规则见 sidecar_images）
                 images = [p for p in find_images(item.source_path, item.canonical_number, source_root, image_cache)
@@ -638,11 +648,11 @@ class OrganizerSession:
                     part_failed = part_failed or (plan.kind == "part" and outcome.status is not CompanionStatus.MOVED)
                     outcomes.append(outcome)
                 elif film_in_library(item):
-                    what = {"part": "其余分段", "image": "图片"}.get(plan.kind, "字幕")
+                    what = {"part": "其余分段", "image": "图片", TRICKPLAY_KIND: "缩略图文件"}.get(plan.kind, "字幕")
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
                                                      f"影片已入库但附属文件未完成：{what}在续传完成后移动"))
                 else:
-                    what = {"part": "该分段", "image": "图片"}.get(plan.kind, "字幕")
+                    what = {"part": "该分段", "image": "图片", TRICKPLAY_KIND: "缩略图文件"}.get(plan.kind, "字幕")
                     outcomes.append(CompanionOutcome(plan, CompanionStatus.SKIPPED_FILM_NOT_DONE,
                                                      f"影片尚未进入媒体库，{what}保留在原处"))
         return outcomes
@@ -673,8 +683,8 @@ class OrganizerSession:
                 if rename_errors[index] is not None:
                     retried.append(CompanionOutcome(outcome.plan, CompanionStatus.FAILED, rename_errors[index]))
                     continue
-            if outcome.plan.kind == "image":       # rc7：图片按记录的目标路径重新建立计划（不依赖影片主名）
-                fresh_image = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path, kind="image")
+            if outcome.plan.kind in ("image", TRICKPLAY_KIND):   # rc7：图片按记录的目标路径重新建立计划（不依赖影片主名）；rc10：缩略图文件同
+                fresh_image = plan_transfer(index, outcome.plan.source_path, outcome.plan.target_path, kind=outcome.plan.kind)
                 retried.append(move_companion(fresh_image) if fresh_image is not None else outcome)
                 continue
             if outcome.plan.kind == "part":

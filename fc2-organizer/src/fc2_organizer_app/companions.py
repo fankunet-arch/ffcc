@@ -246,18 +246,68 @@ def plan_transfer(item_index: int, source: str, target: str, *, kind: str = "par
     return CompanionPlan(item_index, source, target, identity, "", target, kind)
 
 
+def _ensure_trickplay_dirs(target_dir: str) -> None:
+    """rc10：为 ``kind == "trickplay"`` 的计划逐层新建 ``<作品目录>\\<新影片主名>.trickplay\\…``。作品目录本身必须已经是真实目录；
+    任何一步失败就停下（随后对目标目录的检查会如实报告“目标目录不存在”，源文件保留）。"""
+    from fc2_organizer_app.sidecar_trickplay import trickplay_root
+    root = trickplay_root(target_dir)
+    if root is None:
+        return
+    work = os.path.dirname(root)
+    work_identity = _fs.snapshot(work)
+    if not isinstance(work_identity, EntryIdentity) or work_identity.entry_type is not EntryType.DIRECTORY:
+        return
+    missing: list[str] = []
+    current = target_dir
+    while os.path.normcase(current) != os.path.normcase(work):
+        missing.append(current)
+        parent = os.path.dirname(current)
+        if parent == current:
+            return
+        current = parent
+    for directory in reversed(missing):
+        try:
+            os.mkdir(directory)
+        except FileExistsError:
+            continue
+        except OSError:
+            return
+
+
+def _prune_trickplay_source(source_path: str) -> None:
+    """rc10：从刚搬走的文件所在目录开始往上删**空**目录，直到（含）``….trickplay`` 文件夹本身；遇到非空 / 删不掉就停。"""
+    from fc2_organizer_app.sidecar_trickplay import trickplay_root
+    current = os.path.dirname(source_path)
+    root = trickplay_root(current)
+    if root is None:
+        return
+    while True:
+        try:
+            os.rmdir(current)
+        except OSError:
+            return
+        if os.path.normcase(current) == os.path.normcase(root):
+            return
+        parent = os.path.dirname(current)
+        if parent == current:
+            return
+        current = parent
+
+
 def move_companion(plan: CompanionPlan) -> CompanionOutcome:
     """在影片执行成功之后搬运一个关联文件。永不覆盖；任何失败都保留源文件（除非已完成校验后的发布 + 删除）。"""
     target_dir = os.path.dirname(plan.target_path)
     current = _fs.snapshot(plan.source_path)
     if not isinstance(current, EntryIdentity) or not same_identity(current, plan.identity):
-        what = {"part": "源分段文件", "image": "源图片"}.get(plan.kind, "源字幕")
+        what = {"part": "源分段文件", "image": "源图片", "trickplay": "源缩略图文件"}.get(plan.kind, "源字幕")
         return CompanionOutcome(plan, CompanionStatus.SKIPPED_CHANGED, f"{what}已变化或不存在")
     existing = _fs.snapshot(plan.target_path)
     if not (isinstance(existing, OSError) and not isinstance(existing, _fs.SnapshotRefused)
             and existing.errno == errno.ENOENT):
         # 只有“确认不存在”（ENOENT）才继续；已存在（任何类型）或无法确认 ⇒ 冲突，绝不覆盖
         return CompanionOutcome(plan, CompanionStatus.CONFLICT, "目标位置已存在条目或无法确认不存在")
+    if plan.kind == "trickplay":
+        _ensure_trickplay_dirs(target_dir)       # rc10：<新影片主名>.trickplay\<宽> - <列>x<行> 逐层新建（已存在则沿用）
     directory = _fs.snapshot(target_dir)
     if not isinstance(directory, EntryIdentity) or directory.entry_type is not EntryType.DIRECTORY:
         return CompanionOutcome(plan, CompanionStatus.FAILED, "目标目录不存在或不是目录")
@@ -267,6 +317,8 @@ def move_companion(plan: CompanionPlan) -> CompanionOutcome:
     leftovers = tuple(os.path.join(target_dir, t.name) for t in outcome.leftover_temporaries)
     kinds = {effect.kind.value for effect in outcome.effects}
     if outcome.failure is None:
+        if plan.kind == "trickplay":
+            _prune_trickplay_source(plan.source_path)    # rc10：源文件夹搬空后只删空目录
         return CompanionOutcome(plan, CompanionStatus.MOVED, None, leftovers)
     if "media_published" in kinds and "source_removed" not in kinds:
         return CompanionOutcome(plan, CompanionStatus.PUBLISHED_SOURCE_KEPT,
