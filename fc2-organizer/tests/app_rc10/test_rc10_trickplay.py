@@ -129,7 +129,7 @@ def test_an_existing_target_folder_is_never_merged(tmp_path):
     final = tmp_path / "lib-probe" / NUMBER / f"{NUMBER}.mp4"
     final.parent.mkdir(parents=True)
     (final.parent / f"{NUMBER}.trickplay").mkdir()                    # 目标文件夹已经存在
-    plans, refused = plan_trickplay(0, str(video), str(final))
+    plans, refused, _notes = plan_trickplay(0, str(video), str(final))
     assert plans == [] and refused == [str(lab.src / FOLDER / f"{VIDEO}.trickplay")]
 
 
@@ -138,7 +138,7 @@ def test_a_file_already_at_the_target_is_a_conflict_and_the_source_stays(tmp_pat
     _sheets(lab, VIDEO, 2)
     final = tmp_path / "lib-probe" / NUMBER / f"{NUMBER}.mp4"
     final.parent.mkdir(parents=True)
-    plans, refused = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
+    plans, refused, _notes = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
     assert refused == [] and len(plans) == 2
     target_dir = final.parent / f"{NUMBER}.trickplay" / "320 - 10x10"
     target_dir.mkdir(parents=True)                                     # 预览之后别的东西写入了同名文件
@@ -169,7 +169,7 @@ def test_an_unsafe_entry_inside_the_folder_keeps_the_whole_folder_in_place(tmp_p
     assert find_trickplay(str(lab.src / FOLDER / f"{VIDEO}.mp4")) == (str(folder), None)
     final = tmp_path / "lib-probe" / NUMBER / f"{NUMBER}.mp4"
     final.parent.mkdir(parents=True)
-    plans, refused = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
+    plans, refused, _notes = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
     assert plans == [] and refused == [str(folder)]
 
 
@@ -181,7 +181,7 @@ def test_empty_and_missing_folders_make_no_plan(tmp_path):
     other = tmp_path / "src" / "plain.mp4"
     other.write_bytes(b"v")
     assert find_trickplay(str(other)) == (None, None)
-    assert plan_trickplay(0, str(other), str(tmp_path / "lib" / "x.mp4")) == ([], [])
+    assert plan_trickplay(0, str(other), str(tmp_path / "lib" / "x.mp4")) == ([], [], [])
 
 
 def test_the_folder_name_match_ignores_case(tmp_path):
@@ -274,7 +274,7 @@ def test_the_target_directory_is_created_level_by_level_only_under_an_existing_w
     lab = Lab(tmp_path, [success_film("a", f"{FOLDER}/{VIDEO}.mp4", NUMBER)])
     _sheets(lab, VIDEO, 1)
     final = tmp_path / "lib-probe" / NUMBER / f"{NUMBER}.mp4"
-    plans, refused = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
+    plans, refused, _notes = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final))
     assert refused == [] and len(plans) == 1
     outcome = move_companion(plans[0])                                   # 作品目录不存在：不凭空建出整条路径
     assert outcome.status is CompanionStatus.FAILED
@@ -285,3 +285,48 @@ def test_the_target_directory_is_created_level_by_level_only_under_an_existing_w
     assert (final.parent / f"{NUMBER}.trickplay" / "320 - 10x10" / "0.jpg").read_bytes() == JPEG + b"0"
     assert isinstance(_fs.snapshot(str(lab.src / FOLDER / f"{VIDEO}.trickplay")), OSError)           # 空的源文件夹已删除
     assert hashlib.sha256((final.parent / f"{NUMBER}.trickplay" / "320 - 10x10" / "0.jpg").read_bytes()).digest()
+
+
+# ---------------------------------------------------------------- Windows 路径上限（实机验证第一轮发现）
+
+def _final_with_dir_length(tmp_path: Path, directory_length: int) -> Path:
+    """让 ``<作品目录>\\<影片主名>.trickplay\\320 - 10x10`` 恰好是 ``directory_length`` 个字符。"""
+    base = str(tmp_path / "lib")
+    fixed = len(base) + 1 + 1 + len(f"{NUMBER}.trickplay") + len("\\320 - 10x10")    # 作品目录名以外的全部字符
+    work = "w" * (directory_length - fixed)
+    final = Path(base) / work / f"{NUMBER}.mp4"
+    deepest = len(str(final.parent / f"{NUMBER}.trickplay" / "320 - 10x10"))
+    assert deepest == directory_length, (deepest, directory_length)
+    return final
+
+
+@pytest.mark.parametrize("length, refused_expected", [(247, False), (248, True)])
+def test_directory_path_limit_is_248_without_long_paths(tmp_path, length, refused_expected):
+    """Windows 的 CreateDirectory 路径上限是 248：247 个字符的目录可以，248 不行（实机第一轮：250 个字符建不出 ``320 - 10x10``）。"""
+    lab = Lab(tmp_path, [success_film("a", f"{FOLDER}/{VIDEO}.mp4", NUMBER)])
+    _sheets(lab, VIDEO, 2)
+    final = _final_with_dir_length(tmp_path, length)
+    plans, refused, notes = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final), limit_paths=True)
+    if refused_expected:
+        assert plans == [] and refused == [str(lab.src / FOLDER / f"{VIDEO}.trickplay")]
+        assert len(notes) == 1 and "目标路径太长" in notes[0] and "未移动" in notes[0]
+    else:
+        assert len(plans) == 2 and refused == [] and notes == []
+    plans, refused, notes = plan_trickplay(0, str(lab.src / FOLDER / f"{VIDEO}.mp4"), str(final), limit_paths=False)
+    assert len(plans) == 2 and refused == []                          # 启用了长路径：不限制
+
+
+def test_a_too_long_target_keeps_the_folder_and_says_so_in_the_report(tmp_path, monkeypatch):
+    from fc2_organizer_app import sidecar_trickplay
+    lab = Lab(tmp_path, [success_film("a", f"{FOLDER}/{VIDEO}.mp4", NUMBER)])
+    sheets = _sheets(lab, VIDEO, 2)
+    monkeypatch.setattr(workflow, "long_paths_enabled", lambda: False)
+    monkeypatch.setattr(sidecar_trickplay, "MAX_DIRECTORY_PATH", 20)            # 让这次的目标路径“太长”
+    _round, preview, run = _organize(lab)
+    assert "目标路径太长" in preview[0].gaps and "缩略图文件夹" in preview[0].gaps
+    (row,) = result_rows(run)
+    assert row.status_code == "SUCCESS", (row.gaps, row.reason)                   # 影片本身整理成功，不因缩略图失败
+    assert "缩略图文件夹" in row.gaps and "未移动" in row.gaps and "目标路径太长" in row.gaps
+    assert (lab.library / NUMBER / f"{NUMBER}.mp4").is_file()
+    assert not (lab.library / NUMBER / f"{NUMBER}.trickplay").exists()          # 没有留下半个文件夹
+    assert _tree(lab.src / FOLDER / f"{VIDEO}.trickplay" / "320 - 10x10") == sheets   # 源原样保留

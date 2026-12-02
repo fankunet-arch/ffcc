@@ -430,6 +430,7 @@ class OrganizerSession:
         library_dirs = library_work_directories(self.library_root)
         seen_images: set[str] = set()
         image_cache: dict = {}
+        trick_notes: dict[int, list[str]] = {}      # rc10：没有移动的 .trickplay 文件夹及原因（按条目）
         for item in preview.items:
             if item.state is not PreviewState.READY or item.final_media_path is None:
                 continue
@@ -464,18 +465,21 @@ class OrganizerSession:
                     extra_plans.extend(subs)
                     refused.extend(rejected)
                     # rc10：每一段影片各带各自的 <影片主名>.trickplay，改成该段的新主名（<番号>-cdK.trickplay）
-                    tricks, tricks_refused = plan_trickplay(item.index, member, target)
+                    tricks, tricks_refused, tricks_notes = plan_trickplay(item.index, member, target, limit_paths=check_length)
                     extra_plans.extend(tricks)
                     refused.extend(tricks_refused)
+                    trick_notes.setdefault(item.index, []).extend(tricks_notes)
                 multipart_targets[item.index] = (item.final_media_path, media_target)
                 part_plans[item.index] = parts
             plans, rejected = plan_companions(item.index, media_target, found.get(item.source_path, []))
             plans = plans + extra_plans
             if item.index not in multipart_blocked:
                 # rc10（Owner 2026-12-02）：影片旁边的 <影片主名>.trickplay 文件夹跟着影片走，名字换成影片的新主名
-                tricks, tricks_refused = plan_trickplay(item.index, item.source_path, media_target)
+                tricks, tricks_refused, tricks_notes = plan_trickplay(item.index, item.source_path, media_target,
+                                                                      limit_paths=check_length)
                 plans = plans + tricks
                 refused.extend(tricks_refused)
+                trick_notes.setdefault(item.index, []).extend(tricks_notes)
             if item.canonical_number and item.index not in multipart_blocked:
                 # rc7：影片旁边的图片（封面 / 截图）随影片移动并改名到作品目录（归属规则见 sidecar_images）
                 images = [p for p in find_images(item.source_path, item.canonical_number, source_root, image_cache)
@@ -524,6 +528,8 @@ class OrganizerSession:
             mine = [entry for entry in here if entry.lower().startswith(stem + ".")]   # entry = 文件名（原因）
             if mine:
                 notes[item.index] = mine
+            if trick_notes.get(item.index):
+                notes[item.index] = notes.get(item.index, []) + trick_notes[item.index]   # rc10：缩略图文件夹未移动的原因
         return PreviewRound(preview, companions, ambiguous, refused, discovery, too_long, scan.unattributed,
                             None, self.library_root, settings_key(self.settings), conflicts, notes,
                             segment_suffixes=segments, part_sets=dict(part_sets), part_plans=part_plans,

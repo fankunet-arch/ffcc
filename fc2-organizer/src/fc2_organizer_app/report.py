@@ -158,6 +158,11 @@ def _excluded_reason(index: int, holder) -> str | None:
     return None
 
 
+def _note_text(note: str) -> str:
+    """同目录“未处理”的说明：字幕未归属（rc3）与缩略图文件夹未移动（rc10，条目文字本身已写明原因）。"""
+    return note if note.startswith("缩略图文件夹") else f"同目录字幕未归属：{note}"
+
+
 def _trickplay_folders(plans) -> dict[str, list]:
     """rc10：把一部影片的 ``.trickplay`` 文件逐个计划 / 结果按目标文件夹合并成一项（报告里不逐文件列出几十行）。"""
     folders: dict[str, list] = {}
@@ -177,7 +182,7 @@ def preview_rows(round_: PreviewRound) -> list[ReportRow]:
         subs = round_.companions.get(item.index, [])
         excluded = _excluded_reason(item.index, round_)
         gaps, _failed = _image_gaps(item) if item.state is PreviewState.READY else ([], False)
-        gaps = gaps + [f"同目录字幕未归属：{note}" for note in round_.companion_notes.get(item.index, [])]
+        gaps = gaps + [_note_text(note) for note in round_.companion_notes.get(item.index, [])]
         # rc5：同号但不是完整分段组的条目（P4 按同号阻塞），原因写明缺哪一段 / 为什么不能整理
         reason = excluded or round_.multipart_notes.get(item.index) or _reason(item.issue)
         target = item.final_media_path or ""
@@ -320,7 +325,7 @@ def result_rows(run: RunResult) -> list[ReportRow]:
         kind = item.retry_kind.value
         excluded = _excluded_reason(item.index, run)
         code, gaps = _result_code(item, companions, bool(excluded))
-        gaps = gaps + [f"同目录字幕未归属：{note}" for note in run.companion_notes.get(item.index, [])]   # R3-08
+        gaps = gaps + [_note_text(note) for note in run.companion_notes.get(item.index, [])]   # R3-08
         status = "阻塞" if excluded else _result_status(item, companions)
         if code == "PARTIAL" and status == "成功":   # 例：影片与字幕都完成但来源提供的图片下载失败
             status = "部分成功（来源提供的图片未取得，原因见“缺口”；可用“批量重刮 · 仅补图片”补齐）"
