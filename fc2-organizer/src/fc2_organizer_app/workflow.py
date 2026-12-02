@@ -141,7 +141,10 @@ _NUMBER_NAME_LEN = len("FC2-12345678") + 1
 
 def title_budget(library_root: str) -> int:
     """标题部分最多多少个 UTF-16 码元（小于最小值时返回 0 = 不带标题，只用番号）。"""
-    base = (259 - _wlen(os.path.abspath(library_root)) - 27) // 2
+    root_len = _wlen(os.path.abspath(library_root))
+    # 两条最长路径：媒体行 库根\<名>\<名>-cd10<字幕后缀>（名出现两次），和目录内 extrafanart 的临时文件
+    # 库根\<名>\extrafanart\.fc2tmp-<32hex>.part（名只出现一次，固定部分约 59 字符；独立评审 R6-01）
+    base = min((259 - root_len - 27) // 2, 259 - root_len - 60)
     chars = base - _NUMBER_NAME_LEN
     return 0 if chars < _TITLE_MIN else min(chars, _TITLE_MAX)
 

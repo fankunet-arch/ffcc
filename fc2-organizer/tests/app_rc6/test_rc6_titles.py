@@ -149,7 +149,7 @@ def test_organize_names_directory_media_nfo_and_subtitle_with_the_title(tmp_path
                                               "FC2-1800001 Title A a.zh.srt", "extrafanart"]
     assert (folder / "thumb.jpg").is_file() and (folder / "poster.jpg").is_file()
     assert _sha(folder / "poster.jpg") == _sha(folder / "thumb.jpg")           # 封面由缩略图复制
-    assert "来源未提供 poster" in row.gaps                                       # 报告如实说明来源没有 poster
+    assert "poster 由缩略图复制" in row.gaps and "来源未提供 poster" not in row.gaps    # R6-07：封面已有，不再说缺失
     assert Path(row.target_media_path).name == "FC2-1800001 Title A a.mp4"
     (entry,) = verify_run(Path(run.journal_path))
     assert entry.state is EntryState.COMPLETED

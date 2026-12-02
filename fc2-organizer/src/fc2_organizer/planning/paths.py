@@ -11,6 +11,7 @@ module rather than duplicating any of this logic.
 from __future__ import annotations
 
 import os
+import unicodedata
 from pathlib import Path
 
 from fc2_organizer.planning.errors import UnsafeTargetComponentError
@@ -83,6 +84,7 @@ def validate_path_component(value: str, *, label: str) -> str:
 
 
 _ELLIPSIS = "…"
+_UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs"})
 
 
 def _utf16_len(text: str) -> int:
@@ -97,7 +99,12 @@ def display_base(canonical_number: str, title: str | None, max_title_chars: int)
     an ellipsis when it was cut. An empty title (or one that is empty after cleaning) gives the bare number."""
     if type(title) is not str:
         return canonical_number
-    cleaned = "".join(" " if (ch in _ILLEGAL_CHARS or ord(ch) < 0x20 or ord(ch) == 0x7F) else ch for ch in title)
+    # Also: C1 controls, format characters (bidi overrides such as U+202E, zero-width), line / paragraph separators and
+    # lone surrogates (category Cc / Cf / Zl / Zp / Cs) would be invisible or reorder the displayed name (R6-04).
+    cleaned = "".join(
+        " " if (ch in _ILLEGAL_CHARS or ord(ch) < 0x20 or unicodedata.category(ch) in _UNSAFE_CATEGORIES) else ch
+        for ch in title
+    )
     cleaned = " ".join(cleaned.split()).strip(" .")
     if not cleaned:
         return canonical_number

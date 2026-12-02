@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 
-from fc2_organizer.materialization import ArtifactKind, TargetExistsError, materialize_artifact
+from fc2_organizer.materialization import ArtifactKind, materialize_artifact
 from fc2_organizer.materialization.models import ArtifactWriteRequest
 
 __all__ = ["MAX_COVER_BYTES", "poster_from_thumb"]
@@ -34,6 +34,6 @@ def poster_from_thumb(directory: str, *, thumb_name: str = "thumb.jpg", poster_n
         if data[:3] != b"\xff\xd8\xff" or len(data) > MAX_COVER_BYTES:
             return None
         materialize_artifact(ArtifactWriteRequest(ArtifactKind.POSTER, poster, data))
-    except (TargetExistsError, OSError):
+    except Exception:        # noqa: BLE001 — 封面是可选附属动作：任何失败（含杀毒占用、磁盘满的 MaterializationError）都不能拖垮整轮（R6-02）
         return None
     return poster

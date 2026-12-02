@@ -198,6 +198,10 @@ def _result_code(item, companions, too_long: bool) -> tuple[str, list[str]]:
     if disposition is ExecutionDisposition.EXECUTED:
         status = item.execution_status
         gaps, download_failed = _image_gaps(item)
+        media = getattr(item, "final_media_path", None)
+        if media and "来源未提供 poster" in gaps and os.path.isfile(os.path.join(os.path.dirname(media), "poster.jpg")):
+            # rc6：来源没有 poster，但封面已由缩略图复制出来了——不要再说封面缺失（独立评审 R6-07）
+            gaps = ["poster 由缩略图复制" if g == "来源未提供 poster" else g for g in gaps]
         bad = [c for c in companions if c.status is not CompanionStatus.MOVED]
         bad_parts = [c for c in bad if c.plan.kind == "part"]
         if bad_parts:   # rc5：多分段作品中未入库的分段（源文件保留在原处）
