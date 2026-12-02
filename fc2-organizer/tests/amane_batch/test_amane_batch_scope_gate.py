@@ -24,6 +24,9 @@ AUTHORIZED_TEST_CHANGES = {
     # FFCC-RC3 F01：EL-021 ① / ② 的 test-only 修复（合同授权，EL-052；Owner 确认待定，见 V1_OWNER_DECISIONS OD-13）
     ("tests/amane_compat/test_amane_compat_evidence_reconciliation.py", "3dc3c11"),
     ("tests/amane_adapter/test_amane_missing_core.py", "90f7392"),
+    # FFCC-RC8（Owner 2026-12-02：番号也可以只写在文件夹名里）：orchestration 的“上级目录番号永远不用”契约测试改为“文件名里没有番号时才用”；
+    # 只此一个测试文件、只此一个提交（识别函数是 rc7 已授权的 orchestration/recognition.py，Phase 1 语法零改动）
+    ("tests/unit/orchestration/test_orchestration_recognition.py", "e4feb32"),
 }
 AUTHORIZED_TEST_FILES = {name for name, _commit in AUTHORIZED_TEST_CHANGES}
 # rc6：CLOSED 包 fc2_organizer 中被 Owner 授权修改的 4 个文件（逐个列出，不用通配）
